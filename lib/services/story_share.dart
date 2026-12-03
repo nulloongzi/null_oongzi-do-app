@@ -1,8 +1,9 @@
 // story_share.dart — 스토리 카드 PNG 렌더 → 인스타 스토리 네이티브 공유. 웹 shareStory 포팅.
 // IG 미설치/실패 시 OS 공유시트로 PNG 폴백. 링크는 자동 복사(IG '링크 스티커'용).
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:appinio_social_share/appinio_social_share.dart';
 import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
@@ -173,7 +174,11 @@ Future<void> saveReelFrame(
       messenger.showSnackBar(SnackBar(content: Text(t('frame_denied'))));
       return;
     }
-    await Gal.putImageBytes(png, name: name);
+    // Android 10+ 는 '쓰는 중' 표시를 하는 앱 자체 저장으로 — 저장 직후 갤러리를 열어도
+    // 썸네일이 깨지지 않게. 그 아래 버전이나 실패하면 gal 로.
+    if (!await _savePngNative(png, name)) {
+      await Gal.putImageBytes(png, name: name);
+    }
     messenger.showSnackBar(
       SnackBar(
         content: Text(t('frame_saved')),
@@ -189,6 +194,22 @@ Future<void> saveReelFrame(
     await _shareFramePng(png, name, messenger);
   } catch (_) {
     await _shareFramePng(png, name, messenger);
+  }
+}
+
+const _gallery = MethodChannel('nulloongzido/gallery');
+
+/// 안드로이드 네이티브 저장(MainActivity.savePng). 못 하면 false — 호출한 쪽이 gal 로 넘긴다.
+Future<bool> _savePngNative(Uint8List png, String name) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  try {
+    return await _gallery.invokeMethod<bool>('savePng', {
+          'bytes': png,
+          'name': name,
+        }) ??
+        false;
+  } catch (_) {
+    return false;
   }
 }
 
