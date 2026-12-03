@@ -740,6 +740,38 @@ void main() {
     });
   });
 
+  group('☕ 와 A · B · C', () {
+    test('C 로 빼면 코어가 막히는 사람은 C 로 보내지 않는다 — 실험 자리를 더 열지 않는다', () {
+      // OP 는 P3 · P9 둘뿐(OP 전용). 둘 다 ☕ 라고 C(2명)로 몰아넣으면
+      // A · B 에 OP 가 없어 주 자리가 아닌 자리(실험 자리)를 더 열어야 한다.
+      // 웹 #128 처럼 코어 분할 시도의 뒤 절반은 ☕ 를 C 로 보내지 않아 그걸 피한다.
+      const cycle = [
+        {'S': 'main', 'OH': 'sub'},
+        {'OH': 'main', 'MB': 'sub'},
+        {'MB': 'main', 'OH': 'sub'},
+        {'OP': 'main'},
+        {'OH': 'main', 'Li': 'sub'},
+        {'Li': 'main', 'OH': 'sub'},
+      ];
+      for (var k = 0; k < 10; k++) {
+        final pool = List.generate(
+          14,
+          (i) => p('P$i', Map<String, String>.of(cycle[i % cycle.length])),
+        );
+        pool[3].restFirst = true;
+        pool[9].restFirst = true;
+        final solver = AnchigiSolver(req(pool));
+        final r = solver.solveRound();
+        expect(r, isNotNull);
+        expect(solver.abcFellBack, isFalse, reason: '자유 편성으로 내려가면 안 된다');
+        expect(r!.mode, 'abc');
+        expect(r.budget, r.flexAsked, reason: '☕ 때문에 실험 자리를 더 열면 안 된다');
+        expect(r.games.expand((g) => g.need).expand((x) => x), isEmpty);
+        expectPositionsValid(r, pool);
+      }
+    });
+  });
+
   group('같이 뛴 사람 섞기', () {
     /// 한 라운드에서 같은 팀이 된 짝 중 '단골 짝'이 몇 번 나왔나.
     int regularPairs(RoundResult r, Set<String> regulars) {

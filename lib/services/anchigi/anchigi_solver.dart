@@ -663,8 +663,9 @@ class AnchigiSolver {
   List<List<AnchigiPlayer>>? _makeCores(
     List<AnchigiPlayer> pool,
     List<int> szs,
-    int t,
-  ) {
+    int t, {
+    bool restC = true,
+  }) {
     var avgP = 0.0;
     for (final p in pool) {
       avgP += _st(p.id).play;
@@ -739,7 +740,10 @@ class AnchigiSolver {
             ..sort((a, b) => a.key.compareTo(b.key));
       if (order.isEmpty) return null;
       // ☕ 첫 경기 쉬기는 C 코어로 — 첫 경기(A vs B) 동안 C 는 쉰다.
-      final c = p.restFirst && order.any((o) => o.c == 2) ? 2 : order.first.c;
+      // (restC 가 꺼져 있으면 보내지 않는다 — _solveRoundABC 참고)
+      final c = restC && p.restFirst && order.any((o) => o.c == 2)
+          ? 2
+          : order.first.c;
       cores[c].add(p);
       coreOf[p.id] = c;
     }
@@ -899,11 +903,12 @@ class AnchigiSolver {
     int t,
     bool quality,
     int bud,
-    bool allowEmpty,
-  ) {
+    bool allowEmpty, {
+    bool restC = true,
+  }) {
     final szs = _coreSizes(present.length, t);
     if (szs == null) return null;
-    final cores = _makeCores(present, szs, t);
+    final cores = _makeCores(present, szs, t, restC: restC);
     if (cores == null) return null;
     for (final c in cores) {
       if (!_coreFits(c, t)) return null;
@@ -957,17 +962,24 @@ class AnchigiSolver {
 
     List<GameResult>? found;
     var bestT = 0, bestBud = 0, bestPass = 0;
+    var bestRestC = true;
     // 예산 완화는 최후의 수단 — 각 예산에서 코어를 80번 다시 짜본 뒤에야 올린다.
     for (var pass = 0; pass < 2 && found == null; pass++) {
       for (var bud = _budStart; bud <= kMaxBudget && found == null; bud++) {
         for (var i = 0; i < 80 && found == null; i++) {
           final t = szList[_rnd.nextInt(szList.length)];
-          final r = _runRoundABC(t, false, bud, pass == 1);
+          // ☕ 를 C 코어로 보내면 코어가 안 나오는 명단도 있다(그 사람이 OP 가능자
+          // 둘 중 하나 등). 앞 절반은 C 로 보내 보고, 뒤 절반은 보내지 않는다 —
+          // ☕ 때문에 A·B·C 를 포기하고 자유 편성으로 내려가면 안 된다.
+          // 그때도 첫 경기 대기 쪽으로는 비용(kRestFirstCost)이 민다. (웹과 같음)
+          final restC = i < 40;
+          final r = _runRoundABC(t, false, bud, pass == 1, restC: restC);
           if (r != null) {
             found = r;
             bestT = t;
             bestBud = bud;
             bestPass = pass;
+            bestRestC = restC;
             usedBudget = bud;
           }
         }
@@ -978,7 +990,13 @@ class AnchigiSolver {
     var best = found;
     var bestCost = _totalCost(found);
     for (var k = 0; k < 6; k++) {
-      final r = _runRoundABC(bestT, true, bestBud, bestPass == 1);
+      final r = _runRoundABC(
+        bestT,
+        true,
+        bestBud,
+        bestPass == 1,
+        restC: bestRestC,
+      );
       if (r != null && _totalCost(r) < bestCost) {
         best = r;
         bestCost = _totalCost(r);

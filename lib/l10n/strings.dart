@@ -1519,11 +1519,15 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_help_q6': {'ko': '다음 모임은?', 'en': 'Next meetup?'},
   'ag_help_a6': {
     'ko':
-        '기록 탭에서 이번 모임을 보관하면 누적 기록은 1R부터 다시 시작하고 지난 모임은 목록에 남아요. '
-        '기기를 바꾸기 전에는 백업 내보내기를 하세요.',
+        '맨 위 날짜 칸 옆 ＋로 새 날짜를 만들어요. 날짜마다 명단 · 참석 · 기록이 따로 저장돼서, '
+        '다가오는 픽업 명단을 미리 받아 둘 수 있어요(지금 명단 그대로 가져오기를 켜면 자리 · 고정까지 옮겨 와요). '
+        '뽑아 두고 아직 확정 안 한 배치도 저장돼요. 기기를 바꾸기 전에는 백업 내보내기를 하세요 — 모든 자료가 이 폰에만 있어요.',
     'en':
-        'On the Record tab, archive this meetup: the cumulative record restarts while the meetup '
-        'stays in the list. Export a backup before changing devices.',
+        'Tap + next to the date at the top to start a new date. Each date keeps its own roster, '
+        'attendance and record, so you can collect sign-ups for upcoming pickups ahead of time '
+        '(tick Copy the current roster to bring positions and pins along). A lineup you drew but '
+        'have not confirmed is saved too. Export a backup before changing devices — everything '
+        'lives on this phone.',
   },
   'ag_help_1a': {
     'ko': '참석자 중 경기가 끝나기 전에 퇴장하는 사람을 그 경기에서 빼요.',
