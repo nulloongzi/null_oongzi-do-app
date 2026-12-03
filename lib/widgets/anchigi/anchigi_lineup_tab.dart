@@ -894,7 +894,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             t('ag_tryall_left'),
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-          for (final e in left) Text('${e.name} — ${e.pos.join(' · ')}'),
+          for (final row in left) Text('${row.name} — ${row.pos.join(' · ')}'),
         ],
       ),
     );
