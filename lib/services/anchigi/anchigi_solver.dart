@@ -37,6 +37,9 @@ class SolveRequest {
 
   /// 팀당 실험 자리 수. null이면 우선순위의 기본값.
   final int? flexSlots;
+
+  /// 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다.
+  final bool tryAll;
   final List<String> allowed;
   final AnchigiSchedule schedule;
 
@@ -50,6 +53,7 @@ class SolveRequest {
     this.sport = 'v6',
     this.tactic = '5-1',
     this.flexSlots,
+    this.tryAll = false,
     required this.allowed,
     required this.schedule,
   });
@@ -128,6 +132,9 @@ class _Assign {
   /// 사람이 없어 비워 둔 자리.
   final bool empty;
 
+  /// 다 해보기의 A · B · C 에서 쉬는 코어에서 데려온 사람.
+  final bool borrowed;
+
   const _Assign(
     this.id,
     this.name,
@@ -135,6 +142,7 @@ class _Assign {
     this.team,
     this.def, {
     this.empty = false,
+    this.borrowed = false,
   });
 }
 
@@ -148,6 +156,7 @@ class AnchigiSolver {
   final String sport;
   final String tactic;
   final int? flexSlots;
+  final bool tryAll;
   final List<String> allowed;
   final AnchigiSchedule schedule;
   final Random _rnd = Random();
@@ -175,6 +184,7 @@ class AnchigiSolver {
       sport = req.sport,
       tactic = req.tactic,
       flexSlots = req.flexSlots,
+      tryAll = req.tryAll,
       allowed = req.allowed,
       schedule = req.schedule {
     // 자리 판정이 종목을 따라가도록 맞춰 둔다(스토어가 이미 맞췄어도 안전하게).
@@ -286,8 +296,36 @@ class AnchigiSolver {
     sc.avgPlay = sum / sc.byId.length;
   }
 
+  /// 이 자리가 그 사람이 신청한(주 · 가능) 자리인데 그날 아직 안 서 봤는지.
+  /// 신청 자리가 하나뿐인 사람(세터만 등)은 뛰면 늘 그 자리라 따질 필요가 없다 —
+  /// 그 사람에게도 값을 주면 첫 경기에서 자리를 내줄 이유가 사라진다. (웹과 같음)
+  bool _untried(_Snap s, String pos) {
+    if (!tryAll || (s.fit[pos] ?? 0) < 1 || (s.pos[pos] ?? 0) > 0) {
+      return false;
+    }
+    return s.fit.values.where((v) => v >= 1).length >= 2;
+  }
+
+  /// 주 자리가 아니면 실험 자리 예산을 쓴다. 다 해보기에서는 신청한 자리(주 · 가능)를
+  /// 모두 제 자리로 보고 도전 자리만 예산을 쓴다 — 예산에 막히면 누가 안 서 본 자리로
+  /// 옮길 때 그 빈자리를 메울 사람이 가능 자리로 못 옮겨 옵션이 소용없어진다. (웹과 같음)
+  bool _countsNM(AnchigiPlayer p, String pos) {
+    final t = p.tierOf(pos);
+    return tryAll ? (t != 'main' && t != 'sub') : t != 'main';
+  }
+
+  /// 다 해보기의 A · B · C: 쉬는 코어(allow 의 둘째)에서 데려온 사람인지.
+  bool _borrowedOf(AnchigiPlayer p, _Slot sl) =>
+      tryAll && sl.allow != null && sl.allow![0] != _coreOf[p.id];
+
   /// 이 선수를 이 자리에 앉히는 비용. 낮을수록 먼저 뽑힌다.
-  double _slotCost(String id, String pos, _Sc sc, int nOpt) {
+  double _slotCost(
+    String id,
+    String pos,
+    _Sc sc,
+    int nOpt, [
+    bool borrowed = false,
+  ]) {
     final s = sc.byId[id]!;
     final f = _f;
     var c = s.play * f.playW;
@@ -300,6 +338,8 @@ class AnchigiSolver {
     if (s.pin != null && s.pin == pos) c -= kPinSlotBonus;
     // ☕ 이번 경기는 쉬고 싶은 사람 — 다른 사람으로 못 채울 때만 들어간다.
     if (s.restNow) c += kRestFirstCost;
+    if (_untried(s, pos)) c -= kTryAllBonus;
+    if (borrowed) c += kTryBorrowCost;
     if (nOpt > 1) {
       final cnt = s.pos[pos] ?? 0;
       c += cnt * f.varietyW;
@@ -367,7 +407,7 @@ class AnchigiSolver {
         ),
       );
       used.add(a.id);
-      cost += _slotCost(a.id, a.pos, sc, capOf[a.id] ?? 1);
+      cost += _slotCost(a.id, a.pos, sc, capOf[a.id] ?? 1, a.borrowed);
     }
     // 빈자리는 두 팀에 고르게 — 한쪽만 텅 빈 코트를 막는다.
     cost += (need[0].length - need[1].length).abs() * kEmptySlotCost * 0.5;
@@ -474,6 +514,7 @@ class AnchigiSolver {
     int nodeCap,
     int? slotBudget, [
     int maxEmpty = 0,
+    bool Function(AnchigiPlayer, _Slot, int)? gate,
   ]) {
     final n = slots.length;
     final used = <String>{};
@@ -488,6 +529,7 @@ class AnchigiSolver {
     for (final s in slots) {
       left[s.team]++;
     }
+    final size = List<int>.from(left); // 팀별 자리 수
     if (must != null) {
       for (final p in pool) {
         if (must[0].contains(p.id)) {
@@ -503,10 +545,11 @@ class AnchigiSolver {
       if (!p.pos.contains(sl.pos)) return false;
       if (sl.allow != null && !sl.allow!.contains(_coreOf[p.id])) return false;
       if (must != null && must[1 - sl.team].contains(p.id)) return false;
+      if (gate != null && !gate(p, sl, size[sl.team])) return false;
       // 고정(📌)한 사람은 고정한 자리에만 선다.
       final pn = sc.byId[p.id]?.pin;
       if (pn != null && pn != sl.pos) return false;
-      if (p.tierOf(sl.pos) != 'main' && nm[sl.team] >= maxNM) return false;
+      if (_countsNM(p, sl.pos) && nm[sl.team] >= maxNM) return false;
       return true;
     }
 
@@ -592,7 +635,13 @@ class AnchigiSolver {
                 (p) => (
                   p: p,
                   key:
-                      _slotCost(p.id, slot.pos, sc, p.pos.length) +
+                      _slotCost(
+                        p.id,
+                        slot.pos,
+                        sc,
+                        p.pos.length,
+                        _borrowedOf(p, slot),
+                      ) +
                       mateKey(p.id) +
                       _rnd.nextDouble() * 1.6,
                 ),
@@ -603,9 +652,16 @@ class AnchigiSolver {
       final tm = slot.team;
       for (final e in keyed) {
         final p = e.p;
-        final isNM = p.tierOf(slot.pos) != 'main';
+        final isNM = _countsNM(p, slot.pos);
         used.add(p.id);
-        assign[bi] = _Assign(p.id, p.name, slot.pos, tm, slot.def);
+        assign[bi] = _Assign(
+          p.id,
+          p.name,
+          slot.pos,
+          tm,
+          slot.def,
+          borrowed: _borrowedOf(p, slot),
+        );
         left[tm]--;
         if (must != null && must[tm].contains(p.id)) need[tm]--;
         if (isNM) nm[tm]++;
@@ -769,6 +825,10 @@ class AnchigiSolver {
     for (final p in pool) {
       // ☕ 이번 경기 쉬기를 바라는 사람은 자기 코어 경기라도 꼭 뛰게 하지 않는다.
       if (sc.byId[p.id]?.restNow == true) continue;
+      // 다 해보기: 코어 전원 출전을 강제하지 않는다. 쉬는 코어 사람은 _tryAllGate 를
+      // 통과할 때만 들어오고 kTryBorrowCost 가 붙는다. 상대 코어 사람이 넘어오지 못하게
+      // 막는 건 slot.allow 가 그대로 한다. (웹과 같음)
+      if (tryAll) continue;
       final c = _coreOf[p.id];
       if (c == x) {
         must[0].add(p.id);
@@ -782,12 +842,13 @@ class AnchigiSolver {
     final allowA = [x, z], allowB = [y, z];
 
     int allowOf(List<_Slot> sl) => allowEmpty ? _emptyAllowance(pool, sl) : 0;
+    final gate = tryAll ? _tryAllGate(pool, sc, opts) : null;
 
     GameResult? probe;
     for (var i = 0; i < opts.length && probe == null; i++) {
       for (var j = 0; j < opts.length && probe == null; j++) {
         final sl = _mkSlots(opts[i], opts[j], allowA, allowB);
-        final as = _search(pool, sc, sl, must, 6000, bud, allowOf(sl));
+        final as = _search(pool, sc, sl, must, 6000, bud, allowOf(sl), gate);
         if (as != null) {
           probe = _finish(pool, sc, as, names, [opts[i].id, opts[j].id]);
         }
@@ -802,12 +863,61 @@ class AnchigiSolver {
       final a = opts[_rnd.nextInt(opts.length)];
       final b = opts[_rnd.nextInt(opts.length)];
       final sl = _mkSlots(a, b, allowA, allowB);
-      final as = _search(pool, sc, sl, must, 3000, bud, allowOf(sl));
+      final as = _search(pool, sc, sl, must, 3000, bud, allowOf(sl), gate);
       if (as == null) continue;
       final r = _finish(pool, sc, as, names, [a.id, b.id]);
       if (r.cost < best.cost) best = r;
     }
     return best;
+  }
+
+  /// 다 해보기의 A · B · C 에서 쉬는 코어 사람을 데려와도 되는 경우. (웹 tryAllGate 와 같음)
+  ///  - 그 팀 코어만으로 자리가 다 안 차면 원래대로 누구든(평소 A · B · C 와 같다).
+  ///  - 아니면 그 사람이 아직 안 서 본 신청 자리이고, 자기 코어 경기에서는 그 자리를
+  ///    얻을 수 없을 때만 — 자기 코어에 그 자리만 하는 사람이 그 자리 수만큼 있을 때.
+  /// 그래야 집에서도 해 볼 수 있는 자리 때문에 남의 경기 자리를 뺏지 않고,
+  /// 데려온 사람의 빈자리를 메우려 또 데려오는 사슬도 생기지 않는다.
+  bool Function(AnchigiPlayer, _Slot, int) _tryAllGate(
+    List<AnchigiPlayer> pool,
+    _Sc sc,
+    List<AnchigiTemplate> opts,
+  ) {
+    final coreN = [0, 0, 0];
+    for (final p in pool) {
+      final c = _coreOf[p.id];
+      if (c != null) coreN[c]++;
+    }
+    final maxOf = <String, int>{};
+    for (final t in opts) {
+      final c = <String, int>{};
+      for (final d in t.slots) {
+        c[d.role] = (c[d.role] ?? 0) + 1;
+      }
+      c.forEach((k, v) {
+        if ((maxOf[k] ?? 0) < v) maxOf[k] = v;
+      });
+    }
+    bool blockedAtHome(AnchigiPlayer p, String pos) {
+      final home = _coreOf[p.id];
+      final only = pool
+          .where(
+            (q) =>
+                q.id != p.id &&
+                _coreOf[q.id] == home &&
+                q.pos.length == 1 &&
+                q.pos[0] == pos,
+          )
+          .length;
+      return only >= (maxOf[pos] ?? 0);
+    }
+
+    return (p, sl, teamSize) {
+      final al = sl.allow;
+      if (al == null || _coreOf[p.id] == al[0]) return true;
+      if (coreN[al[0]] < teamSize) return true;
+      final s = sc.byId[p.id];
+      return s != null && _untried(s, sl.pos) && blockedAtHome(p, sl.pos);
+    };
   }
 
   GameResult? _solveGameFree(List<AnchigiPlayer> pool, _Sc sc, int tries) {

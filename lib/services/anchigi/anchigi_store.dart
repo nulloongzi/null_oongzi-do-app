@@ -29,6 +29,9 @@ class AnchigiStore extends ChangeNotifier {
   /// 팀당 실험 자리 수. null이면 우선순위의 기본값.
   int? flexSlots;
 
+  /// 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다.
+  bool tryAll = false;
+
   /// 종목: 'v6' | 'v9'.
   String sport = 'v6';
 
@@ -108,6 +111,7 @@ class AnchigiStore extends ChangeNotifier {
     sport: sport,
     tactic: tactic,
     flexSlots: flexSlots,
+    tryAll: tryAll,
     allowed: List<String>.from(allowed),
     schedule: schedule.copy(),
   );
@@ -171,6 +175,7 @@ class AnchigiStore extends ChangeNotifier {
     // 배치 우선순위 2단계 + 실험 자리. 예전 게임 성격 4단계를 여기로 접는다.
     final rawPrio = read<String?>('prio', null, (v) => v as String?);
     flexSlots = read<int?>('flex', null, (v) => (v as num?)?.toInt());
+    tryAll = read<bool>('tryall', false, (v) => v == true);
     if (rawPrio == null) {
       final oldFeel = read<String?>('feel', null, (v) => v as String?);
       final moved = kFeelToPrio[oldFeel];
@@ -256,6 +261,7 @@ class AnchigiStore extends ChangeNotifier {
     await sp.setString(_key('mode'), jsonEncode(mode));
     await sp.setString(_key('prio'), jsonEncode(prio));
     await sp.setString(_key('flex'), jsonEncode(flexSlots));
+    await sp.setString(_key('tryall'), jsonEncode(tryAll));
     await sp.setString(_key('sport'), jsonEncode(sport));
     await sp.setString(_key('tactic'), jsonEncode(tactic));
     await sp.setString(_key('compact'), jsonEncode(compact));
@@ -397,6 +403,41 @@ class AnchigiStore extends ChangeNotifier {
     prio = v;
     // 실험 자리는 우선순위마다 기본값이 달라 되돌린다.
     flexSlots = null;
+    _invalidate();
+    _commitChange();
+  }
+
+  /// 다 해보기: 참석자마다 이번 라운드(뽑아 둔 배치)까지 쳐서 아직 안 서 본
+  /// 신청 자리(주 · 가능). 웹 untriedLeft 와 같다.
+  List<({String name, List<String> pos})> get untriedLeft {
+    final done = <String, Set<String>>{};
+    for (final p in present) {
+      final st = stat[p.id];
+      done[p.id] = {
+        for (final q in posOfSport(sport))
+          if ((st?.pos[q] ?? 0) > 0) q,
+      };
+    }
+    for (final g in current?.games ?? const <GameResult>[]) {
+      for (final team in g.teams) {
+        for (final a in team) {
+          if (!a.empty) done[a.id]?.add(a.pos);
+        }
+      }
+    }
+    final out = <({String name, List<String> pos})>[];
+    for (final p in present) {
+      final m = posOfSport(sport)
+          .where((q) => p.fitOf(q) >= 1 && !done[p.id]!.contains(q))
+          .toList();
+      if (m.isNotEmpty) out.add((name: p.name, pos: m));
+    }
+    return out;
+  }
+
+  void setTryAll(bool v) {
+    if (tryAll == v) return;
+    tryAll = v;
     _invalidate();
     _commitChange();
   }
@@ -780,6 +821,7 @@ class AnchigiStore extends ChangeNotifier {
         'mode': mode,
         'prio': prio,
         'flex': flexSlots,
+        'tryAll': tryAll,
         'tpl': allowed,
         'ngames': nGames,
         'compact': compact,
@@ -864,6 +906,7 @@ class AnchigiStore extends ChangeNotifier {
     if (m == 'abc' || m == 'free') mode = m as String;
     if (kPrios.contains(sg['prio'])) prio = sg['prio'] as String;
     flexSlots = (sg['flex'] as num?)?.toInt();
+    tryAll = sg['tryAll'] == true;
     if (sg['compact'] is bool) compact = sg['compact'] as bool;
     final tpl = sg['tpl'];
     if (tpl is List && tpl.isNotEmpty) {

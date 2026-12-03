@@ -414,7 +414,8 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
       trailing:
           '${t('ag_sport_${s.sport}')}'
           '${s.sport == 'v6' ? ' ${s.tactic}' : ''} · '
-          '${t(s.prio == 'variety' ? 'ag_prio_variety' : 'ag_prio_custom')}',
+          '${t(s.prio == 'variety' ? 'ag_prio_variety' : 'ag_prio_custom')}'
+          '${s.tryAll ? ' · ${t('ag_tryall_btn')}' : ''}',
       initiallyExpanded: open,
       children: [
         _label(t('ag_sport_title')),
@@ -489,6 +490,10 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         ),
         const SizedBox(height: 6),
         _hint(t('ag_prio_hint')),
+        const SizedBox(height: 14),
+        _tryAllChip(),
+        const SizedBox(height: 6),
+        _hint(t('ag_tryall_hint')),
         const SizedBox(height: 14),
         // 자주 만지지 않는 것들은 한 겹 내린다 — 설정 카드가 길어지지 않게.
         AgFoldCard(
@@ -609,6 +614,51 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
   );
 
   /// 9인제 포메이션 한 줄(여러 개 켜 두면 그중에서 골라 쓴다).
+  /// 신청 포지션 다 해보기 — 켜고 끄는 한 칸(웹 #tryall 과 같음).
+  Widget _tryAllChip() {
+    final on = s.tryAll;
+    return Semantics(
+      button: true,
+      toggled: on,
+      child: GestureDetector(
+        onTap: () => s.setTryAll(!on),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+          decoration: BoxDecoration(
+            color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('ag_tryall_btn'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                t('ag_tryall_sub'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: on
+                      ? NurungjiColors.dark.withValues(alpha: .7)
+                      : NurungjiColors.brown,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _formChip(AnchigiTemplate tpl) {
     final on = s.allowed.contains(tpl.id);
     return GestureDetector(
@@ -764,6 +814,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
       ),
       if (cur.abcFellBack) AgMessage(t('ag_abc_fallback')),
       if (cur.pinsRelaxed) AgMessage(t('ag_pin_relaxed')),
+      if (s.tryAll) _tryAllNote(),
       if (relaxed) AgMessage(tf('ag_relaxed', {'n': '${cur.budget}'})),
       if (cores != null)
         AgMessage(
@@ -830,6 +881,25 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
   }
 
   /// 경기 선택 — 지금 뛰는 경기에 표시를 붙인다.
+  /// 다 해보기: 이번 라운드까지 쳐서 아직 안 서 본 신청 자리(웹 tryAllNote 와 같음).
+  Widget _tryAllNote() {
+    final left = s.untriedLeft;
+    if (left.isEmpty) return AgMessage(t('ag_tryall_done'));
+    return AgMessage(
+      '',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t('ag_tryall_left'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          for (final e in left) Text('${e.name} — ${e.pos.join(' · ')}'),
+        ],
+      ),
+    );
+  }
+
   Widget _gameSelector(RoundResult cur) {
     final nowIdx = _currentGameIndex(cur.round, cur.games.length);
     return Padding(

@@ -38,6 +38,8 @@ class AnchigiHelpTab extends StatelessWidget {
             _p(t('ag_help_4b')),
             const SizedBox(height: 8),
             _p(t('ag_help_4c')),
+            const SizedBox(height: 8),
+            _p(t('ag_help_4d')),
           ],
         ),
       ),
