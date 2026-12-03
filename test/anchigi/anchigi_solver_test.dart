@@ -974,10 +974,7 @@ void main() {
                 0,
                 reason: '${a.name}은(는) ${a.pos}를 이미 서 봤음',
               );
-              expect(
-                ps.firstWhere((q) => q.id == a.id).tier[a.pos],
-                isNotNull,
-              );
+              expect(ps.firstWhere((q) => q.id == a.id).tier[a.pos], isNotNull);
             }
           }
           for (final team in g.teams) {

@@ -1289,10 +1289,7 @@ const Map<String, Map<String, String>> kStrings = {
         'as much as possible. It is not a skill grade — the organizer picks the seats. '
         '"Variety first" also mixes teams so people who rarely played together end up on the same side.',
   },
-  'ag_tryall_btn': {
-    'ko': '신청 포지션 다 해보기',
-    'en': 'Try every signed-up seat',
-  },
+  'ag_tryall_btn': {'ko': '신청 포지션 다 해보기', 'en': 'Try every signed-up seat'},
   'ag_tryall_sub': {'ko': '하루에 한 번씩은 꼭', 'en': 'each at least once a day'},
   'ag_tryall_hint': {
     'ko':

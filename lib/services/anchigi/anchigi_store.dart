@@ -427,9 +427,9 @@ class AnchigiStore extends ChangeNotifier {
     }
     final out = <({String name, List<String> pos})>[];
     for (final p in present) {
-      final m = posOfSport(sport)
-          .where((q) => p.fitOf(q) >= 1 && !done[p.id]!.contains(q))
-          .toList();
+      final m = posOfSport(
+        sport,
+      ).where((q) => p.fitOf(q) >= 1 && !done[p.id]!.contains(q)).toList();
       if (m.isNotEmpty) out.add((name: p.name, pos: m));
     }
     return out;
