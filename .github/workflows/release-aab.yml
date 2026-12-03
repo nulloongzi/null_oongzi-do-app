@@ -123,6 +123,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # R8 난독화 매핑. AAB 안(BUNDLE-METADATA)에도 들어 있어 Play 가 자동으로 쓰지만,
+      # Play Console 에서 '난독화 해제 파일'이 비어 보이면 이 파일을 직접 올린다.
+      - name: R8 매핑 확인
+        run: |
+          MAP=build/app/outputs/mapping/release/mapping.txt
+          if [ ! -s "$MAP" ]; then
+            echo "::error::mapping.txt 가 없습니다 — R8(isMinifyEnabled)이 꺼졌는지 build.gradle.kts 확인."
+            exit 1
+          fi
+          unzip -l build/app/outputs/bundle/release/app-release.aab | grep -q "proguard.map" \
+            && echo "AAB 안에 매핑 포함됨" \
+            || echo "::warning::AAB 안에 매핑이 안 보입니다 — Play Console 에 mapping.txt 를 직접 올리세요."
+
+      - name: Upload mapping artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nulloongzido-release-mapping
+          path: build/app/outputs/mapping/release/
+          if-no-files-found: error
+          retention-days: 90
+
       # 러너 디스크에서 비밀 흔적 제거(아티팩트엔 포함 안 됨).
       - name: Cleanup secrets on disk
         if: always()

@@ -78,11 +78,22 @@ android {
 
     buildTypes {
         getByName("release") {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
+            // key.properties 가 없으면(로컬·PR 확인용 빌드) 고정 디버그 키로 서명한다 —
+            // 폰에 바로 깔아 R8 빌드를 확인할 수 있게. 스토어용 AAB 는 release-aab.yml 이
+            // 릴리즈 키를 넣고, 디버그 키로 서명되면 실패시킨다.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8: 코드 축소 + 난독화 + 안 쓰는 리소스 제거.
+            // Play Console 'DEX 난독화 2%' 경고 대응(기한 2027-02). 규칙은 proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

@@ -6,6 +6,14 @@ name: Build APK
 
 on:
   workflow_dispatch: {}
+  # 안드로이드 빌드 설정을 바꾸는 PR 은 R8 릴리즈 빌드가 되는지 미리 본다.
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/build-apk.yml"
   push:
     branches: [ "claude/gifted-hamilton-UaSAK" ]
     paths:
@@ -53,6 +61,26 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nulloongzido-debug-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # R8(축소·난독화)을 켠 릴리즈 APK. 릴리즈 키가 없으니 고정 디버그 키로 서명된다 —
+      # 폰에 깔아 로그인 · 지도 · 공유가 난독화 뒤에도 되는지 확인하는 용도(스토어용 아님).
+      - name: Build release APK (R8)
+        env:
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+        run: |
+          flutter build apk --release \
+            --dart-define=NAVER_LOGIN_ENABLED=${{ secrets.NAVER_CLIENT_SECRET != '' }}
+          test -s build/app/outputs/mapping/release/mapping.txt
+
+      - name: Upload R8 release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nulloongzido-r8-release-apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 14
