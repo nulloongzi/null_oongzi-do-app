@@ -1112,12 +1112,13 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_tier_sub': {'ko': '가능', 'en': 'Can'},
   'ag_tier_want': {'ko': '도전', 'en': 'Want'},
   'ag_set_main': {'ko': '주 포지션으로', 'en': 'Set as main'},
+  'ag_make_main': {'ko': '주 자리로 바꾸기', 'en': 'Make this the main seat'},
   'ag_tier_hint': {
     'ko':
-        '처음 고른 자리가 주 자리예요. 더 누르면 가능 → 도전 → 해제로 바뀌고, 길게 누르면 주 자리를 바꿔요. '
+        '처음 고른 자리가 주 자리예요. 더 누르면 가능 → 도전 → 해제로 바뀌고, ☆를 누르면 주 자리를 바꿔요. '
         '자리를 다 지우면 어디든 설 수 있는 사람이 돼요.',
     'en':
-        'Your first pick is your Main. Tap again for Can → Want → off; long-press to change your '
+        'Your first pick is your Main. Tap again for Can → Want → off; tap ☆ to change your '
         'main. Clear every seat and they can play anywhere.',
   },
   'ag_bulk': {'ko': '일괄', 'en': 'Bulk'},
@@ -1588,6 +1589,24 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'Players leaving before session end play almost every game while present, since they can\'t play later ones.',
   },
+  'ag_help_2f': {
+    'ko':
+        '고정(📌)을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 지정했으면 그 코어로 가요. 다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.',
+    'en':
+        'Pins (📌) are kept first: a pinned player only takes their main seat, and a pinned team sends them to that core. If pins cannot all be kept, the round is drawn without them and says so.',
+  },
+  'ag_help_2g': {
+    'ko':
+        '☕ 표시한 사람은 라운드마다 첫 경기는 되도록 쉬어요. 그 사람 없이는 자리가 빌 때만 들어가요. A · B · C 에서는 되도록 첫 경기에 쉬는 C 코어로 가요.',
+    'en':
+        'Players marked ☕ sit out the first game of each round when possible — they only go in if a seat would otherwise be empty. In A · B · C they go to the C core, which rests during game 1, when it fits.',
+  },
+  'ag_help_2h': {
+    'ko':
+        '같이 뛴 사람끼리만 계속 한 팀이 되지 않게, 함께 뛴 횟수가 많은 사람끼리는 덜 묶어요. 다양성 우선이면 더 세게 섞어요.',
+    'en':
+        'Teammates are mixed: people who have already played together a lot are paired less often. "Variety first" mixes harder.',
+  },
   'ag_help_h3': {'ko': '자주 묻는 것', 'en': 'FAQ'},
   'ag_help_q1': {
     'ko': 'S 전용이 있으면 다른 사람 S를 꺼야 해요?',
@@ -1605,9 +1624,9 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'ag_help_a2': {
     'ko':
-        '참석 인원이 팀 인원의 2배~3배 사이여야 해요 (6인 팀 12~18명, 7인 팀 14~21명). 인원이 맞는데도 안 되면 특정 포지션 전용 인원이 코트 자리보다 많은 경우예요. 에러 안내를 확인하거나 자유 편성으로 바꿔 보세요.',
+        '참석 인원이 팀 인원의 2배~3배 사이여야 해요 (6인 팀 12~18명, 7인 팀 14~21명). 인원이 맞는데도 코어를 못 짜면(특정 포지션 전용 인원이 코트 자리보다 많은 경우 등) 막지 않고 이번 라운드만 자유 편성으로 뽑은 뒤 그렇게 알려 줘요.',
     'en':
-        'Attendance must be 2×–3× a team size (6-team: 12–18, 7-team: 14–21). If the count fits but it still fails, some position-only group outnumbers the court slots. Check the error note or switch to Free draft.',
+        'Attendance must be 2×–3× a team size (6-team: 12–18, 7-team: 14–21). If the count fits but cores still can\'t be built (e.g. a position-only group outnumbers the court slots), the round is drawn as Free draft instead, and the result says so.',
   },
   'ag_help_q3': {'ko': 'C 코어가 없다고 나와요.', 'en': 'It says there\'s no C core.'},
   'ag_help_a3': {

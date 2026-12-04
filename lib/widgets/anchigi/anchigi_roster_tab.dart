@@ -6,18 +6,8 @@ import '../../models/anchigi/anchigi_player.dart';
 import '../../services/anchigi/anchigi_store.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
+import 'anchigi_colors.dart';
 import 'anchigi_common.dart';
-
-/// 티어별 칩 색. 없음(null)은 회색.
-Color _tierBg(String? tier) => switch (tier) {
-  'main' => NurungjiColors.yellow,
-  'sub' => const Color(0xFFCDE7C8),
-  'want' => const Color(0xFFF3D9F0),
-  _ => NurungjiColors.chipBg,
-};
-
-Color _tierFg(String? tier) =>
-    tier == null ? NurungjiColors.chipFg : NurungjiColors.dark;
 
 class AnchigiRosterTab extends StatefulWidget {
   final AnchigiStore store;
@@ -430,19 +420,21 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   Widget _tierChip(AnchigiPlayer p, String pos) {
     // '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다.
     final tier = p.rawTier(pos);
+    final st = agTierStyle(pos, tier);
+    // 가능 · 도전 칩의 ☆ 를 누르면 주 자리로(웹과 같다). 길게 눌러도 된다.
+    final canPromote = tier == 'sub' || tier == 'want';
+    final promote = canPromote ? () => s.promoteTier(p.id, pos) : null;
     return GestureDetector(
       onTap: () => s.cycleTier(p.id, pos),
-      // 길게 눌러 주 포지션으로(웹의 ☆ 버튼 대응).
-      onLongPress: tier == null || tier == 'main'
-          ? null
-          : () => s.promoteTier(p.id, pos),
+      onLongPress: promote,
       child: Semantics(
         button: true,
         label: '${t('ag_pos_$pos')} ${tier == null ? '' : t('ag_tier_$tier')}',
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 5),
           decoration: BoxDecoration(
-            color: _tierBg(tier),
+            color: st.bg,
+            border: st.border,
             borderRadius: BorderRadius.circular(9),
           ),
           child: Column(
@@ -451,7 +443,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (tier == 'main')
-                    const Text('★ ', style: TextStyle(fontSize: 10)),
+                    Text('★ ', style: TextStyle(fontSize: 10, color: st.fg)),
                   Flexible(
                     child: Text(
                       t('ag_posx_$pos'),
@@ -460,19 +452,49 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w900,
-                        color: _tierFg(tier),
+                        color: st.fg,
                       ),
                     ),
                   ),
                 ],
               ),
-              Text(
-                tier == null ? '·' : t('ag_tier_$tier'),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: _tierFg(tier).withValues(alpha: .75),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      tier == null ? '·' : t('ag_tier_$tier'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: st.fg.withValues(alpha: .8),
+                      ),
+                    ),
+                  ),
+                  if (canPromote)
+                    Semantics(
+                      button: true,
+                      label: t('ag_make_main'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: promote,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 3, right: 2),
+                          child: Text(
+                            '☆',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                              color: st.fg,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -549,12 +571,14 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
 
   Widget _newChip(String pos) {
     final tier = _newTier[pos];
+    final st = agTierStyle(pos, tier);
     return GestureDetector(
       onTap: () => _cycleNew(pos),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
-          color: _tierBg(tier),
+          color: st.bg,
+          border: st.border,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Column(
@@ -567,7 +591,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
-                color: _tierFg(tier),
+                color: st.fg,
               ),
             ),
             Text(
@@ -575,7 +599,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: _tierFg(tier).withValues(alpha: .75),
+                color: st.fg.withValues(alpha: .8),
               ),
             ),
           ],

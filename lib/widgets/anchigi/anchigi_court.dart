@@ -8,6 +8,7 @@ import '../../models/anchigi/anchigi_constants.dart';
 import '../../models/anchigi/anchigi_round.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
+import 'anchigi_colors.dart';
 
 /// 위 팀: 후위 1·6·5 / 전위 2·3·4. 아래 팀은 마주 보도록 좌우·앞뒤가 뒤집힌다.
 const List<List<int>> _topRows = [
@@ -18,21 +19,6 @@ const List<List<int>> _botRows = [
   [4, 3, 2],
   [5, 6, 1],
 ];
-
-/// 역할별 색(웹 .pos.S 등과 같은 역할).
-const Map<String, Color> _posColor = {
-  'S': Color(0xFF6A5ACD),
-  'OP': Color(0xFFE07A5F),
-  'OH': Color(0xFF3D9970),
-  'MB': Color(0xFF2C7BE5),
-  'Li': Color(0xFFD4A017),
-  'S9': Color(0xFF6A5ACD),
-  'QK': Color(0xFF2C7BE5),
-  'L9': Color(0xFF3D9970),
-  'R9': Color(0xFFE07A5F),
-  'CH': Color(0xFF5C6BC0),
-  'BK': Color(0xFFD4A017),
-};
 
 /// 코트 한 칸. 비어 있으면 [pl] 이 null, 사람이 없어 비운 자리면 pl.empty.
 typedef _Cell = ({String label, SlotAssign? pl});
@@ -272,7 +258,7 @@ class AnchigiCourt extends StatelessWidget {
         ),
       );
     }
-    final color = _posColor[pl.pos] ?? NurungjiColors.brown;
+    final color = agPosColor(pl.pos);
 
     // 사람이 없어 비운 자리 — 어떤 자리를 구해야 하는지 여기서 읽힌다.
     if (pl.empty) {
@@ -306,7 +292,7 @@ class AnchigiCourt extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: NurungjiColors.urgent,
+                color: NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
               ),
             ),
             _posBadge(pl.pos, color),
@@ -370,7 +356,8 @@ class AnchigiCourt extends StatelessWidget {
                         fontSize: 10,
                         height: 1.1,
                         fontWeight: FontWeight.w700,
-                        color: NurungjiColors.urgent,
+                        color:
+                            NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
                       ),
                     ),
                   ),
@@ -383,19 +370,19 @@ class AnchigiCourt extends StatelessWidget {
     );
   }
 
-  Widget _posBadge(String pos, Color color) => Container(
+  Widget _posBadge(String pos, AgPosColor color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
     decoration: BoxDecoration(
-      color: color,
+      color: color.fill,
       borderRadius: BorderRadius.circular(5),
     ),
     child: Text(
       t('ag_posx_$pos'),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 10,
         height: 1.1,
         fontWeight: FontWeight.w900,
-        color: Colors.white,
+        color: color.onFill,
       ),
     ),
   );
@@ -469,7 +456,7 @@ class AnchigiLineupList extends StatelessWidget {
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: NurungjiColors.urgent,
+          color: NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
         ),
       );
     }
