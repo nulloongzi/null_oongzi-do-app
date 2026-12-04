@@ -1289,6 +1289,27 @@ const Map<String, Map<String, String>> kStrings = {
         'as much as possible. It is not a skill grade — the organizer picks the seats. '
         '"Variety first" also mixes teams so people who rarely played together end up on the same side.',
   },
+  'ag_tryall_btn': {'ko': '신청 포지션 다 해보기', 'en': 'Try every signed-up seat'},
+  'ag_tryall_sub': {'ko': '하루에 한 번씩은 꼭', 'en': 'each at least once a day'},
+  'ag_tryall_hint': {
+    'ko':
+        '켜면 각자 명단에 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 해요. '
+        '아직 안 서 본 자리를 크게 먼저 주고, A · B · C 에서는 쉬는 팀 사람이 그 자리로 '
+        '한 경기 대신 들어가요. 그만큼 출전 수가 한두 경기 차이 날 수 있어요.',
+    'en':
+        'When on, everyone plays each Main and Can seat they picked at least once that day. '
+        'Unplayed seats go first, and in A · B · C a player from the resting team steps in '
+        'for one game to take that seat. Game counts can differ by one or two.',
+  },
+  'ag_tryall_left': {
+    'ko': '아직 안 서 본 신청 자리',
+    'en': 'Signed-up seats not played yet',
+  },
+  'ag_tryall_done': {
+    'ko': '참석자 모두 신청한 자리를 한 번씩 서 봤어요(이번 라운드 포함).',
+    'en':
+        'Everyone present has played every seat they signed up for (this round included).',
+  },
   'ag_adv_title': {'ko': '고급 설정', 'en': 'Advanced'},
   'ag_flex_title': {'ko': '실험 자리(팀당)', 'en': 'Open slots (per team)'},
   'ag_flex_hint': {
@@ -1504,6 +1525,20 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'Open slots (Advanced) is how many players per team may stand off their main seat. '
         '0 means main seats only; it opens up automatically if a lineup is otherwise impossible.',
+  },
+  'ag_help_4d': {
+    'ko':
+        '신청 포지션 다 해보기를 켜면 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 해요. '
+        '트라이아웃처럼 다 보여 줘야 하는 날에 써요. 세터만 하는 사람이 팀마다 있으면 다른 사람은 '
+        '자기 팀 경기에서 세터를 볼 수 없어서, A · B · C 에서는 쉬는 팀 사람이 그 자리로 한 경기 '
+        '대신 들어가요. 자리를 내준 사람은 그만큼 한 경기 덜 뛰어요. 켜 두면 가능 자리는 실험 자리 '
+        '수에 넣지 않아요.',
+    'en':
+        'Try every signed-up seat makes everyone play each Main and Can seat they picked at least '
+        'once that day — handy for tryouts. If every team has a setter-only player, nobody else can '
+        "set in their own team's games, so in A · B · C a player from the resting team steps in for "
+        'one game. Whoever gives up the seat plays one game fewer. While it is on, Can seats do not '
+        'count toward open slots.',
   },
   'ag_help_q5': {
     'ko': '인원이 모자라면 어떻게 돼요?',

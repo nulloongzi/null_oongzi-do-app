@@ -340,6 +340,15 @@ const double kEarlyBenchPenalty = 10.0;
 /// 작아서, 그 사람 없이는 자리가 빌 때만 들어간다.
 const double kRestFirstCost = 30.0;
 
+/// 신청 포지션 다 해보기: 신청한(주 · 가능) 자리 중 그날 아직 안 서 본 자리에 앉히는 값.
+/// 어떤 가중치보다 커서, 그 자리를 볼 기회가 있으면 거의 언제나 그 사람이 들어간다.
+/// 한 번 서고 나면 사라지므로 같은 사람이 계속 그 자리를 차지하지는 않는다.
+const double kTryAllBonus = 45.0;
+
+/// 다 해보기의 A · B · C 에서 쉬는 코어 사람을 데려오는 비용. kTryAllBonus 보다 작아서
+/// 안 서 본 자리를 채워 줄 때만 데려온다.
+const double kTryBorrowCost = 20.0;
+
 /// 세터 전용 선수가 평균+N 이상 뛰었으면 세터 슬롯 비용에 가중.
 const int kSetterOveruseN = 1;
 

@@ -28,6 +28,7 @@ SolveRequest req(
   String sport = 'v6',
   String tactic = '5-1',
   int? flexSlots,
+  bool tryAll = false,
   int nGames = 3,
   List<String>? allowed,
   Map<String, AnchigiStat>? stat,
@@ -43,6 +44,7 @@ SolveRequest req(
   sport: sport,
   tactic: tactic,
   flexSlots: flexSlots,
+  tryAll: tryAll,
   allowed: allowed ?? ['mb2', 'mb1li', 'mb2li'],
   schedule: schedule ?? AnchigiSchedule(),
 );
@@ -851,5 +853,146 @@ void main() {
         }
       });
     }
+  });
+
+  group('신청 포지션 다 해보기', () {
+    // 21명 · 7인 팀(MB 2 + 리베로). 세터만 · OP만 · 리베로만 하는 사람이 셋씩이라
+    // A · B · C 의 7인 코어마다 한 명씩 들어가 그 자리를 늘 차지한다. (웹 테스트와 같은 명단)
+    const tryout = <Map<String, String>>[
+      {'OH': 'main', 'MB': 'sub'},
+      {'OH': 'main', 'MB': 'sub'},
+      {'MB': 'main', 'S': 'sub', 'OH': 'sub', 'Li': 'sub', 'OP': 'sub'},
+      {'OH': 'main', 'MB': 'sub'},
+      {'OH': 'main', 'MB': 'sub'},
+      {'Li': 'main'},
+      {'Li': 'main'},
+      {'OH': 'main', 'MB': 'sub'},
+      {'OP': 'main'},
+      {'MB': 'main'},
+      {'S': 'main', 'OH': 'sub'},
+      {'OP': 'main', 'OH': 'sub'},
+      {'S': 'main'},
+      {'S': 'main'},
+      {'S': 'main'},
+      {'OP': 'main'},
+      {'OP': 'sub', 'S': 'main', 'OH': 'sub', 'Li': 'sub'},
+      {'OH': 'main', 'MB': 'sub'},
+      {'MB': 'main'},
+      {'OP': 'main'},
+      {'Li': 'main'},
+    ];
+    List<AnchigiPlayer> pool() => [
+      for (var i = 0; i < tryout.length; i++)
+        p('P${i + 1}', Map<String, String>.from(tryout[i])),
+    ];
+
+    /// 라운드를 n번 뽑아 확정하듯 기록을 쌓는다.
+    List<RoundResult> play(
+      List<AnchigiPlayer> ps,
+      Map<String, AnchigiStat> stat,
+      int n, {
+      required String mode,
+      required bool tryAll,
+    }) {
+      final out = <RoundResult>[];
+      for (var r = 1; r <= n; r++) {
+        final res = AnchigiSolver(
+          req(
+            ps,
+            mode: mode,
+            stat: {for (final e in stat.entries) e.key: e.value.copy()},
+            round: r,
+            flexSlots: 2,
+            tryAll: tryAll,
+            allowed: ['mb2li'],
+          ),
+        ).solveRound();
+        expect(res, isNotNull, reason: '${r}R 배치가 나와야 함');
+        out.add(res!);
+        for (final g in res.games) {
+          for (final team in g.teams) {
+            for (final a in team) {
+              if (a.empty) continue;
+              final s = stat.putIfAbsent(a.id, () => AnchigiStat());
+              s.play++;
+              s.pos[a.pos] = (s.pos[a.pos] ?? 0) + 1;
+            }
+          }
+          for (final b in g.bench) {
+            stat.putIfAbsent(b.id, () => AnchigiStat()).bench++;
+          }
+        }
+      }
+      return out;
+    }
+
+    List<String> untried(List<AnchigiPlayer> ps, Map<String, AnchigiStat> st) =>
+        [
+          for (final q in ps)
+            for (final pos in q.tier.keys)
+              if ((st[q.id]?.pos[pos] ?? 0) == 0) '${q.name}:$pos',
+        ];
+
+    test('끄면 A · B · C 에서 세터 자리는 세터 전용만 선다(옵션이 필요한 이유)', () {
+      final ps = pool();
+      final st = <String, AnchigiStat>{};
+      play(ps, st, 3, mode: 'abc', tryAll: false);
+      expect(untried(ps, st), contains('P11:S'));
+    });
+
+    test('켜면 A · B · C 4라운드 안에 모두 신청한 자리를 한 번씩 선다', () {
+      final ps = pool();
+      final st = <String, AnchigiStat>{};
+      final rs = play(ps, st, 4, mode: 'abc', tryAll: true);
+      expect(untried(ps, st), isEmpty);
+      for (final r in rs) {
+        expectPositionsValid(r, ps);
+        expectNoDuplicates(r);
+      }
+    });
+
+    test('켜도 A · B · C 를 지키고, 쉬는 팀에서 데려온 사람은 안 서 본 자리에만 선다', () {
+      final ps = pool();
+      final st = <String, AnchigiStat>{};
+      for (var r = 1; r <= 3; r++) {
+        final before = {for (final e in st.entries) e.key: e.value.copy()};
+        final res = play(ps, st, 1, mode: 'abc', tryAll: true).single;
+        expect(res.abcFellBack, isFalse);
+        final cores = res.games.first.cores!;
+        final coreOf = <String, String>{
+          for (var c = 0; c < 3; c++)
+            for (final x in cores[c]) x.id: kTeamName[c],
+        };
+        final seen = <String, int>{};
+        for (final g in res.games) {
+          for (var ti = 0; ti < 2; ti++) {
+            for (final a in g.teams[ti]) {
+              if (a.empty || coreOf[a.id] == g.names[ti]) continue;
+              final prev = before[a.id]?.pos[a.pos] ?? 0;
+              expect(
+                prev + (seen['${a.id}${a.pos}'] ?? 0),
+                0,
+                reason: '${a.name}은(는) ${a.pos}를 이미 서 봤음',
+              );
+              expect(ps.firstWhere((q) => q.id == a.id).tier[a.pos], isNotNull);
+            }
+          }
+          for (final team in g.teams) {
+            for (final a in team) {
+              if (!a.empty) {
+                seen['${a.id}${a.pos}'] = (seen['${a.id}${a.pos}'] ?? 0) + 1;
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('자유 편성에서도 4라운드 안에 모두 신청한 자리를 선다', () {
+      final ps = pool();
+      final st = <String, AnchigiStat>{};
+      play(ps, st, 4, mode: 'free', tryAll: true);
+      expect(untried(ps, st), isEmpty);
+    });
   });
 }
