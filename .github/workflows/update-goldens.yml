@@ -69,6 +69,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # 빌드 워크플로(build-apk · release-aab · ci)와 같은 버전에 묶는다.
+          # 최신 stable(3.50.2)은 지금 AGP 8.11.1 과 맞지 않아 assembleDebug 가 깨진다(getDefaultConfig).
+          # Flutter 를 올릴 땐 모든 워크플로를 같이 올린다.
+          flutter-version: 3.47.9
 
       - run: flutter --version
 
