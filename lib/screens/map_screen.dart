@@ -1861,12 +1861,10 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _openRegister() async {
-    // 클럽 등록은 로그인 필수(웹과 동일). 픽업은 무로그인(익명) 허용.
-    // 측정 파리티(웹 registration_login_gate): 미로그인 상태로 등록 시도한 신호
-    if (_tab != 'pickup' && _repo.currentUid == null) {
-      Track.event('registration_login_gate');
-    }
-    if (_tab != 'pickup' && (!await _ensureLogin() || !mounted)) return;
+    // 팀 등록은 웹과 같이 폼부터 연다. 로그인은 제출할 때 폼이 요구하고,
+    // 로그인하면 쓴 내용 그대로 이어서 등록한다(club_form_screen _submit).
+    // 픽업은 무로그인(익명) 허용.
+    final wasLoggedIn = _repo.currentUid != null;
     // 현재 지도 중심을 피커 초기 위치로 (없으면 폼 기본값 사용)
     final cam = await _controller?.getCameraPosition();
     if (!mounted) return;
@@ -1875,6 +1873,15 @@ class _MapScreenState extends State<MapScreen> {
     final created = await (_tab == 'pickup'
         ? showPickupFormSheet(context, initialCenter: center)
         : showClubFormSheet(context, initialCenter: center));
+    // 폼 안에서 로그인했으면 관리자 상태를 갱신(_ensureLogin 과 같은 처리)
+    if (!wasLoggedIn && _repo.currentUid != null) {
+      _repo
+          .isAdmin()
+          .then((v) {
+            if (mounted && v != _isAdmin) setState(() => _isAdmin = v);
+          })
+          .catchError((_) {});
+    }
     if (created == true) await _load();
   }
 

@@ -1,5 +1,6 @@
 // club_form_screen.dart — 동호회(클럽) 등록/수정 폼. 웹 registration.js 포팅.
-// 로그인 필수(AuthGate가 보장). 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
+// 폼은 로그인 없이 열고, 제출할 때 로그인한다(웹 submitRegistration 로그인 게이트와 같음).
+// 로그인하면 쓴 내용 그대로 이어서 저장한다. 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,6 +24,7 @@ import '../widgets/chip_select.dart';
 import '../widgets/map_picker.dart';
 import '../widgets/reel_editor.dart';
 import '../widgets/schedule_editor.dart';
+import 'login_screen.dart';
 
 /// 캡처 시연용: 등록 폼을 밖에서 한 단계씩 진행시킨다.
 ///
@@ -488,6 +490,21 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         tf('f_reel_too_many', {'max': '${Sanitize.maxReels}'}),
         optional: true,
       );
+    }
+
+    // 로그인 게이트(웹 submitRegistration 과 같음): 폼은 로그인 없이 쓰고, 제출할 때
+    // 로그인한다. 처음 온 사람이 폼도 보기 전에 로그인 화면에서 나가지 않게 하려는 것.
+    // 폼 시트는 로그인 화면 아래에 그대로 남아 있으니 쓴 내용은 사라지지 않고,
+    // 로그인하면 이 제출을 그대로 이어 간다. 검사를 먼저 하는 건 로그인까지 하고
+    // 나서야 빈칸 오류를 보는 일을 막기 위해서다.
+    if (_repo.currentUid == null) {
+      Track.event('registration_login_gate'); // 웹과 같은 이벤트 이름
+      await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) => LoginScreen(hint: t('cf_login_hint')),
+        ),
+      );
+      if (!mounted || _repo.currentUid == null) return; // 로그인 안 함 → 폼 유지
     }
 
     setState(() => _saving = true);

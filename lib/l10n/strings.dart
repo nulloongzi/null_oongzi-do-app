@@ -492,7 +492,7 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'fab_lunchbox': {'ko': '도시락', 'en': 'Lunchbox'},
   'fab_profile': {'ko': '프로필', 'en': 'Profile'},
-  'fab_register': {'ko': '등록', 'en': 'Register'},
+  'fab_register': {'ko': '팀 등록하기', 'en': 'Register a team'}, // 웹 fab_register
   'fab_my_location': {'ko': '내 위치', 'en': 'My location'},
   'sheet_close': {'ko': '닫기', 'en': 'Close'}, // 시트 손잡이(화면 낭독기용 이름)
   'lb_add_name_hint': {'ko': '예: 우리 동호회', 'en': 'e.g. Our club'},
@@ -860,8 +860,17 @@ const Map<String, Map<String, String>> kStrings = {
   'pf_req': {'ko': '픽업 이름을 적어 주세요', 'en': 'Enter a name for the game.'},
   'pf_created': {'ko': '픽업 게임이 열렸어요! 🏐', 'en': 'Your pickup game is live! 🏐'},
   // 동호회 폼
-  'cf_title': {'ko': '동호회 등록', 'en': 'Register a club'},
-  'cf_edit_title': {'ko': '동호회 수정', 'en': 'Edit club'},
+  'cf_title': {'ko': '팀 등록하기', 'en': 'Register a team'}, // 웹 reg_title
+  'cf_edit_title': {
+    'ko': '팀 정보 수정',
+    'en': 'Edit team info',
+  }, // 웹 reg_edit_title
+  // 폼을 다 쓰고 제출할 때 로그인 화면에 띄우는 안내(웹 reg_login_hint)
+  'cf_login_hint': {
+    'ko': '팀 등록을 마치려면 로그인이 필요해요. 로그인하면 작성한 내용 그대로 이어서 등록돼요.',
+    'en':
+        'Log in to finish registering your team. Your entries are kept and submitted automatically after login.',
+  },
   'cf_submit': {'ko': '등록하기', 'en': 'Register'},
   'cf_name': {'ko': '팀 이름 (필수)', 'en': 'Team name (required)'},
   'cf_name_hint': {'ko': '예: GVT 배구클럽', 'en': 'e.g. GVT Volleyball Club'},
