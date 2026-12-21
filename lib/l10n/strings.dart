@@ -467,6 +467,15 @@ const Map<String, Map<String, String>> kStrings = {
   'sched_add': {'ko': '시간대 추가', 'en': 'Add time'},
   'map_pick_title': {'ko': '위치 선택', 'en': 'Pick location'},
   'map_pick_set': {'ko': '이 위치로 설정', 'en': 'Use this location'},
+  // 찾은 위치 확인(웹 mp_confirm_* — 주소를 새로 찾았을 때 저장 전에 지도로 보여 준다)
+  'mp_confirm_title': {'ko': '여기가 맞나요?', 'en': 'Is this the right spot?'},
+  'mp_adjust_hint': {
+    'ko': '지도를 움직여 정확한 위치로 맞출 수 있어요.',
+    'en': 'Drag the map to fine-tune the location.',
+  },
+  'mp_confirm_here': {'ko': '네, 여기예요', 'en': 'Yes, this is it'},
+  'mp_matched_place': {'ko': "'{name}'(으)로 찾았어요", 'en': "Matched '{name}'"},
+  'mp_matched_addr': {'ko': '주소: {addr}', 'en': 'Address: {addr}'},
   'err_card': {
     'ko': '카드를 만들지 못했어요. 다시 해 주세요.',
     'en': "Couldn't make the card. Please try again.",

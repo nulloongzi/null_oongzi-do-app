@@ -145,11 +145,8 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<void> _load() async {
-    final uid = _repo.currentUid;
-    if (uid == null) {
-      setState(() => _loading = false);
-      return;
-    }
+    // 로그인 전(익명 포함)이면 null → 기기에 담긴 도시락(웹 localStorage 폴백과 같음)
+    final uid = LunchboxService.ownerUid();
     try {
       final results = await Future.wait([_repo.loadClubs(), _svc.load(uid)]);
       final clubs = results[0] as List<Club>;
@@ -168,9 +165,9 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<bool> _save() async {
-    final uid = _repo.currentUid;
+    final uid = LunchboxService.ownerUid();
     final d = _data;
-    if (uid == null || d == null) return false;
+    if (d == null) return false;
     try {
       await _svc.save(uid, d);
       return true;
@@ -222,8 +219,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<void> _addCustom() async {
-    final uid = _repo.currentUid;
-    if (uid == null) return;
+    final uid = LunchboxService.ownerUid();
     final v = await _addCustomDialog();
     if (v == null) return;
     final err = await _svc.addCustomTeam(uid, v.name, v.sched);

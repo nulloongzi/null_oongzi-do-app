@@ -87,6 +87,10 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   double? _lat;
   double? _lng;
+  // 좌표를 주소 검색으로 얻었는가(지도에서 직접 찍지 않음). 그렇다면 저장 전에
+  // 지도로 '여기가 맞나요?' 를 확인받는다(웹 needsConfirm). 같은 이름의 학교가 여럿이거나
+  // 장소 검색이 다른 동네를 집어도, 조용히 저장하면 아무도 모른다.
+  GeoResult? _unconfirmedGeo;
   bool _saving = false;
   bool _geocoding = false;
 
@@ -149,6 +153,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         // 도로명으로 채운다(이후 직접 수정 가능).
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
         if (r.matchedByPlaceName && (r.roadAddress ?? '').isNotEmpty) {
           _address.text = r.roadAddress!;
         }
@@ -412,6 +417,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = result.$1;
         _lng = result.$2;
+        _unconfirmedGeo = null; // 지도에서 직접 찍었다 = 이미 확인함
       });
       // 웹 coord2Address 대응: 찍은 좌표의 주소를 자동으로 채운다(이후 수정 가능).
       // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
@@ -524,6 +530,39 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
+      });
+    }
+
+    // 찾은 위치를 보여 주고 확인받는다(웹 confirmLocationOnMap). 취소하면 폼으로
+    // 돌아가고(입력 그대로), 지도를 옮겼으면 옮긴 좌표를 쓴다.
+    final geo = _unconfirmedGeo;
+    if (geo != null) {
+      final matched = [
+        if ((geo.placeName ?? '').isNotEmpty)
+          tf('mp_matched_place', {'name': geo.placeName!}),
+        if ((geo.roadAddress ?? '').isNotEmpty)
+          tf('mp_matched_addr', {'addr': geo.roadAddress!}),
+      ].join(' · ');
+      final picked = await Navigator.push<(double, double)>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MapPickerScreen(
+            initial: NLatLng(_lat!, _lng!),
+            confirm: true,
+            matched: matched,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (picked == null) {
+        setState(() => _saving = false);
+        return;
+      }
+      setState(() {
+        _lat = picked.$1;
+        _lng = picked.$2;
+        _unconfirmedGeo = null;
       });
     }
 
@@ -902,6 +941,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
               setState(() {
                 _lat = null;
                 _lng = null;
+                _unconfirmedGeo = null;
                 _fieldErr.remove('address');
               });
             }
