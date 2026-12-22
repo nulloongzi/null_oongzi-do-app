@@ -14,7 +14,9 @@ import '../theme.dart';
 import '../widgets/auth_loading_layer.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// 로그인 화면을 연 이유(예: 팀 등록 마무리). 있으면 부제 아래에 띄운다.
+  final String? hint;
+  const LoginScreen({super.key, this.hint});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -271,6 +273,30 @@ class _LoginScreenState extends State<LoginScreen> {
                       t('login_subtitle'),
                       style: const TextStyle(color: NurungjiColors.brown),
                     ),
+                    if (widget.hint != null) ...[
+                      const SizedBox(height: 16),
+                      // 웹 .reg-login-hint 대응: 왜 로그인하는지·쓴 내용이 남는다는 안내
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0x1AFFC107),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          widget.hint!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: NurungjiColors.brown,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     if (_error != null)
                       Padding(

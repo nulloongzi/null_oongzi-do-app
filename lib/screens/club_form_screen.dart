@@ -1,5 +1,6 @@
 // club_form_screen.dart — 동호회(클럽) 등록/수정 폼. 웹 registration.js 포팅.
-// 로그인 필수(AuthGate가 보장). 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
+// 폼은 로그인 없이 열고, 제출할 때 로그인한다(웹 submitRegistration 로그인 게이트와 같음).
+// 로그인하면 쓴 내용 그대로 이어서 저장한다. 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,6 +24,7 @@ import '../widgets/chip_select.dart';
 import '../widgets/map_picker.dart';
 import '../widgets/reel_editor.dart';
 import '../widgets/schedule_editor.dart';
+import 'login_screen.dart';
 
 /// 캡처 시연용: 등록 폼을 밖에서 한 단계씩 진행시킨다.
 ///
@@ -85,6 +87,10 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   double? _lat;
   double? _lng;
+  // 좌표를 주소 검색으로 얻었는가(지도에서 직접 찍지 않음). 그렇다면 저장 전에
+  // 지도로 '여기가 맞나요?' 를 확인받는다(웹 needsConfirm). 같은 이름의 학교가 여럿이거나
+  // 장소 검색이 다른 동네를 집어도, 조용히 저장하면 아무도 모른다.
+  GeoResult? _unconfirmedGeo;
   bool _saving = false;
   bool _geocoding = false;
 
@@ -147,6 +153,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         // 도로명으로 채운다(이후 직접 수정 가능).
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
         if (r.matchedByPlaceName && (r.roadAddress ?? '').isNotEmpty) {
           _address.text = r.roadAddress!;
         }
@@ -410,6 +417,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = result.$1;
         _lng = result.$2;
+        _unconfirmedGeo = null; // 지도에서 직접 찍었다 = 이미 확인함
       });
       // 웹 coord2Address 대응: 찍은 좌표의 주소를 자동으로 채운다(이후 수정 가능).
       // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
@@ -490,6 +498,21 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       );
     }
 
+    // 로그인 게이트(웹 submitRegistration 과 같음): 폼은 로그인 없이 쓰고, 제출할 때
+    // 로그인한다. 처음 온 사람이 폼도 보기 전에 로그인 화면에서 나가지 않게 하려는 것.
+    // 폼 시트는 로그인 화면 아래에 그대로 남아 있으니 쓴 내용은 사라지지 않고,
+    // 로그인하면 이 제출을 그대로 이어 간다. 검사를 먼저 하는 건 로그인까지 하고
+    // 나서야 빈칸 오류를 보는 일을 막기 위해서다.
+    if (_repo.currentUid == null) {
+      Track.event('registration_login_gate'); // 웹과 같은 이벤트 이름
+      await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) => LoginScreen(hint: t('cf_login_hint')),
+        ),
+      );
+      if (!mounted || _repo.currentUid == null) return; // 로그인 안 함 → 폼 유지
+    }
+
     setState(() => _saving = true);
     // 좌표 미확정이면 제출 시 주소 지오코딩 폴백(웹 registration.js:407-432).
     // 성공해도 주소는 사용자 입력값 그대로 저장(roadAddress로 교체하지 않음).
@@ -507,6 +530,39 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
+      });
+    }
+
+    // 찾은 위치를 보여 주고 확인받는다(웹 confirmLocationOnMap). 취소하면 폼으로
+    // 돌아가고(입력 그대로), 지도를 옮겼으면 옮긴 좌표를 쓴다.
+    final geo = _unconfirmedGeo;
+    if (geo != null) {
+      final matched = [
+        if ((geo.placeName ?? '').isNotEmpty)
+          tf('mp_matched_place', {'name': geo.placeName!}),
+        if ((geo.roadAddress ?? '').isNotEmpty)
+          tf('mp_matched_addr', {'addr': geo.roadAddress!}),
+      ].join(' · ');
+      final picked = await Navigator.push<(double, double)>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MapPickerScreen(
+            initial: NLatLng(_lat!, _lng!),
+            confirm: true,
+            matched: matched,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (picked == null) {
+        setState(() => _saving = false);
+        return;
+      }
+      setState(() {
+        _lat = picked.$1;
+        _lng = picked.$2;
+        _unconfirmedGeo = null;
       });
     }
 
@@ -885,6 +941,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
               setState(() {
                 _lat = null;
                 _lng = null;
+                _unconfirmedGeo = null;
                 _fieldErr.remove('address');
               });
             }

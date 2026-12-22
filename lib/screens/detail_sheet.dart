@@ -40,7 +40,6 @@ import '../widgets/data_trust_row.dart';
 import '../widgets/report_dialog.dart';
 import '../widgets/map_detail_panel.dart';
 import 'club_form_screen.dart';
-import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import '../widgets/bowl_text.dart';
 
@@ -806,7 +805,7 @@ final ValueNotifier<int> lunchboxDemoToggle = ValueNotifier<int>(0);
 
 // 🍱 북마크 토글 (웹 #btnBookmark): 타이틀 우측. 담김=진하게/안 담김=흐리게, 탭=추가/해제.
 class _BookmarkButton extends StatefulWidget {
-  final String uid;
+  final String? uid; // null = 로그인 전(기기에 담음)
   final String teamId;
   const _BookmarkButton({required this.uid, required this.teamId});
 
@@ -2148,28 +2147,9 @@ void showClubDetail(
               );
               _open(c.link);
             }),
-          if (currentUid != null)
-            _BookmarkButton(uid: currentUid, teamId: c.id)
-          else
-            // 게스트: 흐린 🍱 → 탭하면 로그인 유도(웹은 localStorage 폴백, 앱은 로그인 우선)
-            BounceTap(
-              onTap: () {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(t('login_required'))));
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-              child: const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Opacity(
-                  opacity: 0.32,
-                  child: Text('🍱', style: TextStyle(fontSize: 24)),
-                ),
-              ),
-            ),
+          // 로그인 전에도 담을 수 있다 — 기기에 담았다가 로그인하면 계정으로 옮긴다
+          // (웹 localStorage 폴백과 같음, lunchbox_service.dart mergeGuestInto).
+          _BookmarkButton(uid: LunchboxService.ownerUid(), teamId: c.id),
         ],
       ),
       const SizedBox(height: 4),
