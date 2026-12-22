@@ -11,6 +11,7 @@ import 'services/analytics.dart';
 import 'services/deep_link_service.dart' show kCaptureMode;
 import 'services/i18n.dart';
 import 'screens/map_screen.dart';
+import 'widgets/keyboard_inset_guard.dart';
 
 // ⚠️ 네이버 클라우드 '지도(Mobile Dynamic Map)' Client ID — console.ncloud.com 발급 후 교체.
 // placeholder면 지도가 인증 실패로 안 뜸(카운트·상세 등 나머지는 정상 동작).
@@ -53,6 +54,7 @@ class MyApp extends StatelessWidget {
         locale: Locale(appLang.value),
         supportedLocales: const [Locale('ko'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (_, child) => KeyboardInsetGuard(child: child!),
         home: const MapScreen(), // 게스트도 바로 지도(웹과 동일)
       ),
     );

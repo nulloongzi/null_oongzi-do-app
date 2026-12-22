@@ -21,6 +21,7 @@ import 'package:nulloongzido/screens/login_screen.dart';
 import 'package:nulloongzido/screens/lunchbox_screen.dart';
 import 'package:nulloongzido/screens/profile_screen.dart';
 import 'package:nulloongzido/services/data_repository.dart';
+import 'package:nulloongzido/widgets/center_popup.dart' show profileFabKey;
 
 // 안드로이드 에뮬레이터에서 호스트 머신은 10.0.2.2.
 const _emuHost = String.fromEnvironment('EMU_HOST', defaultValue: '10.0.2.2');
@@ -72,7 +73,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // ── 1b. 게스트 게이트: 네임카드(🍚 버튼) → 지도 위에 로그인 카드 ──
-    await tester.tap(find.byKey(const ValueKey('profile_fab')));
+    await tester.tap(find.byKey(profileFabKey));
     await pumpUntil(tester, find.byType(LoginScreen));
     expect(
       find.byType(ProfileScreen),
