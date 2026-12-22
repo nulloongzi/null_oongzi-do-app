@@ -30,6 +30,7 @@ Map<String, Object?> repliedTicket(String id) => {
   'resolution': 'answered',
   'reply': '바꿔 드렸어요',
   'resolved_at': 1766100000000,
+  'unseen': true,
 };
 
 void main() {
@@ -48,7 +49,18 @@ void main() {
     service = SupportService(
       call: (name, data) async {
         calls.add({'name': name, ...data});
-        return name == 'mySupport' ? {'items': items} : {'status': pushStatus};
+        if (name != 'mySupport') return {'status': pushStatus};
+        final res = {
+          'items': [
+            for (final i in items) {...i},
+          ],
+        };
+        if (data['seen'] == true) {
+          for (final i in items) {
+            i['unseen'] = false;
+          }
+        }
+        return res;
       },
       askToken: () async => token,
     );
@@ -73,23 +85,49 @@ void main() {
     expect((sent.first as Map)['id'], 'r2');
   });
 
-  test('새 답은 한 번만 알리고, 기다리는 글이 없으면 서버를 부르지 않는다', () async {
-    expect(await service.hasNewReply(), isFalse);
+  test('로그인한 사람은 접수증이 없어도, 확인한 뒤 처리된 답도 알린다', () async {
+    expect(await service.unseenReplies(member: true), isEmpty);
+    items = [repliedTicket('a'), openTicket('b')];
+    final fresh = await service.unseenReplies(member: true);
+    expect(fresh.map((i) => i.id), ['a']);
+    await service.fetchMine(seen: true);
+    expect(await service.unseenReplies(member: true), isEmpty);
+  });
+
+  test('로그인하지 않았으면 답을 기다리는 접수증이 있을 때만 확인한다', () async {
+    expect(await service.unseenReplies(member: false), isEmpty);
     expect(calls, isEmpty);
 
     await service.addReceipt('a', guestUid: 'anon');
     items = [repliedTicket('a')];
-    expect(await service.hasNewReply(), isTrue);
-    expect(await service.hasNewReply(), isFalse);
-    expect(calls.length, 1);
+    expect((await service.unseenReplies(member: false)).length, 1);
+    await service.fetchMine(seen: true);
+    calls.clear();
+    expect(await service.unseenReplies(member: false), isEmpty);
+    expect(calls, isEmpty);
   });
 
-  test('6시간 안에는 다시 확인하지 않는다', () async {
-    await service.addReceipt('a', guestUid: 'anon');
-    items = [openTicket('a')];
-    await service.hasNewReply();
-    await service.hasNewReply();
-    expect(calls.length, 1);
+  testWidgets('답글 팝업을 닫으면 본 것으로 남긴다', (tester) async {
+    items = [repliedTicket('a')];
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final fresh = await service.unseenReplies(member: true);
+    final closed = showReplyNotice(ctx, fresh, service: service);
+    await tester.pumpAndSettle();
+    expect(find.text(t('sp_new_reply')), findsOneWidget);
+    await tester.tap(find.text(t('sp_new_reply_close')));
+    await tester.pumpAndSettle();
+    await closed;
+    expect(await service.unseenReplies(member: true), isEmpty);
   });
 
   test('권한을 거절하면 서버를 부르지 않는다', () async {

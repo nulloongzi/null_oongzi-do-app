@@ -1712,10 +1712,14 @@ const Map<String, Map<String, String>> kStrings = {
 
   // ── 고객센터 · 문의 · 답글 푸시 (웹 js/i18n.js 의 sp_* · iq_* 와 같은 문구) ──
   'sp_title': {'ko': '고객센터', 'en': 'Help center'},
-  'sp_new_reply': {
-    'ko': '보낸 글에 답이 왔어요. 고객센터에서 볼 수 있어요.',
-    'en': 'We replied to your message. See it in the Help center.',
+  'sp_new_reply': {'ko': '보낸 글에 답이 왔어요', 'en': 'We replied to your message'},
+  'sp_new_reply_body': {
+    'ko': '답글은 내 네임카드나 필터 맨 아래의 고객센터에서 언제든 다시 볼 수 있어요.',
+    'en':
+        'You can always find our reply in the Help center, from your name card or the bottom of Filters.',
   },
+  'sp_new_reply_open': {'ko': '답글 보기', 'en': 'See reply'},
+  'sp_new_reply_close': {'ko': '닫기', 'en': 'Close'},
   'sp_intro': {
     'ko': '보낸 문의와 신고, 누룽지도의 답글을 볼 수 있어요.',
     'en': 'See the messages and reports you sent, and our replies.',
@@ -1832,7 +1836,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '보낸 문의와 답글은 고객센터에 있어요',
     'en': 'See your messages and our replies in the Help center',
   },
-  'sp_view': {'ko': '보기', 'en': 'View'},
 
   // 포장하기 도시락 칸 라벨 — 웹 js/my-card.js 의 mc_* 와 같은 문구.
   // 화면 UI 의 '밥을 담아 주세요🍚' 에서 명령형만 뺐다(공유물은 남에게 가는 이미지다).

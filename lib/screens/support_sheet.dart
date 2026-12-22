@@ -12,6 +12,43 @@ import '../widgets/report_dialog.dart';
 Future<void> showSupportSheet(BuildContext context, {String? focusId}) =>
     showAppSheet<void>(context, child: SupportSheet(focusId: focusId));
 
+/// 못 본 답이 있다고 알리는 팝업. 닫아도 본 것으로 남겨 다시 띄우지 않는다.
+Future<void> showReplyNotice(
+  BuildContext context,
+  List<SupportTicket> fresh, {
+  required SupportService service,
+}) async {
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t('sp_new_reply')),
+      content: Text(t('sp_new_reply_body')),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(t('sp_new_reply_close')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(t('sp_new_reply_open')),
+        ),
+      ],
+    ),
+  );
+  if (open == true && context.mounted) {
+    await showSupportSheet(
+      context,
+      focusId: fresh.length == 1 ? fresh.first.id : null,
+    );
+    return;
+  }
+  try {
+    await service.fetchMine(seen: true);
+  } catch (e) {
+    debugPrint('답글 확인 표시 실패: $e');
+  }
+}
+
 class SupportSheet extends StatefulWidget {
   const SupportSheet({super.key, this.focusId, this.service, this.repo});
 
@@ -52,11 +89,11 @@ class _SupportSheetState extends State<SupportSheet> {
   Future<void> _load({bool focus = false}) async {
     if (_failed) setState(() => _failed = false);
     try {
-      final r = await _service.fetchMine();
+      final items = await _service.fetchMine(seen: true);
       final on = await _service.pushIds();
       if (!mounted) return;
       setState(() {
-        _items = r.items;
+        _items = items;
         _pushOn = on;
       });
       if (focus) {

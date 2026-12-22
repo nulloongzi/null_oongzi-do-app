@@ -25,7 +25,8 @@ class SupportTicket {
       open = m['status'] == 'open',
       resolution = '${m['resolution'] ?? ''}',
       reply = '${m['reply'] ?? ''}',
-      resolvedAt = _date(m['resolved_at']);
+      resolvedAt = _date(m['resolved_at']),
+      unseen = m['unseen'] == true;
 
   final String id;
   final bool isInquiry;
@@ -37,6 +38,9 @@ class SupportTicket {
   final String resolution;
   final String reply;
   final DateTime? resolvedAt;
+
+  /// 처리됐는데 보낸 사람이 아직 못 본 글. 봤는지는 서버가 기억한다(기기를 바꿔도 이어진다).
+  final bool unseen;
 
   static DateTime? _date(Object? ms) => ms is num && ms > 0
       ? DateTime.fromMillisecondsSinceEpoch(ms.toInt())
@@ -68,9 +72,7 @@ class SupportService {
   final Future<String?> Function() _askToken;
 
   static const _key = 'support_receipts';
-  static const _checkKey = 'support_checked';
   static const _max = 30; // 서버(ops.js RECEIPT_MAX)와 같은 값
-  static const _checkEvery = Duration(hours: 6);
 
   static Future<Map<dynamic, dynamic>> _callServer(
     String name,
@@ -116,47 +118,44 @@ class SupportService {
     ]);
   }
 
-  /// 내가 보낸 글. fresh 는 이번에 처음 처리된 것으로 본 글의 수.
-  Future<({List<SupportTicket> items, int fresh})> fetchMine() async {
+  /// 내가 보낸 글. [seen] 이면 답을 본 것으로 서버에 남긴다.
+  Future<List<SupportTicket>> fetchMine({bool seen = false}) async {
     final receipts = [
       for (final r in await _read())
         if (r['uid'] != null) {'id': r['id'], 'uid': r['uid']},
     ];
-    final res = await _call('mySupport', {'receipts': receipts});
+    final res = await _call('mySupport', {'receipts': receipts, 'seen': seen});
     final items = [
       for (final m in (res['items'] as List? ?? const []))
         SupportTicket.fromMap(m as Map),
     ];
-    final closed = {
+    final done = {
       for (final it in items)
-        if (!it.open) it.id,
+        if (!it.open && (seen || !it.unseen)) it.id,
     };
-    var fresh = 0;
     final list = await _read();
     for (final r in list) {
-      if (closed.contains(r['id']) && r['done'] != true) {
-        r['done'] = true;
-        fresh++;
-      }
+      if (done.contains(r['id'])) r['done'] = true;
     }
     await _write(list);
-    return (items: items, fresh: fresh);
+    return items;
   }
 
-  /// 지도를 열 때: 답을 기다리는 글이 있을 때만, 6시간에 한 번 조용히 확인한다.
-  Future<bool> hasNewReply() async {
-    if (!(await _read()).any((r) => r['done'] != true)) return false;
-    final p = await SharedPreferences.getInstance();
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - (p.getInt(_checkKey) ?? 0) < _checkEvery.inMilliseconds) {
-      return false;
-    }
-    await p.setInt(_checkKey, now);
+  /// 지도를 열거나 로그인할 때: 아직 못 본 답. [member] 는 로그인한 사람(익명 제외).
+  /// 로그인하지 않았으면 답을 기다리는 접수증이 있을 때만 서버를 부른다.
+  Future<List<SupportTicket>> unseenReplies({required bool member}) async {
     try {
-      return (await fetchMine()).fresh > 0;
+      if (!member &&
+          !(await _read()).any((r) => r['uid'] != null && r['done'] != true)) {
+        return const [];
+      }
+      return [
+        for (final it in await fetchMine())
+          if (it.unseen) it,
+      ];
     } catch (e) {
       debugPrint('답글 확인 실패: $e');
-      return false;
+      return const [];
     }
   }
 

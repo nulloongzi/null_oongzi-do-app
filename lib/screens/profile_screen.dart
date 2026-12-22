@@ -14,6 +14,7 @@ import '../services/lunchbox_service.dart';
 import '../services/profile_service.dart';
 import '../services/social_auth_service.dart';
 import '../theme.dart';
+import 'support_sheet.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/friends_page.dart';
 import '../widgets/provider_stamp.dart';
@@ -511,6 +512,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ],
+                ),
+                // 고객센터 입구(웹 .pc-support-btn)
+                const SizedBox(height: 12),
+                Center(
+                  child: OutlinedButton(
+                    onPressed: () => showSupportSheet(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      side: const BorderSide(color: Color(0x405D4037)),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: Text('💬 ${t('sp_title')}'),
+                  ),
                 ),
                 // 회원 탈퇴 입구(웹 .pc-delete-link) — 눈에 띄지 않게, 그러나 찾을 수 있게
                 const SizedBox(height: 8),

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
@@ -96,7 +97,8 @@ class _MapScreenState extends State<MapScreen> {
   bool _isAdmin = false; // 관리자(픽업 모더레이션 삭제)
   final _search = TextEditingController(); // 상단 검색바 (동호회=필터키워드 / 픽업=목록검색)
   final _deepLinks = DeepLinkService();
-  final List<StreamSubscription<RemoteMessage>> _replySubs = [];
+  final List<StreamSubscription<Object?>> _replySubs = [];
+  int _replyTurn = 0;
   NOverlayImage? _clusterIcon; // 클러스터 노란 원 (런타임 생성)
   _ReelPeek? _reelPeek; // 마커 롱프레스 → 블러+릴스 미리보기(인스타 피드 꾹 누르기 느낌)
   DateTime? _lastBackPress; // 뒤로가기 2번 종료 판정
@@ -179,45 +181,54 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  // 신고·문의 답글: 푸시를 누르면 고객센터의 그 글로, 앱을 보고 있을 땐 스낵바로.
-  // 푸시를 켜지 않은 사람에게는 앱을 열 때 새 답이 있는지 조용히 확인해 알린다.
+  // 신고·문의 답글: 푸시를 누르면 고객센터의 그 글로 간다. 푸시를 켜지 않은 사람도 앱을 열거나
+  // 로그인할 때마다 못 본 답이 있는지 확인해 알린다(웹 js/support-receipts.js 와 같음).
   Future<void> _watchReplies() async {
     void open(RemoteMessage m) {
       final id = supportIdFromPush(m.data);
       if (id != null && mounted) showSupportSheet(context, focusId: id);
     }
 
-    void notice(String? id) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t('sp_new_reply')),
-          action: SnackBarAction(
-            label: t('sp_view'),
-            onPressed: () => showSupportSheet(context, focusId: id),
-          ),
-        ),
-      );
-    }
-
     _replySubs
       ..add(FirebaseMessaging.onMessageOpenedApp.listen(open))
       ..add(
         FirebaseMessaging.onMessage.listen((m) {
-          final id = supportIdFromPush(m.data);
-          if (id != null) notice(id);
+          if (supportIdFromPush(m.data) != null) _checkReplies();
         }),
       );
+    var opened = false;
     try {
       final first = await FirebaseMessaging.instance.getInitialMessage();
       if (first != null) {
+        opened = true;
         open(first);
-        return;
       }
     } catch (e) {
       debugPrint('푸시로 연 글 확인 실패: $e');
     }
-    if (await SupportService().hasNewReply()) notice(null);
+    if (!mounted) return;
+    _replySubs.add(
+      FirebaseAuth.instance.authStateChanges().listen((_) {
+        // 푸시로 고객센터를 연 참이면 첫 확인은 건너뛴다
+        if (opened) {
+          opened = false;
+          return;
+        }
+        _checkReplies();
+      }),
+    );
+  }
+
+  Future<void> _checkReplies() async {
+    final turn = ++_replyTurn;
+    final uid = _repo.currentUid;
+    final service = SupportService();
+    final fresh = await service.unseenReplies(
+      member: uid != null && !_repo.isAnonymous,
+    );
+    // 확인하는 사이 계정이 바뀌었으면 앞 계정의 답은 버린다
+    if (fresh.isEmpty || !mounted || turn != _replyTurn) return;
+    await showReplyNotice(context, fresh, service: service);
   }
 
   // 게스트 모드(A1): 로그인 필요한 액션 앞 공통 가드 — 로그인 화면 push 후 상태 갱신.
