@@ -203,6 +203,8 @@ English and Korean throughout. Start today! 🏐
 >
 > | versionCode | 상태 |
 > |---|---|
+> | **31 (2.15.0)** | **빌드** (2026-12-22). 30 + 고객센터·문의하기·답글 푸시·지도 위쪽 한 줄(#112) · 팀 등록 폼 먼저·저장 전 위치 확인·로그인 전 도시락(#111) · 화면 모양을 웹에 맞춤(#113). **게시 전에 데이터 보안 설문의 '기기 또는 기타 ID' 목적에 '앱 기능'을 더할 것**(§5). 출시 노트: 아래 31 노트. |
+> | 30 (2.14.2) | 프로덕션 게시됨 (2026-12-04). Release AAB run #39(main `7cb7209`). 안치기: 신청 포지션 다 해보기 · 웹과 같은 자리 색. |
 > | **29 (2.14.1)** | **빌드** (2026-11-23). Release AAB run #38 · 디버그 APK run #105(브랜치 `claude/tender-wright-cohwoy` 커밋 `7dfdf5b`). 28 + 안치기: 뽑아 둔 배치 저장(앱이 꺼져도 확정 전 배치 유지) · ☕ 라운드 첫 경기 쉬기 · 같이 뛴 사람 섞기(stat.mates). |
 > | 28 (2.14.0) | **프로덕션 게시됨** (2026-11-16 사용자 확인 — 콘솔에서 검토 제출, Claude in Chrome). 출시 노트: 위 28 노트(KO/EN). Release AAB run #37(브랜치 `claude/tender-wright-cohwoy` 커밋 `6794b18`), 디버그 APK run #104(같은 커밋). 픽업 상세 시트 수정 포함: 접힌 상태에서도 본문 스크롤 · 장소 이름과 주소가 같으면 한 번만 · 주소 복사/길찾기 알약이 길면 아랫줄에 나란히 · 등록 때 주소칸이 비면 장소 이름으로 위치 찾기. 앞서 뽑은 run #36 · #103(`1b7bc5b`)은 올리지 않았고 버린다(같은 28 번호, 쓰지 말 것). 27 (지도 마커 수정 #100 — 브랜치를 합쳐 포함) + 안치기 날짜별 저장(날짜마다 명단·참석·기록 따로, ＋ 새 날짜·지금 명단 가져오기) · 명단 이름 바꾸기(✎) · 6인제 자리를 한국어에서도 S·OP·OH·MB·Lib 로. Release AAB run #35 는 Flutter stable 3.50.0 의 Gradle 9.3.1 최소 요구로 실패 → 워크플로를 3.47.9 로 고정해 run #36 으로 다시 뽑았다. 27 은 run #34 가 이미 썼으므로 쓰지 않는다. |
 > | 27 (2.13.1) | 빌드됨, **올리지 않음** — 마커 수정은 28 에 포함돼 나갔다 (2026-11-04). Release AAB run #34(브랜치 `ccr-f10ab9d6-nvlaj2` 커밋 `0131809` — PR #100 머지 전 head). 26 + 필터 적용 → 초기화 적용 뒤 지도 마커가 전부 사라지던 것 고침 · 지도 마커를 장면 → 두 층(발견/신호)으로(그리기 한 번에 하나 · 확대해도 이름표 유지 · 검색창 300ms 모아 그리기, #100). 디버그 APK(run #101)로 사용자 실기기 확인 완료. 출시 노트: 아래 27 노트. |
@@ -225,7 +227,39 @@ English and Korean throughout. Start today! 🏐
 > | 10 (2.4.0) | **AAB 를 만든 적이 없다** — 스토어에 나간 적 없음(Release AAB 실행 이력으로 확인). |
 > | 9 (2.3.0) | 12 이전의 라이브. 대체됨. |
 >
-> 번호는 재사용할 수 없다. 29 까지 썼으므로 다음은 30 이다(pubspec 을 `2.x.y+30` 으로 올리고 빌드).
+> 번호는 재사용할 수 없다. 31 까지 썼으므로 다음은 32 이다(pubspec 을 `2.x.y+32` 로 올리고 빌드).
+>
+> **31(2.15.0) 노트 — 30 이후 변경분.** KO 272자 / EN 469자(상한 500):
+> ```
+> 💬 고객센터
+> 지도 왼쪽 위에서 문의하고 답글을 볼 수 있어요. 원하면 답이 왔을 때 알림도 받아요.
+>
+> 🗺 지도 위쪽을 한 줄로
+> 고객센터·사용설명서·동호회|픽업·자리·검색을 한 줄에 모았어요. 사용법 영상도 바로 볼 수 있어요.
+>
+> 📝 팀 등록이 쉬워졌어요
+> 로그인 없이 먼저 쓰고, 등록할 때 로그인해요. 저장 전에 지도에서 위치를 확인해요.
+>
+> 🍱 로그인 전에도 도시락
+> 로그인하지 않아도 팀을 담을 수 있고, 나중에 로그인하면 합쳐져요.
+>
+> 🎨 화면을 웹과 같은 모양으로 다듬었어요.
+> ```
+> ```
+> 💬 Help center
+> Ask us anything from the top left of the map and read our replies. Turn on alerts to know when we answer.
+>
+> 🗺 One tidy top bar
+> Help, guide, Clubs | Pickup, open spots and search now sit in one row.
+>
+> 📝 Easier team registration
+> Fill in the form first and log in when you submit. Check the spot on the map before saving.
+>
+> 🍱 Lunchbox without login
+> Save teams right away. They merge into your account when you log in.
+>
+> 🎨 The app now looks like the website.
+> ```
 >
 > **29(2.14.1) 노트 — 28 이후 변경분만.** KO 158자 / EN 334자(상한 500):
 > ```
