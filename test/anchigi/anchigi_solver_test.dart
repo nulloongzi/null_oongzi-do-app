@@ -34,7 +34,9 @@ SolveRequest req(
   Map<String, AnchigiStat>? stat,
   AnchigiSchedule? schedule,
   int round = 1,
+  Map<String, int> benchStreak = const {},
 }) => SolveRequest(
+  benchStreak: benchStreak,
   present: present,
   stat: stat ?? {},
   round: round,
@@ -993,6 +995,61 @@ void main() {
       final st = <String, AnchigiStat>{};
       play(ps, st, 4, mode: 'free', tryAll: true);
       expect(untried(ps, st), isEmpty);
+    });
+  });
+
+  group('두 경기 연속 쉬는 사람 줄이기', () {
+    List<AnchigiPlayer> one(String pos, int n) =>
+        List.generate(n, (i) => p('$pos$i', {pos: 'main'}));
+
+    test('20명 자유 편성 3라운드 — 라운드가 바뀌는 사이에도 거의 없다', () {
+      final ps = [
+        ...one('S', 3),
+        ...one('OH', 5),
+        ...one('OP', 3),
+        ...one('MB', 3),
+        ...one('Li', 3),
+        p('어디든', allMain()),
+        p('둘', {'OH': 'main', 'OP': 'sub'}),
+        p('셋', {'OH': 'main', 'OP': 'sub', 'MB': 'sub'}),
+      ];
+      final st = <String, AnchigiStat>{for (final q in ps) q.id: AnchigiStat()};
+      final streak = <String, int>{};
+      final seq = {for (final q in ps) q.id: ''};
+      for (var r = 1; r <= 3; r++) {
+        final res = AnchigiSolver(
+          req(
+            ps,
+            mode: 'free',
+            allowed: ['mb1li'],
+            stat: st,
+            round: r,
+            benchStreak: Map.of(streak),
+          ),
+        ).solveRound()!;
+        for (final g in res.games) {
+          for (final team in g.teams) {
+            for (final a in team) {
+              final s = st[a.id]!;
+              s.play++;
+              s.pos[a.pos] = (s.pos[a.pos] ?? 0) + 1;
+              for (final o in team) {
+                if (o.id != a.id) s.mates[o.id] = (s.mates[o.id] ?? 0) + 1;
+              }
+              streak[a.id] = 0;
+              seq[a.id] = '${seq[a.id]}O';
+            }
+          }
+          for (final b in g.bench) {
+            st[b.id]!.bench++;
+            streak[b.id] = (streak[b.id] ?? 0) + 1;
+            seq[b.id] = '${seq[b.id]}-';
+          }
+        }
+      }
+      // 솔버가 난수를 쓴다. 고치기 전에는 한 번에 5~7명이 나왔다.
+      final twice = seq.values.where((v) => v.contains('--')).length;
+      expect(twice, lessThanOrEqualTo(1), reason: seq.values.join(' '));
     });
   });
 }

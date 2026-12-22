@@ -114,7 +114,22 @@ class AnchigiStore extends ChangeNotifier {
     tryAll: tryAll,
     allowed: List<String>.from(allowed),
     schedule: schedule.copy(),
+    benchStreak: {for (final p in present) p.id: benchStreakOf(p.id)},
   );
+
+  /// 확정한 경기까지 이어서 몇 경기째 쉬는 중인지. 라운드가 바뀌어도 이어 센다 —
+  /// 라운드마다 0으로 돌리면 마지막 경기와 다음 첫 경기를 내리 쉬는 걸 못 본다.
+  /// 자리에 없던 경기(불참 · 먼저 감)를 만나면 거기서 끊는다. (웹과 같음)
+  int benchStreakOf(String id) {
+    var n = 0;
+    for (final r in pastRounds.reversed) {
+      for (final g in r.games.reversed) {
+        if (!g.bench.any((b) => b.id == id)) return n;
+        n++;
+      }
+    }
+    return n;
+  }
 
   /// 이번 라운드에서 대기하게 될 인원 범위(표시용).
   (int, int) get benchRange {

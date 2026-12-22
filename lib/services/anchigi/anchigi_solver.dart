@@ -43,6 +43,9 @@ class SolveRequest {
   final List<String> allowed;
   final AnchigiSchedule schedule;
 
+  /// 확정한 경기까지 이어서 몇 경기째 쉬는 중인지(id → 횟수). 없으면 0.
+  final Map<String, int> benchStreak;
+
   const SolveRequest({
     required this.present,
     required this.stat,
@@ -56,6 +59,7 @@ class SolveRequest {
     this.tryAll = false,
     required this.allowed,
     required this.schedule,
+    this.benchStreak = const {},
   });
 }
 
@@ -68,7 +72,7 @@ class _Snap {
   int play;
   int bench;
 
-  /// 이번 라운드 안에서 연달아 대기한 횟수. 뛰면 0으로 돌아간다.
+  /// 연달아 대기한 횟수. 앞 라운드에서 이어받고, 뛰면 0으로 돌아간다.
   int bstreak;
   final bool early;
   final Map<String, int> fit;
@@ -95,7 +99,8 @@ class _Snap {
     required this.mates,
     this.pin,
     this.restFirst = false,
-  }) : bstreak = 0;
+    this.bstreak = 0,
+  });
 }
 
 /// 스냅샷 전체(원본 sc + sc.__avgPlay).
@@ -159,6 +164,7 @@ class AnchigiSolver {
   final bool tryAll;
   final List<String> allowed;
   final AnchigiSchedule schedule;
+  final Map<String, int> benchStreak;
   final Random _rnd = Random();
 
   /// 이번 뽑기에서 실제로 쓴 비주 예산(완화 여부 판단용).
@@ -186,7 +192,8 @@ class AnchigiSolver {
       flexSlots = req.flexSlots,
       tryAll = req.tryAll,
       allowed = req.allowed,
-      schedule = req.schedule {
+      schedule = req.schedule,
+      benchStreak = req.benchStreak {
     // 자리 판정이 종목을 따라가도록 맞춰 둔다(스토어가 이미 맞췄어도 안전하게).
     for (final p in present) {
       p.sport = sport;
@@ -256,6 +263,7 @@ class AnchigiSolver {
         mates: Map<String, int>.from(s.mates),
         pin: _pinsOn ? p.pinned : null,
         restFirst: p.restFirst,
+        bstreak: benchStreak[p.id] ?? 0,
       );
       sum += s.play;
     }
@@ -334,6 +342,7 @@ class AnchigiSolver {
     // 포지션 선택지가 적은 사람일수록 비용이 낮아 먼저 자리를 잡는다.
     c -= (_seats.length - nOpt) * 1.0;
     if (s.early) c -= kEarlySlotBonus;
+    c -= s.bstreak * kBenchStreakSlotBonus;
     // 고정한 자리면 크게 깎아, 그 사람이 실제로 그 자리에 들어가게 한다.
     if (s.pin != null && s.pin == pos) c -= kPinSlotBonus;
     // ☕ 이번 경기는 쉬고 싶은 사람 — 다른 사람으로 못 채울 때만 들어간다.
@@ -978,7 +987,7 @@ class AnchigiSolver {
   }
 
   /// 한 경기를 마친 뒤 라운드 안의 누적치를 갱신한다.
-  /// 연속 대기(bstreak)는 여기서만 오르내린다 — 뛰면 0으로 돌아간다.
+  /// 연속 대기(bstreak)는 앞 라운드에서 이어받아 여기서 오르내린다 — 뛰면 0으로 돌아간다.
   void _applyGame(_Sc sc, GameResult g) {
     for (final team in g.teams) {
       final ids = [
