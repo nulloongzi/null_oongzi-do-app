@@ -37,6 +37,7 @@ import '../services/map_scene.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
 import 'support_sheet.dart';
+import '../widgets/map_top_link.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -2076,34 +2077,47 @@ class _MapScreenState extends State<MapScreen> {
               ),
               // 검색바 (design §2.1)
               Positioned(top: 12, left: 15, right: 15, child: _searchBar()),
-              // 🍚 여기 자리 있어요? 입구 띠(두 탭 모두, 7일 안에 갈 곳이 있을 때만) —
-              // 검색바 바로 아래(우선 노출). 예전 급구 티커 자리.
-              if (roomItems.isNotEmpty)
-                Positioned(
-                  top: _roomTop,
-                  left: 15,
-                  right: 15,
-                  child: RoomStrip(items: roomItems, onTap: _openRoom),
-                ),
-              // 픽업 탭: 지역·레벨·공유 바
-              if (_tab == 'pickup')
-                Positioned(
-                  top: _pickupBarTop(roomItems),
-                  left: 0,
-                  right: 0,
-                  child: Center(child: _pickupToggle()),
-                ),
-              // 동호회/픽업 탭 — 위 띠·바 아래로 차례대로.
+              // 탭 줄: 고객센터 · 동호회/픽업 · 인스타(웹과 같은 자리)
               Positioned(
-                top: _tabPillTop(roomItems),
+                top: _tabTop,
                 left: 0,
                 right: 0,
                 child: Center(child: _tabPill()),
               ),
+              Positioned(
+                top: _tabTop,
+                left: 15,
+                child: MapTopLink(
+                  label: t('sp_title'),
+                  onTap: () => showSupportSheet(context),
+                  child: const Icon(
+                    Icons.sms_outlined,
+                    size: 21,
+                    color: NurungjiColors.dark,
+                  ),
+                ),
+              ),
+              Positioned(
+                top: _tabTop,
+                right: 15,
+                child: MapTopLink(
+                  label: t('insta_link'),
+                  onTap: _openOurInsta,
+                  child: const InstaGlyph(),
+                ),
+              ),
+              // 픽업 탭: 지역·레벨·공유 바
+              if (_tab == 'pickup')
+                Positioned(
+                  top: _tabTop + _barStep,
+                  left: 0,
+                  right: 0,
+                  child: Center(child: _pickupToggle()),
+                ),
               // 검색·필터 결과 0 — 지도가 왜 비었는지 + '필터 지우기'(웹 #emptyResult, U13)
               if (_noFilterResult)
                 Positioned(
-                  top: _tabPillTop(roomItems) + 52,
+                  top: _tabTop + _barStep,
                   left: 16,
                   right: 16,
                   child: Center(child: _emptyResult()),
@@ -2141,6 +2155,20 @@ class _MapScreenState extends State<MapScreen> {
                 bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
                 child: _fab('📍', t('fab_my_location'), _moveToMe),
               ),
+              // 🍚 여기 자리 있어요? 입구 띠(두 탭 모두, 7일 안에 갈 곳이 있을 때만) —
+              // 아래 FAB 사이. 위쪽은 검색·탭 두 줄만 남긴다(웹 .this-week-strip 과 같음).
+              if (roomItems.isNotEmpty)
+                Positioned(
+                  left: 80,
+                  right: 75,
+                  bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: RoomStrip(items: roomItems, onTap: _openRoom),
+                    ),
+                  ),
+                ),
               // 픽업 목록: 지도·마커와 공존하는 드래그 시트. Align 기반이라 시트 위쪽
               // 터치는 지도로 통과되고, 드래그 상태는 위젯이 자체 관리(부드러움).
               // FAB(먼저 그림)는 시트가 42% 위로 확장되면 단색 시트에 덮인다.
@@ -2165,7 +2193,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 ),
               if (_error != null)
-                Positioned(bottom: 20, left: 90, right: 90, child: _errorBox()),
+                Positioned(bottom: 90, left: 90, right: 90, child: _errorBox()),
               // 상세 패널(비모달) — Stack의 일부라 상세에서 띄우는 모달(공유 등)이 그 위에 뜸.
               ValueListenableBuilder<Widget?>(
                 valueListenable: detailPanel,
@@ -2400,16 +2428,18 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   // ── 🍚 여기 자리 있어요? ──
-  // 지도 위 칸들의 세로 자리: 검색바(12) → 자리 있어요 띠(48) → 픽업 바 → 탭 알약.
-  static const double _roomTop = 70;
-  static const double _roomStripStep = 56; // 띠 높이 48 + 간격 8
-  static const double _barStep = 52; // 픽업 바·탭 알약 한 칸
+  // 지도 위 칸들의 세로 자리: 검색바(12) → 탭 줄 → (픽업 탭) 픽업 바.
+  static const double _tabTop = 70;
+  static const double _barStep = 52; // 탭 줄·픽업 바 한 칸
 
-  double _pickupBarTop(List<ThisWeekItem> room) =>
-      _roomTop + (room.isNotEmpty ? _roomStripStep : 0);
-
-  double _tabPillTop(List<ThisWeekItem> room) =>
-      _pickupBarTop(room) + (_tab == 'pickup' ? _barStep : 0);
+  // 누룽지도 인스타그램(웹 #instaLink 와 같은 주소·계측)
+  Future<void> _openOurInsta() async {
+    Track.event('insta_click', {'from': 'home'});
+    await launchUrl(
+      Uri.parse('https://www.instagram.com/null_oongzi_do/'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
 
   // 항목은 데이터가 바뀌거나 분이 바뀔 때만 다시 만든다(검색 글자마다 build 가 돈다).
   List<ThisWeekItem> _roomCache = const [];

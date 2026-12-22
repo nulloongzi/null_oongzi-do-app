@@ -1711,6 +1711,7 @@ const Map<String, Map<String, String>> kStrings = {
   },
 
   // ── 고객센터 · 문의 · 답글 푸시 (웹 js/i18n.js 의 sp_* · iq_* 와 같은 문구) ──
+  'insta_link': {'ko': '누룽지도 인스타그램', 'en': 'Nulloongzi-do on Instagram'},
   'sp_title': {'ko': '고객센터', 'en': 'Help center'},
   'sp_new_reply': {'ko': '보낸 글에 답이 왔어요', 'en': 'We replied to your message'},
   'sp_new_reply_body': {
