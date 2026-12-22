@@ -37,9 +37,6 @@ const List<String> kTactics = ['5-1', '6-2'];
 /// 경기 종류: '' 혼성 · 'm' 남자겜 · 'f' 여자겜. 칩을 누르면 이 순서로 돈다.
 const List<String> kGameKinds = ['', 'm', 'f'];
 
-/// 소속 한 팀 묶기: '' 끔 · 'm' 남자겜만 · 'all' 모든 경기.
-const List<String> kGroupBinds = ['', 'm', 'all'];
-
 /// 일괄 추가에서 알아듣는 포지션 말 → 자리 키(두 종목 다 있는 말은 둘 다). 웹 BULK_POS 와 같음.
 const Map<String, List<String>> kBulkPos = {
   '세터': ['S9', 'S'],
@@ -275,8 +272,60 @@ const List<AnchigiTemplate> kTemplates = [
   ),
 ];
 
+/// 9인제 자유 편성에서 고를 수 있는 팀 인원의 최소 · 최대. 9 면 포메이션 그대로.
+const int kTeamSizeMin = 2;
+const int kTeamSizeMax = 9;
+
+/// 팀 인원을 2~8명으로 줄였을 때의 구성. '/' 로 줄(앞 · 가운데 · 뒤)을 가른다.
+///   S 세터 · Q 속공 · L 레프트 · C 차 · R 라이트 · B 백
+/// 한 구성만 두면 거기 없는 자리의 사람(예: 백만 하는 사람)이 하루 종일 쉰다.
+/// 인원마다 여러 개를 두고, 경기마다 출전이 고르게 되는 쪽을 솔버가 고르게 한다. (웹과 같음)
+const Map<int, List<String>> _smallKeys = {
+  2: ['S/L', 'S/R', 'S/C', 'S/B', 'Q/B', 'L/B', 'R/B', 'C/B'],
+  3: ['S/LR', 'QS/B', 'S/L/B', 'S/R/B', 'S/C/B', 'Q/L/B', 'LR/B', 'Q/C/B'],
+  4: [
+    'QS/LR',
+    'S/LR/B',
+    'QS/C/B',
+    'QS/L/B',
+    'QS/R/B',
+    'S/LC/B',
+    'S/CR/B',
+    'S/L/BB',
+  ],
+  5: ['QS/LR/B', 'S/LCR/B', 'QS/LC/B', 'QS/CR/B', 'S/LR/BB', 'QS/C/BB'],
+  6: ['QS/LCR/B', 'QS/LR/BB', 'S/LCR/BB', 'QSQ/LR/B'],
+  7: ['QS/LCR/BB', 'QSQ/LCR/B', 'QS/LCCR/B', 'QS/LR/BBB'],
+  8: ['QS/LCCR/BB', 'QSQ/LCR/BB', 'QS/LCR/BBB', 'QQSQ/LCR/B'],
+};
+
+const Map<String, SeatSlot> _smallSeats = {
+  'S': SeatSlot('S9', label: 'ag_seat_s9'),
+  'Q': SeatSlot('QK', label: 'ag_seat_qk'),
+  'L': SeatSlot('L9', label: 'ag_seat_l9'),
+  'C': SeatSlot('CH', label: 'ag_seat_ch'),
+  'R': SeatSlot('R9', label: 'ag_seat_r9'),
+  'B': SeatSlot('BK', label: 'ag_seat_bk'),
+};
+
+final List<AnchigiTemplate> kSmallTemplates = [
+  for (final e in _smallKeys.entries)
+    for (final k in e.value)
+      AnchigiTemplate(
+        id: 'v9s:$k',
+        sport: 'v9',
+        size: e.key,
+        labelKey: '',
+        descKey: '',
+        rows: [for (final row in k.split('/')) row.length],
+        slots: [
+          for (final c in k.replaceAll('/', '').split('')) _smallSeats[c]!,
+        ],
+      ),
+];
+
 AnchigiTemplate? templateById(String id) {
-  for (final t in kTemplates) {
+  for (final t in kTemplates.followedBy(kSmallTemplates)) {
     if (t.id == id) return t;
   }
   return null;
@@ -320,7 +369,7 @@ const Map<String, PrioWeights> kPrio = {
     fitW: 2.4,
     varietyW: 0.7,
     newBonus: 0.5,
-    playW: 1.5,
+    playW: 4.0,
     balanceW: 6.0,
     mateW: 0.6,
   ),

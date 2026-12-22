@@ -1223,6 +1223,7 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_seat_cb': {'ko': '백센터', 'en': 'Back centre'},
   'ag_seat_cb2': {'ko': '센터백', 'en': 'Centre back'},
   'ag_seat_rb': {'ko': '라이트백', 'en': 'Right back'},
+  'ag_seat_bk': {'ko': '백', 'en': 'Back'},
   'ag_seat_s_front': {'ko': 'S · OP', 'en': 'Setter · right'},
 
   // 6인제 전술
@@ -1319,22 +1320,48 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'Everyone present has played every seat they signed up for (this round included).',
   },
-  // 추가 기능 — 성별 · 소속(기본 꺼짐)
+  // 9인제 자유 편성 팀 인원
+  'ag_tsize_title': {'ko': '팀 인원', 'en': 'Players per team'},
+  'ag_tsize_hint': {
+    'ko':
+        '팀마다 2~9명으로 고를 수 있고, 두 팀 인원이 달라도 돼요. 9명보다 적으면 '
+        '그 인원에 맞는 자리만 쓰고, 속공은 고른 포메이션의 속공 수를 넘지 않아요.',
+    'en':
+        'Each team can have 2 to 9 players, and the two teams can differ. Below 9, only '
+        'the needed roles are used, and the number of quicks stays within the formations you picked.',
+  },
+  // 뽑은 배치에서 사람 바꾸기
+  'ag_edit_btn': {'ko': '사람 바꾸기', 'en': 'Swap players'},
+  'ag_edit_done': {'ko': '다 바꿨어요', 'en': 'Done'},
+  'ag_edit_undo': {'ko': '되돌리기', 'en': 'Undo'},
+  'ag_edit_out': {'ko': '대기로 빼기', 'en': 'To bench'},
+  'ag_edit_hint': {
+    'ko':
+        '같은 경기에서 바꿀 두 사람을 차례로 누르세요. 대기 중인 사람이나 빈자리도 돼요. '
+        '대신 들어갈 사람이 없으면 그 사람을 누르고 ‘대기로 빼기’를 누르세요.',
+    'en':
+        'Tap two people in the same game to swap them. Benched players and empty seats '
+        'work too. To take someone out without a replacement, tap them and then “To bench”.',
+  },
+  'ag_edit_off': {'ko': '명단에서 고르지 않은 자리: ', 'en': 'Not a seat they picked: '},
+  'ag_edit_tag': {'ko': '손으로 바꿈', 'en': 'edited'},
+  // 추가 기능 — 성별(기본 꺼짐)
   'ag_extra_title': {'ko': '추가 기능', 'en': 'Extras'},
   'ag_on': {'ko': '켬', 'en': 'on'},
   'ag_off': {'ko': '끔', 'en': 'off'},
-  'ag_tags_btn': {'ko': '성별 · 소속', 'en': 'Gender · group'},
-  'ag_tags_sub': {'ko': '남자겜 · 여자겜 · 한 팀 묶기', 'en': 'men · women · one team'},
+  'ag_tags_btn': {'ko': '성별', 'en': 'Gender'},
+  'ag_tags_sub': {'ko': '남자겜 · 여자겜', 'en': 'men\'s · women\'s games'},
   'ag_tags_hint': {
     'ko':
-        '켜면 명단에 성별 · 소속 칸이 생기고, 경기마다 남자겜 · 여자겜을 고르거나 '
-        '같은 소속끼리 한 팀으로 묶을 수 있어요. 끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요.',
+        '켜면 명단에 성별 칸이 생기고, 경기마다 남자겜 · 여자겜을 고를 수 있어요. '
+        '끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요. '
+        '한 팀으로 묶고 싶은 사람은 명단의 팀 칸에서 같은 팀을 골라 주세요.',
     'en':
-        'When on, the roster gets gender and group fields, and you can pick men\'s or '
-        'women\'s games or keep a group on one team. When off, what you entered is kept '
-        'but not used for lineups.',
+        'When on, the roster gets a gender field and you can make each game a men\'s or '
+        'women\'s game. When off, what you entered is kept but not used for lineups. '
+        'To keep people on one team, use the team box on the roster.',
   },
-  // 경기 종류(남자겜 · 여자겜)와 소속 묶기
+  // 경기 종류(남자겜 · 여자겜)
   'ag_gk_title': {'ko': '경기 종류', 'en': 'Game type'},
   'ag_gk_hint': {
     'ko':
@@ -1350,32 +1377,9 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_gk_mix': {'ko': '혼성', 'en': 'Mixed'},
   'ag_gk_m': {'ko': '남자겜', 'en': 'Men'},
   'ag_gk_f': {'ko': '여자겜', 'en': 'Women'},
-  'ag_gb_title': {'ko': '소속 한 팀 묶기', 'en': 'Keep groups together'},
-  'ag_gb_off': {'ko': '끔', 'en': 'Off'},
-  'ag_gb_m': {'ko': '남자겜만', 'en': 'Men\'s games'},
-  'ag_gb_all': {'ko': '모든 경기', 'en': 'All games'},
-  'ag_gb_hint': {
-    'ko':
-        '명단에서 소속을 적어 둔 사람끼리는 코트에 서면 같은 팀이 돼요(예: 삼육대 대 나머지). '
-        '켠 경기에서는 성별 수 맞추기보다 묶기가 먼저예요. 자유 편성에서만 적용돼요.',
-    'en':
-        'Players with the same group on the roster end up on the same team when they play '
-        '(e.g. one club vs the rest). Where it is on, keeping groups together comes before '
-        'the even gender split. Free draft only.',
-  },
   'ag_g_m': {'ko': '남', 'en': 'M'},
   'ag_g_f': {'ko': '여', 'en': 'W'},
   'ag_g_none': {'ko': '성별', 'en': 'Gender'},
-  'ag_grp_none': {'ko': '소속', 'en': 'Group'},
-  'ag_grp_hint': {
-    'ko': '같은 팀으로 묶을 이름. 비우면 해제',
-    'en': 'Players kept on one team. Leave empty to clear',
-  },
-  'ag_relaxed_bind': {
-    'ko': '소속 묶기를 지키면 배치가 안 나와서 이 경기는 묶기를 풀었어요.',
-    'en':
-        'Groups could not be kept together, so this game was drawn without that.',
-  },
   'ag_relaxed_gender': {
     'ko': '성별 조건을 지키면 배치가 안 나와서 이 경기는 성별 조건을 풀었어요.',
     'en':
@@ -1395,11 +1399,13 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_pin_team_any': {'ko': '팀 자동', 'en': 'Auto'},
   'ag_pin_hint': {
     'ko':
-        '📌 를 누르면 그 사람은 주 자리에만 서요. 옆 칸에서 A · B · C 코어도 지정할 수 있어요'
-        '(A · B · C 고정 모드). ☕ 를 누르면 라운드마다 첫 경기는 되도록 쉬어요.',
+        '📌 를 누르면 그 사람은 주 자리에만 서요. 옆 칸에서는 팀을 고정해요. '
+        'A · B · C 고정이면 코어, 자유 편성이면 A · B 팀이에요. '
+        '☕ 를 누르면 라운드마다 첫 경기는 되도록 쉬어요.',
     'en':
-        'Tap 📌 and that player only takes their main seat. The box next to it '
-        'pins them to an A · B · C core (A · B · C mode). Tap ☕ to sit out the first game of each round.',
+        'Tap 📌 and that player only takes their main seat. The box next to it fixes '
+        'their team: an A · B · C core in A · B · C mode, or team A · B in a free draft. '
+        'Tap ☕ to sit out the first game of each round.',
   },
   'ag_pin_relaxed': {
     'ko': '고정(📌)을 전부 지키면 배치가 안 나와서, 이번 라운드는 고정을 풀고 짰어요.',
@@ -1451,10 +1457,10 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'ag_bulk_hint': {
     'ko':
-        '성별 · 소속 · 포지션을 같이 적어도 돼요. 예: 남/홍길동/삼육대 세터 차\n'
+        '성별 · 포지션을 같이 적어도 돼요. 예: 남/홍길동 세터 차\n'
         '처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
     'en':
-        'You can add gender, group and seats too, e.g. M/Alex/ClubA S OH\n'
+        'You can add gender and seats too, e.g. M/Alex S OH\n'
         'The first seat becomes Main and the rest Can.',
   },
   'ag_bulk_btn': {'ko': '한 번에 추가', 'en': 'Add all'},
@@ -1571,11 +1577,11 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'ag_help_1pin': {
     'ko':
-        '고정(📌)을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 지정했으면 그 코어로 가요. '
+        '고정(📌)을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 고정했으면 그 코어(자유 편성에서는 그 팀)로만 가요. '
         '다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.',
     'en':
-        'Pins (📌) are kept first: a pinned player only takes their main seat, and a pinned '
-        'team sends them to that core. If they cannot all be kept, the round is drawn without them and says so.',
+        'Pins (📌) are kept first: a pinned player only takes their main seat, and a fixed '
+        'team sends them to that core (or that team in a free draft). If they cannot all be kept, the round is drawn without them and says so.',
   },
   'ag_help_1need': {
     'ko':
@@ -1689,7 +1695,14 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'Lower score goes on court first. It combines the confirmed cumulative record with what\'s happened within this round.',
   },
-  'ag_help_2a': {'ko': '출전 횟수가 적을수록 먼저.', 'en': 'Fewer games played → sooner.'},
+  'ag_help_2a': {
+    'ko':
+        '있었던 경기 중 뛴 비율이 낮을수록 먼저. 늦게 온 사람은 없던 경기만큼 덜 뛰는 게 '
+        '공평한 몫이라, 남은 경기에 몰아서 넣지 않아요.',
+    'en':
+        'Lower share of games played while present → sooner. Someone who arrives late is '
+        'not rushed into every remaining game to catch up.',
+  },
   'ag_help_2b': {
     'ko': '대기 횟수가 많을수록 먼저. 특히 연달아 두 번 쉬지 않게 큰 벌점을 걸어요.',
     'en':
@@ -1713,9 +1726,9 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'ag_help_2f': {
     'ko':
-        '고정(📌)을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 지정했으면 그 코어로 가요. 다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.',
+        '고정(📌)을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 고정했으면 그 코어(자유 편성에서는 그 팀)로만 가요. 다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.',
     'en':
-        'Pins (📌) are kept first: a pinned player only takes their main seat, and a pinned team sends them to that core. If pins cannot all be kept, the round is drawn without them and says so.',
+        'Pins (📌) are kept first: a pinned player only takes their main seat, and a fixed team sends them to that core (or that team in a free draft). If pins cannot all be kept, the round is drawn without them and says so.',
   },
   'ag_help_2g': {
     'ko':

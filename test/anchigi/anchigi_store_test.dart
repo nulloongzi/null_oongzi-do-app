@@ -1,4 +1,6 @@
 // 저장소 검증 — 저장/복원 왕복, 티어 순환 규칙, 확정·초기화 흐름.
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nulloongzido/models/anchigi/anchigi_constants.dart';
 import 'package:nulloongzido/models/anchigi/anchigi_round.dart';
@@ -515,46 +517,38 @@ void main() {
     expect(s.benchStreakOf('c'), 0, reason: '마지막 경기에 없던 사람은 쉰 게 아니다');
   });
 
-  group('추가 기능(성별 · 소속)', () {
+  group('추가 기능(성별)', () {
     test('기본은 꺼져 있고, 끄고 켜도 적어 둔 값은 남는다', () async {
       final s = await freshStore();
       expect(s.useTags, isFalse);
-      s.addPlayers('남/홍길동/삼육대 세터 차');
+      s.addPlayers('남/홍길동 세터 차');
       expect(s.useTags, isTrue, reason: '성별을 적어 넣으면 켠다');
       s.setUseTags(false);
-      final p = s.players.single;
-      expect((p.gender, p.group), ('m', '삼육대'));
+      expect(s.players.single.gender, 'm');
     });
 
-    test('일괄 추가: 성별 · 이름 · 소속 · 포지션', () async {
+    test('일괄 추가: 성별 · 이름 · 포지션, 남는 낱말은 모두 이름', () async {
       final s = await freshStore();
-      s.addPlayers('남/홍길동/삼육대 세터 차\n여/김하나 레프트 백\n이둘');
-      final [a, b, c] = s.players;
-      expect((a.name, a.gender, a.group), ('홍길동', 'm', '삼육대'));
+      s.addPlayers('남/홍길동 세터 차\n여/김하나 레프트 백\n이둘\nAustin Chan S');
+      final [a, b, c, d] = s.players;
+      expect((a.name, a.gender), ('홍길동', 'm'));
       expect(a.tier, {'S9': 'main', 'S': 'main', 'CH': 'sub'});
-      expect((b.name, b.gender, b.group), ('김하나', 'f', null));
+      expect((b.name, b.gender), ('김하나', 'f'));
       expect(b.tier, {'L9': 'main', 'OH': 'main', 'BK': 'sub'});
       expect((c.name, c.isFlex), ('이둘', true));
+      expect(d.name, 'Austin Chan');
     });
 
-    test('꺼져 있으면 띄어 쓴 이름을 소속으로 가르지 않는다', () async {
-      final s = await freshStore();
-      s.addPlayers('Austin Chan S\n홍 길동');
-      expect(s.players.map((p) => p.name), ['Austin Chan', '홍 길동']);
-      expect(s.players.every((p) => p.group == null), isTrue);
-      expect(s.useTags, isFalse);
-    });
-
-    test('경기 종류 · 묶기 · 성별 · 소속이 저장과 백업에 남는다', () async {
+    test('경기 종류 · 성별 · 팀 인원이 저장과 백업에 남는다', () async {
       final s = await freshStore();
       s.setUseTags(true);
       s.addPlayer('가', {});
       final id = s.players.single.id;
       s.cycleGender(id);
       s.cycleGender(id);
-      s.setGroup(id, '  GVT ');
       s.cycleGameKind(2);
-      s.setGroupBind('all');
+      s.setTeamCount(1, 7);
+      s.setTeamCount(0, 1);
       await s.persist();
       final back = AnchigiStore();
       await back.load();
@@ -563,24 +557,22 @@ void main() {
       for (final x in [back, other]) {
         expect(x.useTags, isTrue);
         expect([for (var i = 0; i < 3; i++) x.kindOf(i)], ['', '', 'm']);
-        expect(x.groupBind, 'all');
-        final p = x.players.single;
-        expect((p.gender, p.group), ('f', 'GVT'));
+        expect(x.teamCounts, [9, 7]);
+        expect(x.players.single.gender, 'f');
       }
-      s.setGroup(id, ' ');
       s.cycleGender(id);
-      expect((s.players.single.gender, s.players.single.group), (null, null));
+      expect(s.players.single.gender, null);
     });
 
     test('웹 저장본의 빈 순번(null)도 읽는다', () async {
       SharedPreferences.setMockInitialValues({
         'anchigi.gkinds.v1': '[null,"m","엉뚱"]',
-        'anchigi.grpbind.v1': '"엉뚱"',
+        'anchigi.tsize.v1': '[1,"8"]',
       });
       final s = AnchigiStore();
       await s.load();
       expect(s.gameKinds, ['', 'm', '']);
-      expect(s.groupBind, '');
+      expect(s.teamCounts, [9, 9]);
     });
   });
 
@@ -652,6 +644,99 @@ void main() {
       final back = AnchigiStore();
       await back.load();
       expect(back.players.first.restFirst, isTrue);
+    });
+  });
+
+  group('뽑은 배치에서 사람 바꾸기', () {
+    Future<AnchigiStore> drawn() async {
+      final s = await freshStore();
+      s.setMode('free');
+      s.setNGames(1);
+      for (var i = 0; i < 15; i++) {
+        s.addPlayer('P$i', {});
+      }
+      await s.draw();
+      expect(s.current!.games.single.bench, isNotEmpty);
+      s.setEditing(true);
+      return s;
+    }
+
+    SeatRef at(int team, int index) => (team: team, index: index);
+
+    test('대기와 바꾸면 자리는 그대로고, 기록은 바꾼 배치로 쌓인다', () async {
+      final s = await drawn();
+      final g = s.current!.games.single;
+      final out = g.teams[0][2], inn = g.bench.first;
+      s.tapSeat(0, at(0, 2));
+      s.tapSeat(0, at(benchTeam, 0));
+      final n = s.current!.games.single;
+      expect(n.teams[0][2].id, inn.id);
+      expect((n.teams[0][2].pos, n.teams[0][2].zone), (out.pos, out.zone));
+      expect(n.bench.first.id, out.id);
+      expect(n.edited, isTrue);
+      expect(GameResult.fromJson(n.toJson()).edited, isTrue);
+
+      s.commit();
+      expect(s.editing, isFalse);
+      expect((s.stat[inn.id]!.play, s.stat[inn.id]!.pos[out.pos]), (1, 1));
+      expect((s.stat[out.id]!.play, s.stat[out.id]!.bench), (0, 1));
+      expect(s.stat[out.id]!.mates, isEmpty);
+    });
+
+    test('두 팀끼리 바꾸고, 대기로 빼고, 빈자리를 채우고, 되돌린다', () async {
+      final s = await drawn();
+      final before = s.current!.games.single;
+      GameResult now() => s.current!.games.single;
+      s.tapSeat(0, at(0, 0));
+      s.tapSeat(0, at(1, 3));
+      expect(now().teams[0][0].id, before.teams[1][3].id);
+      expect(now().teams[1][3].id, before.teams[0][0].id);
+
+      s.tapSeat(0, at(0, 1));
+      s.tapSeat(0, at(benchTeam, -1));
+      expect(now().teams[0][1].empty, isTrue);
+      expect(now().need[0], [before.teams[0][1].pos]);
+      expect(now().bench.last.id, before.teams[0][1].id);
+
+      s.tapSeat(0, at(benchTeam, 0));
+      s.tapSeat(0, at(0, 1));
+      expect(now().need[0], isEmpty);
+      expect(now().bench.length, before.bench.length);
+      final ids = [
+        for (final t in now().teams)
+          for (final x in t) x.id,
+        for (final b in now().bench) b.id,
+      ];
+      expect(ids.toSet().length, 15);
+
+      for (var i = 0; i < 3; i++) {
+        expect(s.canUndoEdit, isTrue);
+        s.undoEdit();
+      }
+      expect(s.canUndoEdit, isFalse);
+      expect(jsonEncode(now().toJson()), jsonEncode(before.toJson()));
+    });
+
+    test('같은 자리를 다시 누르면 취소, 다시 뽑으면 바꾸기가 끝난다', () async {
+      final s = await drawn();
+      s.tapSeat(0, at(benchTeam, -1));
+      expect(s.editPick, isNull, reason: '뺄 사람을 먼저 골라야 한다');
+      s.tapSeat(0, at(0, 0));
+      s.tapSeat(0, at(0, 0));
+      expect(s.editPick, isNull);
+      expect(s.canUndoEdit, isFalse);
+      await s.draw();
+      expect(s.editing, isFalse);
+    });
+
+    test('고르지 않은 자리에 서면 알려 준다', () async {
+      final s = await drawn();
+      final a = s.current!.games.single.teams[0][0];
+      expect(s.offSeats(s.current!.games.single), isEmpty);
+      s.players.firstWhere((q) => q.id == a.id)
+        ..tier = {a.pos == 'S' ? 'OH' : 'S': 'main'}
+        ..normalize();
+      expect(s.offSeats(s.current!.games.single).single.id, a.id);
     });
   });
 }

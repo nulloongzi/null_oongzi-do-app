@@ -2,8 +2,6 @@
 // tier에 키가 있으면 그 포지션 가능, 없으면 불가. pos는 tier에서 파생.
 import 'dart:math';
 
-import 'package:flutter/widgets.dart' show StringCharacters;
-
 import 'anchigi_constants.dart';
 
 int _idSeq = 0;
@@ -33,7 +31,7 @@ class AnchigiPlayer {
   /// 종목별 고정(📌) 자리. {'v6': 'S'} 처럼 진행하는 사람이 지정한다.
   Map<String, String> pin;
 
-  /// 고정할 코어(0=A,1=B,2=C). null이면 자동.
+  /// 고정할 팀(0=A,1=B,2=C). null이면 자동. 자유 편성에는 C 가 없어 C 는 자동으로 본다.
   int? pinTeam;
 
   /// ☕ 라운드마다 첫 경기는 쉬고 싶은 사람(담타 등). 되도록 첫 경기 대기로 둔다 —
@@ -42,9 +40,6 @@ class AnchigiPlayer {
 
   /// 성별 'm' | 'f'. 안 정했으면 null. 남자겜 · 여자겜과 팀 나누기에만 쓴다.
   String? gender;
-
-  /// 소속. 같은 소속끼리 한 팀으로 묶을 때 쓴다. 안 정했으면 null.
-  String? group;
 
   /// 지금 보고 있는 종목. 가능 자리·티어가 이 값에 따라 갈린다.
   /// (웹의 전역 sport 와 같은 역할 — 스토어가 갈아 끼운다.)
@@ -60,7 +55,6 @@ class AnchigiPlayer {
     this.pinTeam,
     this.restFirst = false,
     this.gender,
-    this.group,
     this.sport = 'v6',
   }) : tier = tier ?? <String, String>{},
        pin = pin ?? <String, String>{};
@@ -110,8 +104,6 @@ class AnchigiPlayer {
     pin.removeWhere((k, v) => !kSports.contains(k) || !kAllPos.contains(v));
     if (pinTeam != null && (pinTeam! < 0 || pinTeam! > 2)) pinTeam = null;
     if (gender != 'm' && gender != 'f') gender = null;
-    final g = (group ?? '').trim();
-    group = g.isEmpty ? null : g.characters.take(20).toString();
   }
 
   AnchigiPlayer copy() => AnchigiPlayer(
@@ -124,7 +116,6 @@ class AnchigiPlayer {
     pinTeam: pinTeam,
     restFirst: restFirst,
     gender: gender,
-    group: group,
     sport: sport,
   );
 
@@ -138,7 +129,6 @@ class AnchigiPlayer {
     if (pinTeam != null) 'pinTeam': pinTeam,
     if (restFirst) 'restFirst': true,
     if (gender != null) 'g': gender,
-    if (group != null) 'grp': group,
   };
 
   factory AnchigiPlayer.fromJson(Map<String, dynamic> j) {
@@ -171,23 +161,16 @@ class AnchigiPlayer {
       pinTeam: (j['pinTeam'] as num?)?.toInt(),
       restFirst: j['restFirst'] as bool? ?? false,
       gender: j['g'] is String ? j['g'] as String : null,
-      group: j['grp'] is String ? j['grp'] as String : null,
     );
     p.normalize();
     return p;
   }
 }
 
-/// 일괄 추가 한 줄 읽기 — '남/홍길동/삼육대 세터 차' 처럼 성별 · 이름 · 소속 · 포지션.
-/// '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 첫 낱말이 이름, 둘째가 소속.
+/// 일괄 추가 한 줄 읽기 — '남/홍길동 세터 차' 처럼 성별 · 이름 · 포지션.
+/// '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 낱말은 모두 이름이다.
 /// 포지션은 종목마다 처음 적은 것이 주, 나머지는 가능. (웹과 같음)
-/// [tags] 가 꺼져 있으면(추가 기능 '성별 · 소속'을 안 씀) 소속을 가르지 않고
-/// 남은 낱말을 모두 이름으로 본다 — '홍 길동' 의 '길동' 이 소속이 되지 않게.
-AnchigiPlayer parseBulkLine(
-  String line, {
-  String sport = 'v6',
-  bool tags = true,
-}) {
+AnchigiPlayer parseBulkLine(String line, {String sport = 'v6'}) {
   final p = AnchigiPlayer(id: genPlayerId(), name: '', sport: sport);
   final rest = <String>[];
   for (final w in line.split(RegExp(r'[/\s]+')).where((x) => x.isNotEmpty)) {
@@ -210,14 +193,7 @@ AnchigiPlayer parseBulkLine(
       p.tier[k] = seats.any((q) => p.tier[q] == 'main') ? 'sub' : 'main';
     }
   }
-  if (rest.isEmpty) {
-    p.name = line.trim();
-  } else if (tags) {
-    p.name = rest.first;
-    if (rest.length > 1) p.group = rest[1];
-  } else {
-    p.name = rest.join(' ');
-  }
+  p.name = rest.isEmpty ? line.trim() : rest.join(' ');
   return p..normalize();
 }
 

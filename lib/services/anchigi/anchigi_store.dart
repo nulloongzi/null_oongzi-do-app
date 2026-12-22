@@ -33,15 +33,15 @@ class AnchigiStore extends ChangeNotifier {
   /// 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다.
   bool tryAll = false;
 
-  /// 추가 기능 '성별 · 소속'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
+  /// 추가 기능 '성별'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
   /// (적어 둔 값은 남아 있어 다시 켜면 돌아온다).
   bool useTags = false;
 
   /// 경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜(자유 편성 전용).
   List<String> gameKinds = [];
 
-  /// 소속 한 팀 묶기 '' 끔 · 'm' 남자겜만 · 'all' 모든 경기(자유 편성 전용).
-  String groupBind = '';
+  /// 9인제 자유 편성의 팀별 인원 [A, B]. 9 면 포메이션 그대로.
+  List<int> teamCounts = [kTeamSizeMax, kTeamSizeMax];
 
   /// 종목: 'v6' | 'v9'.
   String sport = 'v6';
@@ -100,11 +100,6 @@ class AnchigiStore extends ChangeNotifier {
   /// 인원·자리가 모자라 빈자리가 생길 상황인지(뽑기를 막지는 않는다).
   bool get shortHanded => _solver().shortHanded();
 
-  List<int> get teamSizes {
-    final s = templates.map((t) => t.size).toSet().toList()..sort();
-    return s;
-  }
-
   int get maxRounds => schedule.maxRounds(nGames);
 
   /// 뽑기 전 사전 진단(불가능하면 이유 목록).
@@ -115,12 +110,7 @@ class AnchigiStore extends ChangeNotifier {
   SolveRequest _request() => SolveRequest(
     present: [
       for (final p in present)
-        if (useTags)
-          p.copy()
-        else
-          p.copy()
-            ..gender = null
-            ..group = null,
+        if (useTags) p.copy() else p.copy()..gender = null,
     ],
     stat: {for (final e in stat.entries) e.key: e.value.copy()},
     round: round,
@@ -134,9 +124,26 @@ class AnchigiStore extends ChangeNotifier {
     allowed: List<String>.from(allowed),
     schedule: schedule.copy(),
     gameKinds: useTags ? List<String>.from(gameKinds) : const [],
-    groupBind: useTags ? groupBind : '',
+    teamSizes: List<int>.from(teamCounts),
+    missed: _missedGames(),
     benchStreak: {for (final p in present) p.id: benchStreakOf(p.id)},
   );
+
+  /// 이 날짜에 치른 경기 중 자리에 없던 경기 수(늦게 옴 · 불참). 출전을 '있었던 경기 중
+  /// 뛴 비율'로 맞추는 데 쓴다. 기록이 비워진 옛 저장본이면 가장 오래 있던 사람으로 센다.
+  Map<String, int> _missedGames() {
+    var total = pastRounds.fold(0, (n, r) => n + r.games.length);
+    for (final s in stat.values) {
+      total = max(total, s.play + s.bench);
+    }
+    return {
+      for (final p in present)
+        p.id: max(
+          0,
+          total - (stat[p.id]?.play ?? 0) - (stat[p.id]?.bench ?? 0),
+        ),
+    };
+  }
 
   /// 확정한 경기까지 이어서 몇 경기째 쉬는 중인지. 라운드가 바뀌어도 이어 센다 —
   /// 라운드마다 0으로 돌리면 마지막 경기와 다음 첫 경기를 내리 쉬는 걸 못 본다.
@@ -155,9 +162,9 @@ class AnchigiStore extends ChangeNotifier {
   /// 이번 라운드에서 대기하게 될 인원 범위(표시용).
   (int, int) get benchRange {
     final n = present.length;
-    final sz = teamSizes;
-    var lo = n - sz.last * 2;
-    var hi = n - sz.first * 2;
+    final (small, big) = _solver().courtSpan;
+    var lo = n - big;
+    var hi = n - small;
     if (lo < 0) lo = 0;
     if (hi < 0) hi = 0;
     return (lo, hi);
@@ -214,7 +221,7 @@ class AnchigiStore extends ChangeNotifier {
     tryAll = read<bool>('tryall', false, (v) => v == true);
     useTags = read<bool>('gtags', false, (v) => v == true);
     gameKinds = read('gkinds', <String>[], _readKinds);
-    groupBind = read('grpbind', '', _readBind);
+    teamCounts = read('tsize', teamCounts, _readCounts);
     if (rawPrio == null) {
       final oldFeel = read<String?>('feel', null, (v) => v as String?);
       final moved = kFeelToPrio[oldFeel];
@@ -303,7 +310,7 @@ class AnchigiStore extends ChangeNotifier {
     await sp.setString(_key('tryall'), jsonEncode(tryAll));
     await sp.setString(_key('gtags'), jsonEncode(useTags));
     await sp.setString(_key('gkinds'), jsonEncode(gameKinds));
-    await sp.setString(_key('grpbind'), jsonEncode(groupBind));
+    await sp.setString(_key('tsize'), jsonEncode(teamCounts));
     await sp.setString(_key('sport'), jsonEncode(sport));
     await sp.setString(_key('tactic'), jsonEncode(tactic));
     await sp.setString(_key('compact'), jsonEncode(compact));
@@ -344,6 +351,7 @@ class AnchigiStore extends ChangeNotifier {
     stat = d.stat;
     round = d.round;
     pastRounds = d.past;
+    _stopEdit();
     // 뽑아 둔 배치가 지금 라운드 것이면 이어서 보여 준다(앱이 꺼졌다 켜져도).
     current = (d.current != null && d.current!.round == d.round)
         ? d.current
@@ -423,6 +431,7 @@ class AnchigiStore extends ChangeNotifier {
   /// 설정을 바꾸면 이미 뽑아둔 결과는 무효가 된다(원본과 동일).
   void _invalidate() {
     current = null;
+    _stopEdit();
     failure = [];
   }
 
@@ -491,8 +500,17 @@ class AnchigiStore extends ChangeNotifier {
       for (final k in v) kGameKinds.contains(k) ? k as String : '',
   ];
 
-  static String _readBind(dynamic v) =>
-      kGroupBinds.contains(v) ? v as String : '';
+  static List<int> _readCounts(dynamic v) => [
+    for (var i = 0; i < 2; i++)
+      if (v is List &&
+          v.length > i &&
+          v[i] is num &&
+          (v[i] as num) >= kTeamSizeMin &&
+          (v[i] as num) <= kTeamSizeMax)
+        (v[i] as num).toInt()
+      else
+        kTeamSizeMax,
+  ];
 
   String kindOf(int gi) => gi < gameKinds.length ? gameKinds[gi] : '';
 
@@ -515,9 +533,10 @@ class AnchigiStore extends ChangeNotifier {
     _commitChange();
   }
 
-  void setGroupBind(String v) {
-    if (groupBind == v || !kGroupBinds.contains(v)) return;
-    groupBind = v;
+  /// 9인제 자유 편성의 팀 인원. [team] 은 0(A) · 1(B).
+  void setTeamCount(int team, int n) {
+    if (n < kTeamSizeMin || n > kTeamSizeMax || teamCounts[team] == n) return;
+    teamCounts = [...teamCounts]..[team] = n;
     _invalidate();
     _commitChange();
   }
@@ -626,7 +645,7 @@ class AnchigiStore extends ChangeNotifier {
 
   /// 여러 명 한 번에 — 줄바꿈 · 쉼표 · 가운뎃점으로 끊어 넣는다.
   /// 이름만 적으면 자리는 안 고른 채('어디든') 들어가 바로 뽑을 수 있고,
-  /// '남/홍길동/삼육대 세터 차' 처럼 성별 · 소속 · 포지션을 같이 적어도 된다.
+  /// '남/홍길동 세터 차' 처럼 성별 · 포지션을 같이 적어도 된다.
   int addPlayers(String raw) {
     final names = raw
         .split(RegExp(r'[\n,·]+'))
@@ -637,7 +656,7 @@ class AnchigiStore extends ChangeNotifier {
     // 성별을 적어 넣었으면 쓰겠다는 뜻이니 추가 기능을 켠다.
     if (names.any((n) => parseBulkLine(n).gender != null)) useTags = true;
     for (final n in names) {
-      players.add(parseBulkLine(n, sport: sport, tags: useTags));
+      players.add(parseBulkLine(n, sport: sport));
     }
     _invalidate();
     _commitChange();
@@ -700,6 +719,7 @@ class AnchigiStore extends ChangeNotifier {
     ];
     final c = current;
     if (c != null) current = c.copyWith(games: c.games.map(fix).toList());
+    _stopEdit(); // 되돌리면 옛 이름이 살아난다
     _commitChange();
   }
 
@@ -746,15 +766,6 @@ class AnchigiStore extends ChangeNotifier {
       'm' => 'f',
       _ => null,
     };
-    _invalidate();
-    _commitChange();
-  }
-
-  /// 소속 적기. 비우면 해제.
-  void setGroup(String id, String v) {
-    players.firstWhere((q) => q.id == id)
-      ..group = v
-      ..normalize();
     _invalidate();
     _commitChange();
   }
@@ -827,6 +838,7 @@ class AnchigiStore extends ChangeNotifier {
   Future<void> draw() async {
     if (drawing) return;
     drawing = true;
+    _stopEdit();
     failure = [];
     notifyListeners();
 
@@ -844,6 +856,77 @@ class AnchigiStore extends ChangeNotifier {
     notifyListeners();
     // 뽑자마자 저장 — 배치를 캡처해 단톡에 보내는 사이 앱이 꺼져도 남게.
     await persist();
+  }
+
+  // ── 뽑은 배치에서 사람 바꾸기 ────────────────────────────────────────────
+  // 확정 전의 배치(current)만 고친다. 기록은 확정할 때 배치에서 세므로 바꾼 대로 쌓인다.
+
+  /// 바꾸는 중인지.
+  bool editing = false;
+
+  /// 먼저 고른 자리와 그 경기 번호.
+  ({int game, SeatRef seat})? editPick;
+
+  final List<RoundResult> _editUndo = [];
+  bool get canUndoEdit => editing && _editUndo.isNotEmpty;
+
+  void setEditing(bool v) {
+    if (v && current == null) return;
+    _stopEdit();
+    editing = v;
+    picked = null;
+    notifyListeners();
+  }
+
+  void _stopEdit() {
+    editing = false;
+    editPick = null;
+    _editUndo.clear();
+  }
+
+  /// 자리를 누른다. 같은 경기에서 두 번째로 누른 자리와 사람을 맞바꾼다.
+  void tapSeat(int game, SeatRef seat) {
+    final c = current;
+    if (!editing || c == null) return;
+    final from = editPick;
+    final isOut = seat.index < 0;
+    if (from == null ||
+        from.game != game ||
+        (from.seat.team == benchTeam && seat.team == benchTeam)) {
+      // 뺄 사람을 먼저 고르지 않은 '대기로 빼기'는 아무 일도 하지 않는다.
+      final same = from?.game == game && from?.seat == seat;
+      editPick = isOut || same ? null : (game: game, seat: seat);
+      notifyListeners();
+      return;
+    }
+    editPick = null;
+    final next = from.seat == seat
+        ? null
+        : c.games[game].swapped(from.seat, seat);
+    if (next == null) {
+      notifyListeners();
+      return;
+    }
+    _editUndo.add(c);
+    current = c.copyWith(games: [...c.games]..[game] = next);
+    _commitChange();
+  }
+
+  void undoEdit() {
+    if (_editUndo.isEmpty) return;
+    current = _editUndo.removeLast();
+    editPick = null;
+    _commitChange();
+  }
+
+  /// 명단에서 고르지 않은 자리에 선 사람들 — 막지 않고 알려만 준다.
+  List<SlotAssign> offSeats(GameResult g) {
+    final by = {for (final p in players) p.id: p};
+    return [
+      for (final team in g.teams)
+        for (final a in team)
+          if (!a.empty && by[a.id]?.pos.contains(a.pos) == false) a,
+    ];
   }
 
   /// 뽑은 결과를 확정. 이때만 누적 기록이 쌓인다.
@@ -876,6 +959,7 @@ class AnchigiStore extends ChangeNotifier {
     );
     round++;
     current = null;
+    _stopEdit();
     _commitChange();
   }
 
@@ -926,7 +1010,7 @@ class AnchigiStore extends ChangeNotifier {
         'tryAll': tryAll,
         'gtags': useTags,
         'gkinds': gameKinds,
-        'grpbind': groupBind,
+        'tsize': teamCounts,
         'tpl': allowed,
         'ngames': nGames,
         'compact': compact,
@@ -1014,7 +1098,7 @@ class AnchigiStore extends ChangeNotifier {
     tryAll = sg['tryAll'] == true;
     useTags = sg['gtags'] == true;
     gameKinds = _readKinds(sg['gkinds']);
-    groupBind = _readBind(sg['grpbind']);
+    teamCounts = _readCounts(sg['tsize']);
     if (sg['compact'] is bool) compact = sg['compact'] as bool;
     final tpl = sg['tpl'];
     if (tpl is List && tpl.isNotEmpty) {

@@ -40,6 +40,18 @@ class SlotAssign {
        name = '',
        empty = true;
 
+  /// 같은 자리에 다른 사람을 앉힌다. null 이면 빈자리.
+  SlotAssign withPlayer(PlayerRef? p) => p == null
+      ? SlotAssign.needed(pos, zone: zone, label: label, off: off)
+      : SlotAssign(
+          id: p.id,
+          name: p.name,
+          pos: pos,
+          zone: zone,
+          label: label,
+          off: off,
+        );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'n': name,
@@ -74,6 +86,12 @@ class PlayerRef {
       PlayerRef(id: j['id'] as String? ?? '', name: j['n'] as String? ?? '');
 }
 
+/// 한 경기 안의 자리 하나를 가리킨다. [team] 은 0 · 1 이거나 [benchTeam](대기).
+/// 대기의 [index] 가 -1 이면 '대기로 빼기'.
+typedef SeatRef = ({int team, int index});
+
+const int benchTeam = 2;
+
 /// 한 경기의 결과.
 class GameResult {
   /// [팀0, 팀1] 각각의 배치.
@@ -106,8 +124,11 @@ class GameResult {
   /// 경기 종류 'm'(남자겜) | 'f'(여자겜). 혼성은 빈 문자열.
   final String kind;
 
-  /// 배치가 안 나와서 푼 조건 'bind'(소속 묶기) | 'gender'(성별). 없으면 빈 문자열.
+  /// 배치가 안 나와서 푼 조건 'gender'(성별). 없으면 빈 문자열.
   final String relaxed;
+
+  /// 뽑은 뒤 손으로 사람을 바꿨는지.
+  final bool edited;
 
   const GameResult({
     required this.teams,
@@ -122,6 +143,7 @@ class GameResult {
     this.tpls,
     this.kind = '',
     this.relaxed = '',
+    this.edited = false,
   });
 
   /// 이 경기에 비는 자리가 있는지.
@@ -146,7 +168,61 @@ class GameResult {
     tpls: tpls,
     kind: kind ?? this.kind,
     relaxed: relaxed ?? this.relaxed,
+    edited: edited,
   );
+
+  /// [a] 와 [b] 자리의 사람을 맞바꾼 새 결과. 자리(포지션 · 존)는 그대로 둔다.
+  /// 바뀔 게 없으면(대기끼리 · 빈자리끼리) null. (웹 swapSeats 와 같음)
+  GameResult? swapped(SeatRef a, SeatRef b) {
+    if (a.team == benchTeam && b.team == benchTeam) return null;
+    if (a.team == benchTeam) return swapped(b, a);
+
+    PlayerRef? who(SeatRef x) {
+      if (x.team == benchTeam) return x.index < 0 ? null : bench[x.index];
+      final s = teams[x.team][x.index];
+      return s.empty ? null : PlayerRef(id: s.id, name: s.name);
+    }
+
+    final wa = who(a), wb = who(b);
+    if (wa?.id == wb?.id) return null;
+
+    final next = [for (final t in teams) List<SlotAssign>.of(t)];
+    void seat(SeatRef x, PlayerRef? p) =>
+        next[x.team][x.index] = next[x.team][x.index].withPlayer(p);
+
+    final nb = List<PlayerRef>.of(bench);
+    seat(a, wb);
+    if (b.team != benchTeam) {
+      seat(b, wa);
+    } else if (b.index < 0) {
+      nb.add(wa!);
+    } else if (wa != null) {
+      nb[b.index] = wa;
+    } else {
+      nb.removeAt(b.index);
+    }
+    return GameResult(
+      teams: next,
+      names: names,
+      bench: nb,
+      cost: cost,
+      fitGap: fitGap,
+      nonMain: nonMain,
+      left: left,
+      cores: cores,
+      need: [
+        for (final t in next)
+          [
+            for (final s in t)
+              if (s.empty) s.pos,
+          ],
+      ],
+      tpls: tpls,
+      kind: kind,
+      relaxed: relaxed,
+      edited: true,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'teams': teams.map((t) => t.map((a) => a.toJson()).toList()).toList(),
@@ -160,6 +236,7 @@ class GameResult {
     if (tpls != null) 'tpls': tpls,
     if (kind.isNotEmpty) 'kind': kind,
     if (relaxed.isNotEmpty) 'relaxed': relaxed,
+    if (edited) 'edited': true,
     if (cores != null)
       'cores': cores!.map((c) => c.map((p) => p.toJson()).toList()).toList(),
   };
@@ -189,6 +266,7 @@ class GameResult {
       left: refs(j['left']),
       kind: j['kind'] as String? ?? '',
       relaxed: j['relaxed'] as String? ?? '',
+      edited: j['edited'] as bool? ?? false,
       tpls: j['tpls'] == null
           ? null
           : (j['tpls'] as List).map((e) => e as String).toList(),
