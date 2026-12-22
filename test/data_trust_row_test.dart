@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nulloongzido/services/data_repository.dart';
 import 'package:nulloongzido/services/i18n.dart';
+import 'package:nulloongzido/services/support_service.dart';
 import 'package:nulloongzido/theme.dart';
 import 'package:nulloongzido/widgets/data_trust_row.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget host(Widget child) => MaterialApp(
   theme: AppTheme.light,
@@ -68,40 +70,105 @@ void main() {
     expect(find.textContaining(t('dt_last_verified')), findsOneWidget);
   });
 
-  testWidgets('신고: 사유 없이 보내면 막히고, 고르면 접수된다', (tester) async {
-    final db = FakeFirebaseFirestore();
-    final repo = DataRepository(db: db, auth: MockFirebaseAuth());
+  group('신고', () {
+    late FakeFirebaseFirestore db;
+    late List<Map<String, dynamic>> pushCalls;
+    late SupportService support;
 
-    await tester.pumpWidget(
-      host(
-        DataTrustRow(
-          kind: 'club',
-          targetId: 'c1',
-          targetName: '강남배구',
-          lastVerified: DateTime.now(),
-          repo: repo,
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      db = FakeFirebaseFirestore();
+      pushCalls = [];
+      support = SupportService(
+        call: (name, data) async {
+          pushCalls.add({'name': name, ...data});
+          return {'status': 'ok'};
+        },
+        askToken: () async => 'token-1',
+      );
+    });
+
+    Future<void> openDialog(WidgetTester tester) async {
+      await tester.pumpWidget(
+        host(
+          DataTrustRow(
+            kind: 'club',
+            targetId: 'c1',
+            targetName: '강남배구',
+            lastVerified: DateTime.now(),
+            repo: DataRepository(db: db, auth: MockFirebaseAuth()),
+            support: support,
+          ),
         ),
-      ),
-    );
+      );
+      await tester.tap(find.text(t('dt_report')));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.text(t('dt_report')));
-    await tester.pumpAndSettle();
-    // 대상 이름이 프리필돼야 신고자가 "어느 팀인지" 적을 필요가 없다
-    expect(find.text('강남배구'), findsOneWidget);
+    Future<void> submit(WidgetTester tester) async {
+      await tester.tap(find.text(t('rp_submit')));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.text(t('rp_submit')));
-    await tester.pumpAndSettle();
-    expect(find.text(t('rp_need_reason')), findsOneWidget);
-    expect((await db.collection('reports').get()).docs, isEmpty);
+    testWidgets('사유 없이 보내면 막히고, 고르면 접수된다', (tester) async {
+      await openDialog(tester);
+      // 대상 이름이 프리필돼야 신고자가 "어느 팀인지" 적을 필요가 없다
+      expect(find.text('강남배구'), findsOneWidget);
 
-    await tester.tap(find.text(t('rp_wrong_info')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(t('rp_submit')));
-    await tester.pumpAndSettle();
+      await submit(tester);
+      expect(find.text(t('rp_need_reason')), findsOneWidget);
+      expect((await db.collection('reports').get()).docs, isEmpty);
 
-    final docs = (await db.collection('reports').get()).docs;
-    expect(docs.length, 1);
-    expect(docs.first.data()['reason'], 'wrong_info');
-    expect(docs.first.data()['target_id'], 'c1');
+      await tester.tap(find.text(t('rp_wrong_info')));
+      await tester.pumpAndSettle();
+      await submit(tester);
+
+      final docs = (await db.collection('reports').get()).docs;
+      expect(docs.length, 1);
+      expect(docs.first.data()['reason'], 'wrong_info');
+      expect(docs.first.data()['target_id'], 'c1');
+      // 메일을 비우면 칸 자체를 안 보낸다(규칙이 빈 메일을 거부한다)
+      expect(docs.first.data().containsKey('contact'), isFalse);
+    });
+
+    testWidgets('메일 모양이 틀리면 막고, 맞으면 함께 보낸다', (tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text(t('rp_wrong_info')));
+      final contact = find.byType(TextField).last;
+      await tester.enterText(contact, 'name@');
+      await submit(tester);
+      expect(find.text(t('rp_contact_invalid')), findsOneWidget);
+      expect((await db.collection('reports').get()).docs, isEmpty);
+
+      await tester.enterText(contact, 'name@example.com');
+      await submit(tester);
+      final docs = (await db.collection('reports').get()).docs;
+      expect(docs.single.data()['contact'], 'name@example.com');
+    });
+
+    testWidgets('보낸 뒤 물어보고, 켜면 익명 접수증과 함께 등록한다', (tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text(t('rp_wrong_info')));
+      await submit(tester);
+      expect(find.text(t('sp_push_ask')), findsOneWidget);
+      expect(pushCalls, isEmpty);
+
+      await tester.tap(find.text(t('sp_push_btn')));
+      await tester.pumpAndSettle();
+      final doc = (await db.collection('reports').get()).docs.single;
+      expect(pushCalls.single['id'], doc.id);
+      expect(pushCalls.single['uid'], doc.data()['reporter_uid']);
+      expect(pushCalls.single['device'], {'fcm': 'token-1'});
+      expect(find.text(t('sp_push_on')), findsOneWidget);
+    });
+
+    testWidgets('괜찮아요를 누르면 기기 정보를 보내지 않는다', (tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text(t('rp_wrong_info')));
+      await submit(tester);
+      await tester.tap(find.text(t('sp_push_later')));
+      await tester.pumpAndSettle();
+      expect(pushCalls, isEmpty);
+    });
   });
 }

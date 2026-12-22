@@ -72,10 +72,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '우리 팀이에요 · 수정/삭제 요청',
     'en': 'This is us · request edit/removal',
   },
-  'pk_takedown_subject': {
-    'ko': '[누룽지도] 픽업 크루 수정/삭제 요청',
-    'en': '[Nulloongzi-do] Pickup crew edit/removal request',
-  },
   'pk_takedown_body': {
     'ko': '아래 크루에 대해 수정 또는 삭제를 요청합니다. (확인 후 바로 처리해 드릴게요)',
     'en':
@@ -1684,11 +1680,6 @@ const Map<String, Map<String, String>> kStrings = {
   'dt_unknown': {'ko': '최종 확인일 정보 없음', 'en': 'Last checked: unknown'},
   'dt_report': {'ko': '정보가 틀렸어요', 'en': 'Report incorrect info'},
   'rp_title': {'ko': '잘못된 정보 신고', 'en': 'Report incorrect info'},
-  'rp_intro': {
-    'ko': '확인하고 영업일 7일 안에 반영해요. 신고한 사람의 정보는 남기지 않아요.',
-    'en':
-        'We review reports within 7 business days. No personal information is stored.',
-  },
   'rp_reason_label': {'ko': '어떤 문제인가요? (필수)', 'en': "What's wrong? (required)"},
   'rp_wrong_info': {'ko': '정보가 틀림', 'en': 'Incorrect info'},
   'rp_closed': {'ko': '운영 종료/해체', 'en': 'No longer active'},
@@ -1703,14 +1694,134 @@ const Map<String, Map<String, String>> kStrings = {
   'rp_submit': {'ko': '신고 보내기', 'en': 'Send report'},
   'rp_sending': {'ko': '보내는 중…', 'en': 'Sending…'},
   'rp_need_reason': {'ko': '어떤 문제인지 골라 주세요', 'en': "Choose what's wrong."},
-  'rp_done': {
-    'ko': '신고를 받았어요. 확인하고 반영할게요. 고마워요!',
-    'en': "Report received. Thanks — we'll review it.",
-  },
   'rp_fail': {
     'ko': '신고를 보내지 못했어요. 잠시 후 다시 해 주세요.',
     'en': "Couldn't send the report. Please try again in a moment.",
   },
+
+  // ── 고객센터 · 문의 · 답글 푸시 (웹 js/i18n.js 의 sp_* · iq_* 와 같은 문구) ──
+  'sp_title': {'ko': '고객센터', 'en': 'Help center'},
+  'sp_new_reply': {
+    'ko': '보낸 글에 답이 왔어요. 고객센터에서 볼 수 있어요.',
+    'en': 'We replied to your message. See it in the Help center.',
+  },
+  'sp_intro': {
+    'ko': '보낸 문의와 신고, 누룽지도의 답글을 볼 수 있어요.',
+    'en': 'See the messages and reports you sent, and our replies.',
+  },
+  'sp_list': {'ko': '내가 보낸 글', 'en': 'What you sent'},
+  'sp_loading': {'ko': '불러오는 중…', 'en': 'Loading…'},
+  'sp_empty': {'ko': '아직 보낸 글이 없어요.', 'en': 'You haven\'t sent anything yet.'},
+  'sp_error': {
+    'ko': '불러오지 못했어요. 잠시 후 다시 해 주세요.',
+    'en': 'Couldn\'t load your messages. Please try again in a moment.',
+  },
+  'sp_retry': {'ko': '다시 불러오기', 'en': 'Try again'},
+  'sp_guest_note': {
+    'ko': '로그인하지 않고 보낸 글은 이 앱에서만 보여요. 로그인하고 보내면 다른 기기에서도 볼 수 있어요.',
+    'en':
+        'Messages sent without logging in only show in this app. Log in to see them on other devices.',
+  },
+  'sp_kind_inquiry': {'ko': '문의', 'en': 'Message'},
+  'sp_kind_report': {'ko': '신고', 'en': 'Report'},
+  'sp_st_open': {'ko': '확인 중', 'en': 'In review'},
+  'sp_st_replied': {'ko': '답글이 왔어요', 'en': 'Replied'},
+  'sp_st_done': {'ko': '처리했어요', 'en': 'Done'},
+  'sp_open_note': {
+    'ko': '영업일 7일 안에 확인할게요.',
+    'en': 'We\'ll get to this within 7 business days.',
+  },
+  'sp_push_ask': {'ko': '답이 오면 알려 드릴까요?', 'en': 'Notify you when we reply?'},
+  'sp_push_btn': {'ko': '답 오면 알림 받기', 'en': 'Notify me'},
+  'sp_push_later': {'ko': '괜찮아요', 'en': 'No thanks'},
+  'sp_push_on': {
+    'ko': '🔔 답이 오면 이 기기로 알려 드릴게요.',
+    'en': '🔔 We\'ll notify this device when we reply.',
+  },
+  'sp_push_denied': {
+    'ko': '알림이 꺼져 있어요. 휴대폰 설정에서 누룽지도 알림을 허용하면 켤 수 있어요.',
+    'en':
+        'Notifications are off. Allow them for Nulloongzi-do in your phone settings.',
+  },
+  'sp_push_closed': {
+    'ko': '벌써 답이 왔어요. 고객센터에서 볼 수 있어요.',
+    'en': 'We already replied. See it in the Help center.',
+  },
+  'sp_push_error': {
+    'ko': '알림을 켜지 못했어요. 답글은 고객센터에서 볼 수 있어요.',
+    'en':
+        'Couldn\'t turn on notifications. You can still read our reply in the Help center.',
+  },
+  'sp_reply': {'ko': '누룽지도 답글', 'en': 'Reply from Nulloongzi-do'},
+  'sp_res_fixed': {
+    'ko': '확인하고 고쳤어요. 알려 주셔서 고마워요.',
+    'en': 'We checked and fixed it. Thanks for letting us know.',
+  },
+  'sp_res_answered': {
+    'ko': '답을 드렸어요. 메일을 남기셨으면 메일함을 봐 주세요.',
+    'en': 'We answered this. If you left an email, check your inbox.',
+  },
+  'sp_res_no_action': {
+    'ko': '확인했고, 바꾼 내용은 없어요.',
+    'en': 'We checked and made no changes.',
+  },
+  'sp_res_reels_hidden': {
+    'ko': '확인하고 릴스를 숨겼어요.',
+    'en': 'We checked and hid the reel.',
+  },
+  'sp_res_done': {'ko': '확인하고 처리했어요.', 'en': 'We checked and took care of it.'},
+  'sp_again': {
+    'ko': '답글에 더 할 말이 있으면 문의하기로 다시 보내 주세요.',
+    'en': 'Need to add something? Send us another message.',
+  },
+  'iq_open': {'ko': '문의하기', 'en': 'Contact us'},
+  'iq_intro': {
+    'ko': '궁금한 점이나 바라는 점을 적어 주세요. 답글은 고객센터에서 볼 수 있어요.',
+    'en':
+        'Ask us anything or tell us what you need. You can read our reply in the Help center.',
+  },
+  'iq_detail_label': {'ko': '내용 (필수)', 'en': 'Message (required)'},
+  'iq_detail_ph': {
+    'ko': '예: 우리 팀 관리자를 바꾸고 싶어요',
+    'en': 'e.g. I want to change our team admin',
+  },
+  'iq_submit': {'ko': '문의 보내기', 'en': 'Send message'},
+  'iq_need_detail': {'ko': '내용을 적어 주세요', 'en': 'Write a message first.'},
+  'iq_done': {
+    'ko': '문의를 받았어요. 영업일 7일 안에 고객센터에 답글을 남길게요.',
+    'en':
+        'Message received. We\'ll reply in the Help center within 7 business days.',
+  },
+  'rp_intro_contact': {
+    'ko': '확인하고 영업일 7일 안에 반영해요. 누가 신고했는지는 공개하지 않고, 결과는 고객센터에서 볼 수 있어요.',
+    'en':
+        'We review reports within 7 business days. We never show who reported. Check the Help center for the result.',
+  },
+  'rp_contact_label': {
+    'ko': '답장받을 메일 (선택)',
+    'en': 'Email for a reply (optional)',
+  },
+  'rp_contact_ph': {'ko': '예: name@example.com', 'en': 'e.g. name@example.com'},
+  'rp_contact_note': {
+    'ko': '답장에만 쓰고, 처리하고 90일 뒤에 지워요.',
+    'en': 'Used only to reply. Deleted 90 days after we close it.',
+  },
+  'rp_contact_invalid': {
+    'ko': '메일 주소를 다시 확인해 주세요',
+    'en': 'Check the email address.',
+  },
+  'rp_done_support': {
+    'ko': '신고를 받았어요. 결과는 고객센터에서 볼 수 있어요. 고마워요!',
+    'en': 'Report received. Check the Help center for the result. Thanks!',
+  },
+  'policy_terms': {'ko': '이용약관', 'en': 'Terms'},
+  'policy_privacy': {'ko': '개인정보처리방침', 'en': 'Privacy'},
+  'policy_guidelines': {'ko': '운영 기준', 'en': 'Guidelines'},
+  'sp_link': {
+    'ko': '보낸 문의와 답글은 고객센터에 있어요',
+    'en': 'See your messages and our replies in the Help center',
+  },
+  'sp_view': {'ko': '보기', 'en': 'View'},
 
   // 포장하기 도시락 칸 라벨 — 웹 js/my-card.js 의 mc_* 와 같은 문구.
   // 화면 UI 의 '밥을 담아 주세요🍚' 에서 명령형만 뺐다(공유물은 남에게 가는 이미지다).

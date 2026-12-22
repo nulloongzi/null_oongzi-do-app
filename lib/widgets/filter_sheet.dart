@@ -1,6 +1,8 @@
 // filter_sheet.dart — 동호회 필터 탑시트(위에서 내려옴) (급구·모집 토글 / 지역/요일/대상 + 검색). 웹 filterSheet 포팅.
 // 적용 시 ClubFilter 반환(null=취소). 검색어도 함께 담아 반환.
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../screens/support_sheet.dart';
 import '../services/club_filter.dart';
 import '../services/i18n.dart';
 import '../theme.dart';
@@ -87,74 +89,106 @@ class _FilterSheetState extends State<_FilterSheet> {
     return Padding(
       // 탑시트가 키보드 위까지만 커지므로(app_sheet.dart) 아래 여백만 둔다
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t('filter_title'),
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.dark,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _kw,
-              decoration: InputDecoration(
-                hintText: t('filter_search_hint'),
-                prefixIcon: const Icon(Icons.search),
-              ),
-            ),
-            // 🔥 급구만 · 🙋 모집 중 — 라벨이 스스로 설명하므로 묶음 제목 없이
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: MultiChoiceChips(
-                options: [
-                  (label: t('ug_filter'), value: 'urgent'),
-                  (label: t('rc_filter'), value: 'recruiting'),
-                ],
-                selected: _flags,
-                onChanged: (s) => setState(() {
-                  _flags
-                    ..clear()
-                    ..addAll(s);
-                }),
-              ),
-            ),
-            _section(
-              t('filter_region'),
-              _opts(ClubFilter.regionOptions, i18nRegion),
-              _regions,
-            ),
-            _section(
-              t('filter_day'),
-              _opts(ClubFilter.dayOptions, i18nDay),
-              _days,
-            ),
-            _section(t('filter_target'), _targetOpts(), _targets),
-            if (!isKo) _enHint(),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                OutlinedButton(
-                  onPressed: _reset,
-                  child: Text(t('filter_reset')),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _apply,
-                    child: Text(t('filter_apply')),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('filter_title'),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: NurungjiColors.dark,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _kw,
+                    decoration: InputDecoration(
+                      hintText: t('filter_search_hint'),
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                  ),
+                  // 🔥 급구만 · 🙋 모집 중 — 라벨이 스스로 설명하므로 묶음 제목 없이
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: MultiChoiceChips(
+                      options: [
+                        (label: t('ug_filter'), value: 'urgent'),
+                        (label: t('rc_filter'), value: 'recruiting'),
+                      ],
+                      selected: _flags,
+                      onChanged: (s) => setState(() {
+                        _flags
+                          ..clear()
+                          ..addAll(s);
+                      }),
+                    ),
+                  ),
+                  _section(
+                    t('filter_region'),
+                    _opts(ClubFilter.regionOptions, i18nRegion),
+                    _regions,
+                  ),
+                  _section(
+                    t('filter_day'),
+                    _opts(ClubFilter.dayOptions, i18nDay),
+                    _days,
+                  ),
+                  _section(t('filter_target'), _targetOpts(), _targets),
+                  if (!isKo) _enHint(),
+                  const SizedBox(height: 10),
+                  _footer(),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+          // 적용 줄은 내용이 길어도 늘 보이게 스크롤 밖에 둔다(웹 .fs-footer)
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton(onPressed: _reset, child: Text(t('filter_reset'))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _apply,
+                  child: Text(t('filter_apply')),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  // 정책·고객센터 링크 — 웹 필터 시트 맨 아래 줄과 같은 자리.
+  Widget _footer() {
+    Widget link(String key, VoidCallback onTap) => TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: NurungjiColors.brown,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontFamily: 'Pretendard', fontSize: 12.5),
+      ),
+      child: Text(t(key)),
+    );
+    void page(String name) => launchUrl(
+      Uri.parse('https://do.nulloongzi.com/$name'),
+      mode: LaunchMode.externalApplication,
+    );
+    return Wrap(
+      children: [
+        link('sp_title', () => showSupportSheet(context)),
+        link('policy_terms', () => page('terms.html')),
+        link('policy_guidelines', () => page('guidelines.html')),
+        link('policy_privacy', () => page('privacy.html')),
+      ],
     );
   }
 

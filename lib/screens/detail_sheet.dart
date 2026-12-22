@@ -37,6 +37,7 @@ import '../widgets/story_card.dart';
 import '../widgets/recruit_sheet.dart';
 import '../widgets/urgent_sheet.dart';
 import '../widgets/data_trust_row.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/map_detail_panel.dart';
 import 'club_form_screen.dart';
 import 'login_screen.dart';
@@ -568,35 +569,19 @@ class _RatioAnimation extends Animation<double>
 }
 
 /// 시딩 항목(공개 인스타 정보로 모은 크루) 출처 고지 + 수정/삭제 요청 통로.
-/// 수신처는 Play Console 연락처와 동일한 지원 메일.
+/// 요청은 신고 창으로 받는다(웹 pickup-detail.js 와 같음) — 처리함에 쌓이고 답글도 돌려줄 수 있다.
 class _CuratedNote extends StatelessWidget {
-  static const _email = 'paulyoo999@gmail.com';
   final PickupSpot spot;
   const _CuratedNote({required this.spot});
 
-  Future<void> _request() async {
-    final body = StringBuffer()
-      ..writeln(t('pk_takedown_body'))
-      ..writeln()
-      ..writeln('- ${spot.title}')
-      ..writeln('- id: ${spot.id}');
-    if (spot.insta != null && spot.insta!.isNotEmpty) {
-      body.writeln('- @${spot.insta}');
-    }
-    final uri = Uri(
-      scheme: 'mailto',
-      path: _email,
-      query: Uri(
-        queryParameters: {
-          'subject': t('pk_takedown_subject'),
-          'body': body.toString(),
-        },
-      ).query,
-    );
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
+  void _request(BuildContext context) => openReportDialog(
+    context,
+    kind: 'pickup',
+    targetId: spot.id,
+    targetName: spot.title,
+    reason: 'other',
+    detail: t('pk_takedown_body'),
+  );
 
   @override
   Widget build(BuildContext context) => Container(
@@ -619,7 +604,7 @@ class _CuratedNote extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         GestureDetector(
-          onTap: _request,
+          onTap: () => _request(context),
           child: Text(
             t('pk_curated_takedown'),
             style: const TextStyle(

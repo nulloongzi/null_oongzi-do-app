@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_naver_map/flutter_naver_map.dart';
@@ -26,6 +27,7 @@ import '../services/region_match.dart';
 import '../services/schedule_parse.dart';
 import '../services/share_service.dart';
 import '../services/story_share.dart';
+import '../services/support_service.dart';
 import '../services/this_week.dart';
 import '../services/urgent.dart';
 import '../services/urgent_service.dart';
@@ -33,6 +35,7 @@ import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
+import 'support_sheet.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -93,6 +96,7 @@ class _MapScreenState extends State<MapScreen> {
   bool _isAdmin = false; // 관리자(픽업 모더레이션 삭제)
   final _search = TextEditingController(); // 상단 검색바 (동호회=필터키워드 / 픽업=목록검색)
   final _deepLinks = DeepLinkService();
+  final List<StreamSubscription<RemoteMessage>> _replySubs = [];
   NOverlayImage? _clusterIcon; // 클러스터 노란 원 (런타임 생성)
   _ReelPeek? _reelPeek; // 마커 롱프레스 → 블러+릴스 미리보기(인스타 피드 꾹 누르기 느낌)
   DateTime? _lastBackPress; // 뒤로가기 2번 종료 판정
@@ -102,6 +106,7 @@ class _MapScreenState extends State<MapScreen> {
     super.initState();
     _load();
     _deepLinks.start(_handleDeepLink);
+    if (!kCaptureMode) _watchReplies();
     FriendsHub.instance.start(); // 밥친구: 로그인(익명 제외)하면 관계 구독 → 🍚 배지
     focusMapRequest.addListener(_onFocusMapRequest);
     clubsReloadRequest.addListener(_onClubsReloadRequest);
@@ -126,6 +131,9 @@ class _MapScreenState extends State<MapScreen> {
     _roomTimer?.cancel();
     _search.dispose();
     _deepLinks.dispose();
+    for (final s in _replySubs) {
+      s.cancel();
+    }
     super.dispose();
   }
 
@@ -169,6 +177,47 @@ class _MapScreenState extends State<MapScreen> {
         _controller?.setLocationTrackingMode(NLocationTrackingMode.follow);
       }
     } catch (_) {}
+  }
+
+  // 신고·문의 답글: 푸시를 누르면 고객센터의 그 글로, 앱을 보고 있을 땐 스낵바로.
+  // 푸시를 켜지 않은 사람에게는 앱을 열 때 새 답이 있는지 조용히 확인해 알린다.
+  Future<void> _watchReplies() async {
+    void open(RemoteMessage m) {
+      final id = supportIdFromPush(m.data);
+      if (id != null && mounted) showSupportSheet(context, focusId: id);
+    }
+
+    void notice(String? id) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t('sp_new_reply')),
+          action: SnackBarAction(
+            label: t('sp_view'),
+            onPressed: () => showSupportSheet(context, focusId: id),
+          ),
+        ),
+      );
+    }
+
+    _replySubs
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(open))
+      ..add(
+        FirebaseMessaging.onMessage.listen((m) {
+          final id = supportIdFromPush(m.data);
+          if (id != null) notice(id);
+        }),
+      );
+    try {
+      final first = await FirebaseMessaging.instance.getInitialMessage();
+      if (first != null) {
+        open(first);
+        return;
+      }
+    } catch (e) {
+      debugPrint('푸시로 연 글 확인 실패: $e');
+    }
+    if (await SupportService().hasNewReply()) notice(null);
   }
 
   // 게스트 모드(A1): 로그인 필요한 액션 앞 공통 가드 — 로그인 화면 push 후 상태 갱신.
