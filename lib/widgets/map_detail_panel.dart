@@ -10,6 +10,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import '../services/deep_link_service.dart' show kCaptureMode;
 import '../services/i18n.dart';
 import '../theme.dart';
@@ -67,13 +69,29 @@ const kSheetFlingVelocity = 800.0;
 /// 네이티브 지도 애니메이션이 시트 첫 프레임들을 잡아먹었다(2.13.0). docs/motion-spec.md M01·M16
 const kSheetCameraLag = Duration(milliseconds: 120);
 
+/// 끝을 넘겨 당길 때 늘어나는 최대 길이. 웹 spring.js sheetMotion.STRETCH
+const kSheetStretch = 48.0;
+
+// 스프링 값(response 초, damping 비율) — 웹 js/spring.js sheetMotion 과 같다.
+SpringDescription _spring(double response, double damping) =>
+    SpringDescription.withDampingRatio(
+      mass: 1,
+      stiffness: math.pow(2 * math.pi / response, 2).toDouble(),
+      ratio: damping,
+    );
+final _settle = _spring(0.36, 1); // 살살 놓거나 눌러서 움직일 때
+final _flick = _spring(0.36, 0.8); // 던졌을 때만 살짝 튕긴다
+final _leave = _spring(0.3, 1);
+
 /// 시트 높이를 움직이는 컨트롤러 — 상세 패널·픽업 목록 시트가 같이 쓴다.
-/// 끄는 동안은 손가락을 그대로 따라가고, 놓으면 토큰 시간·곡선(NurungjiMotion)으로 붙는다.
+/// 끄는 동안은 손가락을 그대로 따라가고(끝을 넘기면 고무줄처럼 버틴다), 놓으면 손가락 속도를
+/// 이어받아 붙는다. 움직이는 중에도 [grab] 으로 그 자리에서 다시 잡힌다.
 /// 높이가 매 프레임 바뀌므로 펼침 비율(→ 시간표 모프)도 붙는 동안 함께 움직인다.
 class SheetHeight {
   SheetHeight(TickerProvider vsync, VoidCallback onTick)
     : _c = AnimationController.unbounded(vsync: vsync)..addListener(onTick);
   final AnimationController _c;
+  double _finger = 0; // 손가락이 끌고 간 높이(고무줄 적용 전)
   double get value => _c.value;
 
   void jump(double h) {
@@ -81,26 +99,61 @@ class SheetHeight {
     _c.value = h;
   }
 
-  /// [exit] 이면 닫힘 시간·가속 곡선, 아니면 올라오기·붙기 시간·감속 곡선.
+  void grab() {
+    _c.stop();
+    _finger = value;
+  }
+
+  /// 손가락이 [dy] 만큼 움직였다(아래가 +).
+  void drag(double dy, {double min = 0, required double max}) {
+    _finger = math.max(min, _finger - dy);
+    final over = _finger - max;
+    jump(
+      over <= 0
+          ? _finger
+          : max + kSheetStretch * (1 - math.exp(-over / (kSheetStretch * 2.5))),
+    );
+  }
+
+  /// [velocity] 는 손을 뗄 때의 속도(px/s, 위가 +). [exit] 는 내려가 닫힐 때,
   /// [instant] 는 '애니메이션 줄이기' 설정일 때.
-  Future<void> animateTo(double h, {bool exit = false, bool instant = false}) {
+  Future<void> animateTo(
+    double h, {
+    double velocity = 0,
+    bool exit = false,
+    bool instant = false,
+  }) async {
     if (instant) {
       jump(h);
-      return Future.value();
+      return;
     }
-    return _c
-        .animateTo(
-          h,
-          duration: exit ? NurungjiMotion.sheetExit : NurungjiMotion.sheetEnter,
-          curve: exit
-              ? NurungjiMotion.sheetExitCurve
-              : NurungjiMotion.sheetCurve,
-        )
-        .orCancel
-        .catchError((_) {}); // 끌기·다른 이동으로 끊기면 조용히 끝
+    final thrown = velocity.abs() > kSheetFlingVelocity;
+    final sim = exit
+        ? _Leaving(_leave, value, h, velocity)
+        : SpringSimulation(
+            thrown ? _flick : _settle,
+            value,
+            h,
+            velocity,
+            tolerance: const Tolerance(distance: 0.3, velocity: 10),
+            snapToEnd: true,
+          );
+    try {
+      await _c.animateWith(sim).orCancel;
+    } on TickerCanceled {
+      // 다시 잡거나 다른 곳으로 가면 조용히 끝
+    }
   }
 
   void dispose() => _c.dispose();
+}
+
+/// 닫힐 때는 바닥에 닿으면 끝 — 화면 아래로 더 내려갔다 돌아오는 시간을 기다리지 않는다.
+class _Leaving extends SpringSimulation {
+  _Leaving(super.spring, super.start, super.end, super.velocity) : _end = end;
+  final double _end;
+  @override
+  bool isDone(double time) => x(time) <= _end + 1 || super.isDone(time);
 }
 
 /// 떠 있는 상세 패널을 내려가는 모션으로 닫는다(뒤로가기 등). 패널이 없으면 false.
@@ -168,29 +221,50 @@ class _MapDetailPanelState extends State<MapDetailPanel>
     });
   }
 
-  Future<void> _close() async {
+  Future<void> _close([double velocity = 0]) async {
     if (_closing) return;
     _closing = true;
-    await _h.animateTo(0, exit: true, instant: _reduceMotion);
-    if (mounted) widget.onClose();
+    await _h.animateTo(
+      0,
+      velocity: velocity,
+      exit: true,
+      instant: _reduceMotion,
+    );
+    if (mounted && _closing) widget.onClose(); // 내려가다 다시 잡혔으면 닫지 않는다
   }
 
-  void _snap(double target) => _h.animateTo(target, instant: _reduceMotion);
+  void _snap(double target, [double velocity = 0]) {
+    _closing = false;
+    _h.animateTo(target, velocity: velocity, instant: _reduceMotion);
+  }
 
-  void _onDragEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0; // 아래가 +
-    if (v < -kSheetFlingVelocity) return _snap(_expanded);
-    if (v > kSheetFlingVelocity) {
-      if (_height > _peek) return _snap(_peek);
-      _close();
+  void _onGrab(DragDownDetails _) {
+    _closing = false;
+    _h.grab();
+  }
+
+  // 살짝 눌렀다 뗀 것(끌지 않음) — 움직이던 시트를 잡았다 놓았을 수 있으니 가까운 단계로
+  void _onDragCancel() => _release(0);
+
+  void _onDragEnd(DragEndDetails d) => _release(-(d.primaryVelocity ?? 0));
+
+  /// 손을 뗐다. [v] 는 위가 +(px/s).
+  void _release(double v) {
+    if (v < -kSheetFlingVelocity && _height <= _peek ||
+        v <= kSheetFlingVelocity &&
+            v >= -kSheetFlingVelocity &&
+            _height < _peek * kSheetCloseRatio) {
+      _close(v); // 아래로 던지거나 충분히 내리면 닫힘
       return;
     }
-    if (_height < _peek * kSheetCloseRatio) {
-      _close(); // 아래로 충분히 내리면 닫힘
-      return;
-    }
-    final mid = (_peek + _expanded) / 2;
-    _snap(_height >= mid ? _expanded : _peek); // 가까운 지점으로 스냅
+    final up =
+        v > kSheetFlingVelocity ||
+        v >= -kSheetFlingVelocity && _height >= (_peek + _expanded) / 2;
+    final target = up ? _expanded : _peek;
+    if ((_height - target).abs() < 0.5) return; // 이미 제자리
+    // 휴대폰의 터치 진동 설정을 따른다(안드로이드 performHapticFeedback)
+    HapticFeedback.selectionClick();
+    _snap(target, v);
   }
 
   // 본문(시간표) 탭 → peek↔expand 토글 (웹 toggleTimeExpand 대응).
@@ -279,9 +353,10 @@ class _MapDetailPanelState extends State<MapDetailPanel>
                 onTap: _close,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onVerticalDragStart: (_) => _h.jump(_height),
+                  onVerticalDragDown: _onGrab,
+                  onVerticalDragCancel: _onDragCancel,
                   onVerticalDragUpdate: (d) =>
-                      _h.jump((_height - d.delta.dy).clamp(0.0, _expanded)),
+                      _h.drag(d.delta.dy, max: _expanded),
                   onVerticalDragEnd: _onDragEnd,
                   child: Container(
                     width: double.infinity,

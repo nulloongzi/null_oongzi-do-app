@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:nulloongzido/widgets/map_detail_panel.dart';
 
 Future<void> _pump(WidgetTester tester, VoidCallback onClose) async {
@@ -150,5 +151,87 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(scroll.controller!.offset, greaterThan(before));
+  });
+
+  testWidgets('끝까지 올린 뒤 더 당기면 고무줄처럼 버티고, 놓으면 돌아온다', (tester) async {
+    await _pump(tester, () {});
+    final handle = find.bySemanticsLabel('닫기');
+    await tester.fling(handle, const Offset(0, -120), 1500);
+    await tester.pumpAndSettle();
+    final g = await tester.startGesture(tester.getCenter(handle));
+    await g.moveBy(const Offset(0, -20));
+    await g.moveBy(const Offset(0, -60));
+    await tester.pump();
+    final over = 844 * 0.1 - detailPanelTop.value;
+    expect(over, inExclusiveRange(5, 60));
+    expect(over, lessThanOrEqualTo(kSheetStretch));
+    await tester.pump(const Duration(milliseconds: 200));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(detailPanelTop.value, closeTo(844 * 0.1, 0.5));
+  });
+
+  testWidgets('던지면 살짝 넘쳤다 돌아오고, 살살 놓으면 넘치지 않는다', (tester) async {
+    await _pump(tester, () {});
+    final handle = find.bySemanticsLabel('닫기');
+    Future<double> highest() async {
+      var top = 844.0;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (detailPanelTop.value < top) top = detailPanelTop.value;
+      }
+      return top;
+    }
+
+    await tester.fling(handle, const Offset(0, -120), 2000);
+    expect(await highest(), lessThan(844 * 0.1 - 1));
+    await tester.fling(handle, const Offset(0, 120), 1500);
+    await tester.pumpAndSettle();
+    await tester.timedDrag(
+      handle,
+      const Offset(0, -250),
+      const Duration(seconds: 1),
+    );
+    expect(await highest(), greaterThan(844 * 0.1 - 0.5));
+  });
+
+  testWidgets('닫히며 내려가는 시트를 다시 잡으면 닫히지 않는다', (tester) async {
+    var closed = 0;
+    await _pump(tester, () => closed++);
+    final handle = find.bySemanticsLabel('닫기');
+    await tester.fling(handle, const Offset(0, 40), 1200);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 32));
+    final mid = detailPanelTop.value;
+    expect(mid, greaterThan(844 * (1 - kSheetPeekRatio)));
+    final g = await tester.startGesture(tester.getCenter(handle));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(detailPanelTop.value, closeTo(mid, 25), reason: '잡힌 자리에 멈춰 있다');
+    await g.moveBy(const Offset(0, -30));
+    await g.moveBy(const Offset(0, -120));
+    await tester.pump(const Duration(milliseconds: 200));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(closed, 0);
+    expect(detailPanelTop.value, closeTo(844 * (1 - kSheetPeekRatio), 0.5));
+  });
+
+  testWidgets('단계에 붙을 때만 진동을 부탁한다 — 세기는 휴대폰 설정이 정한다', (tester) async {
+    final calls = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (c) async {
+        if (c.method == 'HapticFeedback.vibrate') calls.add(c.arguments);
+        return null;
+      },
+    );
+    await _pump(tester, () {});
+    final handle = find.bySemanticsLabel('닫기');
+    await tester.tap(handle, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.fling(handle, const Offset(0, -120), 1500);
+    await tester.pumpAndSettle();
+    expect(calls, ['HapticFeedbackType.selectionClick']);
   });
 }

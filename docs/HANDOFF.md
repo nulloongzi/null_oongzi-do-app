@@ -31,7 +31,7 @@
 - `detail_sheet.dart` — `showClubDetail`/`showSpotDetail`(둘 다 `isAdmin` 파라미터; 수정/삭제 = 소유자 OR 관리자). 시간표·태그·가격·일정 모두 i18n 변환 적용.
 - `club_form_screen.dart` / `pickup_form_screen.dart` — 등록/수정(한·영). 픽업폼엔 **유효기간 칩**(이번주말/1개월기본/3개월/상시 → `expire_at`).
 - `lunchbox_screen.dart`(도시락 5칸+식단표), `profile_screen.dart`, `login_screen.dart`, `share_image_screen.dart`.
-- 위젯: `schedule_timetable.dart`, `diet_grid.dart`, `filter_sheet.dart`(영어모드 6s 우선+힌트), `pickup_list_panel.dart`, `chip_select.dart`, `schedule_editor.dart`, `map_picker.dart`, `story_card.dart`(1080×1920 CustomPainter + QR + 지하철역), `insta_embed.dart`, `share_menu.dart`.
+- 위젯: `schedule_timetable.dart`, `diet_grid.dart`, `filter_fields.dart`(영어모드 6s 우선+힌트), `pickup_list_panel.dart`, `chip_select.dart`, `schedule_editor.dart`, `map_picker.dart`, `story_card.dart`(1080×1920 CustomPainter + QR + 지하철역), `insta_embed.dart`, `share_menu.dart`.
 
 ## 지금까지 완료 (전부 green)
 i18n 데이터 변환 · 영어모드 6s 강조/힌트 · BounceTap · GlassSurface · 애널리틱스 12이벤트 · 등록폼 한/영 · 잔여 KO 문자열 영어화 · 스토리카드(지하철역 enrich) · **글래스 FAB 레이아웃** · 픽업 **자동만료(B)** + 픽업/클럽 **소유자 OR 관리자** 수정·삭제.

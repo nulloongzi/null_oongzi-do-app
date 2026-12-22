@@ -9,6 +9,7 @@
 // 크기·모서리가 다른 두 장이 겹쳐 보이던 것을 없앤다(웹 .pickup-list-panel.detail 대응).
 // 펼침 비율은 DetailPanelScope로 본문에 노출 → 시간표 morph·릴스 노출이 상세 패널과 동일.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import '../models/pickup_spot.dart';
 import '../services/i18n.dart';
 import '../theme.dart';
@@ -55,7 +56,7 @@ class PickupListSheet extends StatefulWidget {
 
 class _PickupListSheetState extends State<PickupListSheet>
     with SingleTickerProviderStateMixin {
-  // 높이 — 상세 패널과 같은 컨트롤러·토큰(끌면 따라오고, 놓으면 300ms 감속으로 붙기). M02
+  // 높이 — 상세 패널과 같은 컨트롤러(끌면 따라오고, 놓으면 속도를 이어받아 붙기). M02
   late final SheetHeight _h = SheetHeight(this, _onTick);
   double _peek = 0; // 기본
   double _expanded = 0; // 확장
@@ -79,8 +80,11 @@ class _PickupListSheetState extends State<PickupListSheet>
     _expand.value = _ratio;
   }
 
-  void _snap(double target) =>
-      _h.animateTo(target, instant: MediaQuery.of(context).disableAnimations);
+  void _snap(double target, [double velocity = 0]) => _h.animateTo(
+    target,
+    velocity: velocity,
+    instant: MediaQuery.of(context).disableAnimations,
+  );
 
   void _ensure(double screenH) {
     if (_ready) return;
@@ -109,18 +113,23 @@ class _PickupListSheetState extends State<PickupListSheet>
   // 드래그 종료 → 가까운 스냅 지점(기본/확장). 목록은 peek 밑으로 안 내려가고 닫지도 않는다.
   // 상세는 아래로 충분히 내리면 목록으로 돌아간다(상세 패널의 닫기 제스처와 동일).
   // 빠르게 튕기면 그 방향으로(상세 패널과 같은 기준).
-  void _onDragEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0; // 아래가 +
-    final down = v > kSheetFlingVelocity && _height <= _peek;
-    if (_isDetail && (_height < _peek * kSheetCloseRatio || down)) {
+  void _onDragEnd(DragEndDetails d) => _release(-(d.primaryVelocity ?? 0));
+
+  /// 손을 뗐다. [v] 는 위가 +(px/s).
+  void _release(double v) {
+    final down = v < -kSheetFlingVelocity;
+    if (_isDetail &&
+        (_height < _peek * kSheetCloseRatio || down && _height <= _peek)) {
       _snap(_peek);
       widget.onBack?.call();
       return;
     }
-    if (v < -kSheetFlingVelocity) return _snap(_expanded);
-    if (v > kSheetFlingVelocity) return _snap(_peek);
-    final mid = (_peek + _expanded) / 2;
-    _snap(_height >= mid ? _expanded : _peek);
+    final up =
+        v > kSheetFlingVelocity || !down && _height >= (_peek + _expanded) / 2;
+    final target = up ? _expanded : _peek;
+    if ((_height - target).abs() < 0.5) return; // 이미 제자리
+    HapticFeedback.selectionClick(); // 휴대폰의 터치 진동 설정을 따른다
+    _snap(target, v);
   }
 
   // 상세 본문(시간표) 탭 → peek↔expand 토글 (웹 toggleTimeExpand 대응).
@@ -135,7 +144,7 @@ class _PickupListSheetState extends State<PickupListSheet>
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        height: _height,
+        height: _height.clamp(0.0, double.infinity),
         width: double.infinity,
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -156,11 +165,12 @@ class _PickupListSheetState extends State<PickupListSheet>
             // 드래그 핸들 — 여기만 끌어 높이 조절(본문 스크롤과 비간섭).
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: (_) => _h.jump(_height),
-              onVerticalDragUpdate: (d) => _h.jump(
-                (_height - d.delta.dy)
-                    .clamp(_isDetail ? 0.0 : _peek, _expanded)
-                    .toDouble(),
+              onVerticalDragDown: (_) => _h.grab(),
+              onVerticalDragCancel: () => _release(0),
+              onVerticalDragUpdate: (d) => _h.drag(
+                d.delta.dy,
+                min: _isDetail ? 0 : _peek,
+                max: _expanded,
               ),
               onVerticalDragEnd: _onDragEnd,
               child: Container(

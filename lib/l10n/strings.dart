@@ -505,6 +505,7 @@ const Map<String, Map<String, String>> kStrings = {
   'lb_add_sched_hint': {'ko': '토 14:00~17:00', 'en': 'Sat 14:00~17:00'},
   'lb_custom_team': {'ko': '커스텀 팀', 'en': 'Custom team'},
   'lb_remove': {'ko': '빼기', 'en': 'Take out'},
+  'undo': {'ko': '되돌리기', 'en': 'Undo'},
   'login_required': {'ko': '로그인하면 쓸 수 있어요', 'en': 'Log in to use this.'},
   'pk_search_ph': {'ko': '픽업, 장소로 검색...', 'en': 'Search pickups or venues...'},
   // 검색·필터 결과 0 — 웹 i18n.js 와 같은 키
@@ -707,14 +708,12 @@ const Map<String, Map<String, String>> kStrings = {
   'no_saved_team': {'ko': '아직 찜한 팀이 없어요', 'en': 'No saved teams yet'},
 
   // 필터
-  'filter_title': {'ko': '검색 조건 설정', 'en': 'Filters'},
   'filter_region': {'ko': '지역', 'en': 'Region'},
   'region_label': {'ko': '📍 지역 (중복 선택 가능)', 'en': '📍 Region (multi-select)'},
   'day_label': {'ko': '📅 요일', 'en': '📅 Day'},
   'target_label': {'ko': '🏐 대상 및 특징', 'en': '🏐 Who & features'},
-  'keyword_label': {'ko': '🔎 키워드', 'en': '🔎 Keyword'},
   'filter_reset': {'ko': '초기화', 'en': 'Reset'},
-  'filter_apply': {'ko': '적용하기', 'en': 'Apply'},
+  'fs_show': {'ko': '{n}곳 보기', 'en': 'Show {n}'},
 
   // 등록 폼 공통
   'f_addr_map': {'ko': '지도에서 찾기', 'en': 'Find on map'},
