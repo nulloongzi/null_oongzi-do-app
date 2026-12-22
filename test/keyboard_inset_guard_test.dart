@@ -57,4 +57,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(_formBottom(tester), 834);
   });
+
+  testWidgets('쓰다가 바깥을 눌러 닫고 다시 열어도 시트가 끝까지 찬다', (tester) async {
+    await _openSheet(tester);
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 357 * 3);
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(180, 10)); // 시트 바깥. 자판 높이는 그대로 남는다
+    await tester.pumpAndSettle();
+    expect(find.byType(FormSheetBody), findsNothing);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(_formBottom(tester), 834);
+  });
 }
