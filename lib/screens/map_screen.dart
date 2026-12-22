@@ -2116,7 +2116,12 @@ class _MapScreenState extends State<MapScreen> {
                     emojiSize: 26,
                   ),
                 ),
-                Positioned(left: 15, bottom: 30, child: _profileFab()),
+                Positioned(
+                  key: const ValueKey('profile_fab'),
+                  left: 15,
+                  bottom: 30,
+                  child: _profileFab(),
+                ),
               ] else
                 // 안치기: 픽업(번개) 탭에서만 여는 로컬 배치 도구. 로그인 불필요.
                 // 오른쪽 FAB과 같은 높이로 올려 목록 시트에 덮이지 않게 한다.

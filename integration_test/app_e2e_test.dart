@@ -1,6 +1,6 @@
 // integration_test/app_e2e_test.dart — Tier 4 e2e (방법론 Phase 3).
 // 실기기/에뮬레이터에서 앱을 실제 부팅해 Firebase Local Emulator(Auth/Firestore/Storage)
-// 스위트에 붙인 뒤, 게스트 게이트 → 익명 로그인 → 도시락 → 등록(룰 통과) 라운드트립을
+// 스위트에 붙인 뒤, 게스트 도시락 → 네임카드 로그인 게이트 → 익명 로그인 → 등록(룰 통과) 라운드트립을
 // 한 시나리오로 검증한다.
 //
 // 실행(CI: .github/workflows/e2e.yml):
@@ -19,6 +19,7 @@ import 'package:nulloongzido/main.dart' as app;
 import 'package:nulloongzido/firebase_options.dart';
 import 'package:nulloongzido/screens/login_screen.dart';
 import 'package:nulloongzido/screens/lunchbox_screen.dart';
+import 'package:nulloongzido/screens/profile_screen.dart';
 import 'package:nulloongzido/services/data_repository.dart';
 
 // 안드로이드 에뮬레이터에서 호스트 머신은 10.0.2.2.
@@ -63,13 +64,20 @@ void main() {
       timeout: const Duration(seconds: 40),
     );
 
-    // ── 1. 게스트 게이트: 로그인 없이 도시락 → LoginScreen ──
+    // ── 1. 게스트: 도시락은 로그인 없이 바로 열린다(기기에 담음, 웹과 같음) ──
     await tester.tap(find.text('🍱'));
+    await pumpUntil(tester, find.byType(LunchboxScreen));
+    expect(find.byType(LoginScreen), findsNothing);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // ── 1b. 게스트 게이트: 네임카드(🍚 버튼) → 지도 위에 로그인 카드 ──
+    await tester.tap(find.byKey(const ValueKey('profile_fab')));
     await pumpUntil(tester, find.byType(LoginScreen));
     expect(
-      find.byType(LunchboxScreen),
+      find.byType(ProfileScreen),
       findsNothing,
-      reason: '게스트에게 도시락이 바로 열리면 안 됨',
+      reason: '게스트에게 네임카드가 바로 열리면 안 됨',
     );
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pump(const Duration(milliseconds: 600));
