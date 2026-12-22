@@ -1679,6 +1679,17 @@ const Map<String, Map<String, String>> kStrings = {
   'dt_needs_check': {'ko': '확인 필요', 'en': 'needs check'},
   'dt_unknown': {'ko': '최종 확인일 정보 없음', 'en': 'Last checked: unknown'},
   'dt_report': {'ko': '정보가 틀렸어요', 'en': 'Report incorrect info'},
+  // rp_intro · rp_done 은 화면에서 안 쓴다(지금은 rp_intro_contact · rp_done_support). 웹의 문구 대조
+  // 목록(scripts/check-copy-parity.js)에서 뺀 뒤 함께 지운다.
+  'rp_intro': {
+    'ko': '확인하고 영업일 7일 안에 반영해요. 신고한 사람의 정보는 남기지 않아요.',
+    'en':
+        'We review reports within 7 business days. No personal information is stored.',
+  },
+  'rp_done': {
+    'ko': '신고를 받았어요. 확인하고 반영할게요. 고마워요!',
+    'en': "Report received. Thanks — we'll review it.",
+  },
   'rp_title': {'ko': '잘못된 정보 신고', 'en': 'Report incorrect info'},
   'rp_reason_label': {'ko': '어떤 문제인가요? (필수)', 'en': "What's wrong? (required)"},
   'rp_wrong_info': {'ko': '정보가 틀림', 'en': 'Incorrect info'},
