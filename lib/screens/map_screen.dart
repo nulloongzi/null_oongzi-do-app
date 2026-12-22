@@ -169,10 +169,10 @@ class _MapScreenState extends State<MapScreen> {
     keyword: _search.text,
   );
 
-  /// 픽업 목록 시트 FAB의 하단 여백 — peek(42%) 시트 윗변 바로 위에 등록/내위치 FAB.
-  /// (시트를 42% 위로 확장하면 불투명 시트가 FAB을 덮으므로 위치는 고정.)
+  /// 픽업 목록 시트 FAB의 하단 여백 — peek 시트 윗변 바로 위에 등록/내위치 FAB.
+  /// (시트를 peek 위로 확장하면 불투명 시트가 FAB을 덮으므로 위치는 고정.)
   double _pkFabBottom(BuildContext context) =>
-      MediaQuery.of(context).size.height * 0.42 + 14;
+      MediaQuery.of(context).size.height * kSheetPeekRatio + 14;
 
   // 📍 내 위치로 이동(추적 follow). 권한 거부 시 무시.
   Future<void> _moveToMe() async {
@@ -238,10 +238,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<bool> _ensureLogin() async {
     if (_repo.currentUid != null) return true;
     _snack(t('login_required'));
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    await openLogin(context);
     if (!mounted || _repo.currentUid == null) return false;
     // 세션 중 로그인 → 관리자 상태 갱신
     _repo
@@ -590,7 +587,7 @@ class _MapScreenState extends State<MapScreen> {
     final mapTop = mq.padding.top;
     final mapH = h - mapTop - mq.padding.bottom;
     const topChrome = 172.0; // 검색바+티커+탭(대략, SafeArea 기준 px)
-    final sheetTopInMap = h * 0.58 - mapTop; // 시트 peek(42%) 윗변
+    final sheetTopInMap = h * 0.58 - mapTop; // 시트 peek 윗변
     final pivotY = (((topChrome + sheetTopInMap) / 2) / mapH)
         .clamp(0.18, 0.5)
         .toDouble();
@@ -702,10 +699,7 @@ class _MapScreenState extends State<MapScreen> {
         _refreshMarkers();
         break;
       case 'login':
-        await Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        );
+        await openLogin(context);
         break;
       case 'detail':
         final c = pick();
@@ -2100,14 +2094,6 @@ class _MapScreenState extends State<MapScreen> {
                 // 마커 꾹 누르기 → 배경 블러 + 릴스 미리보기(인스타 피드 느낌)
                 onMapLongTapped: _onMapLongTapped,
               ),
-              // 픽업 탭: 지역·레벨·공유 바
-              if (_tab == 'pickup')
-                Positioned(
-                  top: below,
-                  left: 0,
-                  right: 0,
-                  child: Center(child: _pickupToggle()),
-                ),
               // 검색·필터 결과 0 — 지도가 왜 비었는지 + '필터 지우기'(웹 #emptyResult, U13)
               if (_noFilterResult)
                 Positioned(
@@ -2118,12 +2104,17 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               // 플로팅 FAB (design §2.4): 좌(도시락/프로필) · 우(등록/내위치)
               // 픽업 탭: 도시락/프로필(로그인 기능)은 숨기고(웹 parity),
-              // 등록/내위치는 항상 노출하되 목록 시트 peek(42%) 위로 올린다.
+              // 등록/내위치는 항상 노출하되 목록 시트 peek 위로 올린다.
               if (_tab != 'pickup') ...[
                 Positioned(
                   left: 15,
                   bottom: 95,
-                  child: _fab('🍱', t('fab_lunchbox'), _openLunchbox),
+                  child: _fab(
+                    '🍱',
+                    t('fab_lunchbox'),
+                    _openLunchbox,
+                    emojiSize: 26,
+                  ),
                 ),
                 Positioned(left: 15, bottom: 30, child: _profileFab()),
               ] else
@@ -2132,16 +2123,18 @@ class _MapScreenState extends State<MapScreen> {
                 Positioned(
                   left: 15,
                   bottom: _pkFabBottom(context),
-                  child: _fab('🏐', t('ag_title'), _openAnchigi),
+                  child: _fab('🏐', t('ag_title'), _openAnchigi, emojiSize: 26),
                 ),
               Positioned(
                 right: 15,
-                bottom: _tab == 'pickup' ? _pkFabBottom(context) + 62 : 95,
+                bottom: _tab == 'pickup' ? _pkFabBottom(context) + 62 : 92,
                 child: _fab(
                   '📝',
                   t('fab_register'),
                   _openRegister,
                   bg: const Color(0xF2FAC710),
+                  emojiSize: 24,
+                  glow: true,
                 ),
               ), // 등록 = 브랜드 옐로
               Positioned(
@@ -2153,13 +2146,14 @@ class _MapScreenState extends State<MapScreen> {
               if (_topPanel == null) _topBar(roomItems),
               // 픽업 목록: 지도·마커와 공존하는 드래그 시트. Align 기반이라 시트 위쪽
               // 터치는 지도로 통과되고, 드래그 상태는 위젯이 자체 관리(부드러움).
-              // FAB(먼저 그림)는 시트가 42% 위로 확장되면 단색 시트에 덮인다.
+              // FAB(먼저 그림)는 시트가 peek 위로 확장되면 단색 시트에 덮인다.
               if (_tab == 'pickup')
                 Positioned.fill(
                   child: PickupListSheet(
                     spots: _visibleSpots(),
                     onTap: _focusAndShowSpot,
                     onInstaTap: _openSpotInsta,
+                    header: _pickupHeader(),
                     detailId: _selectedSpot?.id,
                     detail: _selectedSpot == null
                         ? null
@@ -2236,7 +2230,7 @@ class _MapScreenState extends State<MapScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: NurungjiColors.today,
+                    color: NurungjiColors.urgentInk,
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: const [
                       BoxShadow(
@@ -2284,6 +2278,8 @@ class _MapScreenState extends State<MapScreen> {
     Color? bg,
     double size = 50,
     double radius = NurungjiRadius.fab,
+    double emojiSize = 20,
+    bool glow = false, // 등록 버튼만: 옐로 그림자(웹 .fab-register)
     Widget? icon,
   }) {
     return Semantics(
@@ -2295,12 +2291,19 @@ class _MapScreenState extends State<MapScreen> {
           // 원이 아니라 웹 .fab-btn 과 같은 둥근 사각형(50/20).
           radius: BorderRadius.circular(radius),
           color: bg ?? const Color(0xD9FFFFFF),
+          shadowOverride: glow
+              ? const BoxShadow(
+                  color: Color(0x66FAC710),
+                  blurRadius: 20,
+                  offset: Offset(0, 6),
+                )
+              : null,
+          // 유리 테두리 1px 이 양쪽에 붙으니 안쪽을 그만큼 줄여 바깥이 딱 [size] 가 되게
           child: SizedBox(
-            width: size,
-            height: size,
+            width: size - 2,
+            height: size - 2,
             child: Center(
-              child:
-                  icon ?? Text(emoji, style: TextStyle(fontSize: size * 0.46)),
+              child: icon ?? Text(emoji, style: TextStyle(fontSize: emojiSize)),
             ),
           ),
         ),
@@ -2423,11 +2426,7 @@ class _MapScreenState extends State<MapScreen> {
                     : Semantics(
                         selected: _pkEnglishOnly,
                         child: FilledButton(
-                          onPressed: () {
-                            setState(() => _pkEnglishOnly = !_pkEnglishOnly);
-                            _refreshMarkers();
-                            _trackPickupFilter();
-                          },
+                          onPressed: _toggleEnglishOnly,
                           style: style.copyWith(
                             backgroundColor: WidgetStatePropertyAll(
                               _pkEnglishOnly
@@ -2590,32 +2589,101 @@ class _MapScreenState extends State<MapScreen> {
     await _refreshMarkers();
   }
 
-  // 픽업 탭: 지역·레벨·공유 필터 바(목록은 상시 드래그 시트라 지도/목록 토글은 없앴다).
-  Widget _pickupToggle() {
-    return GlassSurface(
-      radius: BorderRadius.circular(22),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _regionMenu(),
-          _levelMenu(),
-          // 현재 필터 목록을 링크 하나로 — 외국인 DM 대응의 핵심 동선.
-          BounceTap(
-            onTap: _sharePickupList,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Icon(
-                Icons.ios_share,
-                size: 18,
-                color: NurungjiColors.brown,
+  // 픽업 목록 시트 머리(웹 .pl-header): 제목 + 공유 / 지역 · 레벨 · English OK.
+  Widget _pickupHeader() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t('pk_list_title'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: NurungjiColors.dark,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
+            // 현재 필터 목록을 링크 하나로 — 외국인 DM 대응의 핵심 동선.
+            BounceTap(
+              onTap: _sharePickupList,
+              child: _headerPill(t('pk_list_share')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // 좁은 화면·큰 글씨에서는 옆으로 흘린다(줄이 늘면 목록이 줄어든다)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _regionMenu(),
+              const SizedBox(width: 8),
+              _levelMenu(),
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                selected: _pkEnglishOnly,
+                child: BounceTap(
+                  onTap: _toggleEnglishOnly,
+                  child: _headerPill(
+                    t('english_ok'),
+                    bg: _pkEnglishOnly ? _englishBlue : Colors.white,
+                    fg: _pkEnglishOnly ? Colors.white : _englishBlue,
+                    border: _pkEnglishOnly
+                        ? _englishBlue
+                        : const Color(0xFFCDD8F0),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
+
+  static const _englishBlue = Color(0xFF2B50AA);
+
+  void _toggleEnglishOnly() {
+    setState(() => _pkEnglishOnly = !_pkEnglishOnly);
+    _refreshMarkers();
+    _trackPickupFilter();
   }
+
+  Widget _headerPill(
+    String label, {
+    Color bg = Colors.white,
+    Color fg = NurungjiColors.brown,
+    Color border = const Color(0xFFE6DDD2),
+    bool menu = false, // 고르는 칸이면 ▾
+  }) => Container(
+    padding: EdgeInsets.fromLTRB(10, 6, menu ? 4 : 10, 6),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(11),
+      border: Border.all(color: border),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.35,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
+        ),
+        if (menu) Icon(Icons.arrow_drop_down, size: 16, color: fg),
+      ],
+    ),
+  );
 
   // 지역 선택 — 칩 8개를 상단 바에 다 못 넣어 팝업 메뉴로.
   Widget _regionMenu() {
@@ -2632,24 +2700,9 @@ class _MapScreenState extends State<MapScreen> {
           (r) => PopupMenuItem(value: r, child: Text(i18nRegion(r))),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _pkRegion.isEmpty ? t('pk_region_all') : i18nRegion(_pkRegion),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: _pkRegion.isEmpty
-                    ? NurungjiColors.brown
-                    : NurungjiColors.teal,
-              ),
-            ),
-            Icon(Icons.arrow_drop_down, size: 18, color: NurungjiColors.brown),
-          ],
-        ),
+      child: _headerPill(
+        _pkRegion.isEmpty ? t('pk_region_all') : i18nRegion(_pkRegion),
+        menu: true,
       ),
     );
   }
@@ -2709,29 +2762,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label(_pkLevel),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: _pkLevel.isEmpty
-                    ? NurungjiColors.brown
-                    : NurungjiColors.teal,
-              ),
-            ),
-            const Icon(
-              Icons.arrow_drop_down,
-              size: 18,
-              color: NurungjiColors.brown,
-            ),
-          ],
-        ),
-      ),
+      child: _headerPill(label(_pkLevel), menu: true),
     );
   }
 

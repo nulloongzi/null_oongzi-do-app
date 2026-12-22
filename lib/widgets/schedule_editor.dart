@@ -53,6 +53,7 @@ class ScheduleEditor extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           MultiChoiceChips(
+            dense: true,
             options: _dayOptions,
             selected: b.days.toSet(),
             onChanged: (s) {

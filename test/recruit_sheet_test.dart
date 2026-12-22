@@ -63,11 +63,11 @@ void main() {
 
   testWidgets('새로 켤 때 — 제목·안내·맛보기 칸, 버튼은 시작', (tester) async {
     await _open(tester);
-    expect(_bowl(t('rc_badge')), findsOneWidget);
     expect(find.text(t('rc_msg_label')), findsOneWidget);
     expect(find.text(t('rc_drop_in_ask')), findsOneWidget);
     expect(find.text(t('rc_auto_off')), findsOneWidget);
-    expect(_bowl(t('rc_on')), findsOneWidget);
+    // 제목과 버튼이 같은 말(웹과 같음)
+    expect(_bowl(t('rc_on')), findsNWidgets(2));
     final box = tester.widget<CheckboxListTile>(
       find.byKey(const ValueKey('rc_drop_in')),
     );

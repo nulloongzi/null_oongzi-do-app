@@ -18,7 +18,6 @@ import '../services/i18n.dart';
 import '../services/lunchbox_service.dart';
 import '../services/share_service.dart';
 import '../services/story_share.dart';
-import '../services/target_parse.dart' show targetTagParts;
 import '../services/this_week.dart' show clubContactChannel, spotContactChannel;
 import '../services/urgent.dart';
 import '../services/urgent_service.dart';
@@ -42,9 +41,12 @@ import '../widgets/map_detail_panel.dart';
 import 'club_form_screen.dart';
 import 'pickup_form_screen.dart';
 import '../widgets/bowl_text.dart';
+import '../widgets/dashed_border.dart';
+import '../widgets/dialog_buttons.dart';
+import '../widgets/pickup_chip.dart';
 
 const _titleStyle = TextStyle(
-  fontSize: 20.5,
+  fontSize: 19,
   fontWeight: FontWeight.w800,
   color: NurungjiColors.dark,
 );
@@ -101,191 +103,212 @@ Future<void> openSpotPrimaryContact(PickupSpot s, {required String via}) async {
   );
 }
 
-// 웹 .tag/.ps-tags 톤: 작고 아담한 칩.
-Widget _chip(String text, Color bg, Color fg) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(9)),
+// 칩 색 — 웹 .tag · .pl-chip 과 같은 값.
+const _tagTarget = (Color(0xFFFFF3E0), Color(0xFFE65100));
+const _tagLink = (Color(0xFFEEEEEE), Color(0xFF5D4037));
+
+// 웹 .tag: 작고 아담한 칩.
+Widget _chip(String text, (Color, Color) c) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  decoration: BoxDecoration(
+    color: c.$1,
+    borderRadius: BorderRadius.circular(8),
+  ),
   child: Text(
     text,
-    style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 11.5),
+    style: TextStyle(color: c.$2, fontWeight: FontWeight.w600, fontSize: 11),
   ),
 );
 
-// 급구/이번주 배너 — 웹처럼 컴팩트(작은 크림-오렌지). 텍스트 크기 명시.
-// [desc] 는 문구 위 작은 설명(급구가 무엇인지 처음 보는 사람에게 — ug_badge_desc),
-// [sub] 는 문구 아래 작은 줄(급구 마감 '오늘 21:00까지' 등).
-Widget _banner(String badge, String text, {String? desc, String? sub}) =>
+const _flagDescStyle = TextStyle(
+  fontSize: 12,
+  height: 1.4,
+  color: Color(0xFF6D5D55),
+);
+
+// 급구/이번주 배너 — 웹 .urgent-banner: 문구 왼쪽, 마감 오른쪽. 급구가 무엇인지 처음 보는
+// 사람에게 알려 주는 [desc] 는 배너 밖 아랫줄(웹 .flag-desc).
+Widget _banner(String text, {String? desc, String? until}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
     Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 8, bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      margin: EdgeInsets.only(bottom: desc == null ? 0 : 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF3E0),
+        border: Border.all(color: const Color(0xFFFFCC80)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              // 흰 글자를 얹으므로 urgentInk(5.6:1). urgent 주황 위 흰 글자는 2.7:1.
-              color: NurungjiColors.urgentInk,
-              borderRadius: BorderRadius.circular(20),
-            ),
+          Expanded(
             child: Text(
-              badge,
+              text,
               style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 11,
-                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                height: 1.3,
+                color: NurungjiColors.urgentInk,
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (desc != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      desc,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        color: NurungjiColors.brown,
-                      ),
-                    ),
-                  ),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                    height: 1.3,
-                    color: NurungjiColors.dark,
-                  ),
-                ),
-                if (sub != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      sub,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        color: NurungjiColors.urgentInk,
-                      ),
-                    ),
-                  ),
-              ],
+          if (until != null) ...[
+            const SizedBox(width: 6),
+            Text(
+              until,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+                color: NurungjiColors.urgentInk,
+              ),
             ),
-          ),
+          ],
         ],
       ),
-    );
+    ),
+    if (desc != null)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+        child: Text(desc, style: _flagDescStyle),
+      ),
+  ],
+);
 
-// 🍚 식구 모집 — 배지 + 설명 + (있으면) 문구, 🥄 맛보기 환영이면 그 줄. 급구보다 차분한 초록 톤.
-const _recruitInk = Color(0xFF2E7D32); // 흰 글자 대비 — 진한 초록(흰 바탕 5.1:1)
-
+// 🍚 식구 모집 — 배지 + 설명 + (있으면) 문구, 🥄 맛보기 환영이면 점선 아래 그 줄.
+// 웹 .recruit-banner: 급구(주황)와 섞이지 않게 브랜드 옐로 계열.
 Widget _recruitBanner(Club c) {
   final text = c.recruitMsg?.trim() ?? '';
-  const descStyle = TextStyle(
-    fontSize: 12.5,
-    height: 1.3,
-    color: NurungjiColors.brown,
+  Widget line(String badgeKey, String descKey) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      BowlText(
+        t(badgeKey),
+        style: const TextStyle(
+          fontSize: 13,
+          height: 1.4,
+          fontWeight: FontWeight.w700,
+          color: NurungjiColors.dark,
+        ),
+      ),
+      Text(t(descKey), style: _flagDescStyle),
+    ],
   );
   return Container(
     key: const ValueKey('recruit_banner'),
     width: double.infinity,
-    margin: const EdgeInsets.only(top: 10),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    margin: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     decoration: BoxDecoration(
-      color: const Color(0xFFE8F5E9),
+      color: const Color(0xFFFFFBE6),
+      border: Border.all(color: const Color(0x99FAC710)),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: _recruitInk,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: BowlText(
-                t('rc_badge'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(t('rc_badge_desc'), style: descStyle)),
-          ],
-        ),
+        line('rc_badge', 'rc_badge_desc'),
         if (text.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
               text,
               style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
-                height: 1.3,
+                fontSize: 13,
+                height: 1.4,
                 color: NurungjiColors.dark,
               ),
             ),
           ),
-        if (c.dropInActive)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: t('rc_drop_in'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: _recruitInk,
-                    ),
-                  ),
-                  const TextSpan(text: '  '),
-                  TextSpan(text: t('rc_drop_in_desc')),
-                ],
-              ),
-              style: descStyle.copyWith(fontSize: 13),
-            ),
+        if (c.dropInActive) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: DashedLine(color: Color(0x99FAC710)),
           ),
+          line('rc_drop_in', 'rc_drop_in_desc'),
+        ],
       ],
     ),
   );
 }
 
-Widget _infoRow(String icon, String text) => Padding(
-  padding: const EdgeInsets.only(top: 12),
+// 접힌 상태의 일정 — 요일마다 노란 테두리 카드 하나(웹 상세와 같음).
+Widget _scheduleCards(List<SchedEvent> events) => Padding(
+  padding: const EdgeInsets.only(top: 10, bottom: 4),
+  child: Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final e in events)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: NurungjiColors.yellow, width: 2),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Text(
+                fullDayName(e.day),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: NurungjiColors.today,
+                ),
+              ),
+              Text(
+                '${time12(e.start)}~${time12(e.end)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: NurungjiColors.dark,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  ),
+);
+
+// 정보 줄 글자 — 웹 .info-row
+const _infoText = TextStyle(
+  fontSize: 13,
+  height: 1.4,
+  color: Color(0xFF333333),
+);
+
+Widget _infoRow(String icon, String text, {VoidCallback? onTap}) => Padding(
+  padding: const EdgeInsets.only(top: 7),
   child: Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(icon, style: const TextStyle(fontSize: 17)),
-      const SizedBox(width: 10),
+      _infoIcon(icon),
+      const SizedBox(width: 8),
       Expanded(
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 15.5,
-            color: NurungjiColors.dark,
-            height: 1.4,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Text(
+            text,
+            // 누를 수 있는 줄(인스타)만 파란 굵은 글자 — 웹 .ps-insta-link
+            style: onTap == null
+                ? _infoText
+                : _infoText.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1565C0),
+                  ),
           ),
         ),
       ),
     ],
   ),
+);
+
+Widget _infoIcon(String icon) => SizedBox(
+  width: 18,
+  child: Text(icon, style: const TextStyle(fontSize: 14, height: 1.3)),
 );
 
 /// 픽업 장소 표시 줄. 장소 이름과 주소를 같은 걸로 적는 일이 많다(예: 둘 다
@@ -314,11 +337,7 @@ Widget _addressRow(
   String copyText, {
   VoidCallback? onDirections,
 }) {
-  const textStyle = TextStyle(
-    fontSize: 15.5,
-    color: NurungjiColors.dark,
-    height: 1.4,
-  );
+  const textStyle = _infoText;
   Future<void> copy() async {
     await Clipboard.setData(ClipboardData(text: copyText));
     if (context.mounted) {
@@ -339,13 +358,13 @@ Widget _addressRow(
         Text(
           lines[i],
           style: i == 0 && lines.length > 1
-              ? textStyle.copyWith(fontWeight: FontWeight.w800)
+              ? textStyle.copyWith(fontWeight: FontWeight.w700)
               : textStyle,
         ),
     ],
   );
   return Padding(
-    padding: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.only(top: 7),
     child: LayoutBuilder(
       builder: (context, box) {
         final scaler = MediaQuery.textScalerOf(context);
@@ -354,27 +373,27 @@ Widget _addressRow(
           textDirection: TextDirection.ltr,
           textScaler: scaler,
         )..layout()).width;
-        // 알약 폭 = 글 폭 + 좌우 여백 28, 알약 사이 6
+        // 알약 폭 = 글 폭 + 좌우 여백 20, 알약 사이 6
         final pills =
             labels.fold<double>(
               0,
-              (sum, l) => sum + w(l, _outlineBtnText) + 28,
+              (sum, l) => sum + w(l, _outlineBtnText) + 20,
             ) +
             6 * (labels.length - 1);
-        final textRoom = box.maxWidth - 27 - 8 - pills; // 아이콘 17+10, 사이 8
-        final inline =
-            lines.length == 1 && w(lines.first, textStyle) <= textRoom;
+        final textRoom = box.maxWidth - 26 - 8 - pills; // 아이콘 18+8, 사이 8
+        final bold = textStyle.copyWith(fontWeight: FontWeight.w700);
+        final inline = lines.every((l) => w(l, bold) <= textRoom);
         final copyBtn = _outlineBtn(labels.first, copy, wide: !inline);
         final dirBtn = onDirections == null
             ? null
             : _outlineBtn(labels.last, onDirections, wide: !inline);
-        final icon = const Text('📍', style: TextStyle(fontSize: 17));
+        final icon = _infoIcon('📍');
         if (inline) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               icon,
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(child: text),
               const SizedBox(width: 8),
               copyBtn,
@@ -389,13 +408,13 @@ Widget _addressRow(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 icon,
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(child: text),
               ],
             ),
             const SizedBox(height: 8),
             Padding(
-              padding: const EdgeInsets.only(left: 27),
+              padding: const EdgeInsets.only(left: 26),
               child: Row(
                 children: [
                   Expanded(child: copyBtn),
@@ -420,15 +439,13 @@ Widget _addressRow(
 // 높이(Align.heightFactor)를 바꿔 본문 전체를 다시 배치해 시트가 미세하게 끊겼다.
 // 탭하면 peek↔expand 토글.
 class _ScheduleMorph extends StatelessWidget {
-  final String? summaryText; // 🗓 요약 (없으면 미표시)
+  final Widget? summary; // 접힌 상태의 일정(없으면 미표시)
   final Widget full; // 전체 시간표 그리드
-  const _ScheduleMorph({required this.summaryText, required this.full});
+  const _ScheduleMorph({required this.summary, required this.full});
 
   @override
   Widget build(BuildContext context) {
-    final summary = (summaryText != null && summaryText!.isNotEmpty)
-        ? _infoRow('🗓', summaryText!)
-        : const SizedBox(width: double.infinity);
+    final summary = this.summary ?? const SizedBox(width: double.infinity);
     final scope = DetailPanelScope.of(context);
     // 패널 밖(스코프 없음)이면 요약+전체 둘 다 표시(폴백).
     if (scope == null) {
@@ -886,17 +903,23 @@ class _BookmarkButtonState extends State<_BookmarkButton> {
 }
 
 // 주 CTA(단톡·공유): 옐로 풀폭, 웹 .btn-way/.ps-join-btn 톤(약간 컴팩트).
-Widget _primaryBtn(String label, VoidCallback onTap) => Padding(
-  padding: const EdgeInsets.only(top: 14),
+Widget _primaryBtn(
+  String label,
+  VoidCallback onTap, {
+  bool primary = true, // false 면 웹 .ps-share-btn 처럼 베이지
+}) => Padding(
+  padding: const EdgeInsets.only(top: 12),
   child: SizedBox(
     width: double.infinity,
     child: BounceTap(
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          backgroundColor: primary ? null : NurungjiColors.chipBg,
+          foregroundColor: primary ? null : NurungjiColors.chipFg,
+          padding: const EdgeInsets.symmetric(vertical: 13),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 14.5)),
+        child: Text(label),
       ),
     ),
   ),
@@ -906,20 +929,20 @@ Widget _primaryBtn(String label, VoidCallback onTap) => Padding(
 const _outlineBtnText = TextStyle(
   color: NurungjiColors.chipFg,
   fontWeight: FontWeight.w700,
-  fontSize: 13.5,
+  fontSize: 12,
 );
 
 /// [wide] 면 받은 폭을 다 채우고 글은 가운데(아랫줄에 나란히 놓을 때).
 Widget _outlineBtn(String label, VoidCallback onTap, {bool wide = false}) =>
     BounceTap(
       child: Material(
-        color: const Color(0xFFF0ECE2),
-        borderRadius: BorderRadius.circular(12),
+        color: NurungjiColors.chipBg,
+        borderRadius: BorderRadius.circular(9),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(9),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: wide
                 ? SizedBox(
                     width: double.infinity,
@@ -960,25 +983,6 @@ Widget _instaIcon(VoidCallback onTap) => BounceTap(
   ),
 );
 
-// 홈페이지 집 아이콘 — 타이틀 옆(인스타·북마크와 한 줄). 탭하면 홈/링크 열기.
-Widget _homeIcon(VoidCallback onTap) => BounceTap(
-  onTap: onTap,
-  child: Container(
-    margin: const EdgeInsets.only(left: 6),
-    width: 24,
-    height: 24,
-    decoration: BoxDecoration(
-      color: NurungjiColors.chipBg,
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: const Icon(
-      Icons.home_rounded,
-      size: 15,
-      color: NurungjiColors.brown,
-    ),
-  ),
-);
-
 // 컴팩트 액션 알약 (웹 .action-buttons .btn): flex로 한 줄에 여러 개.
 Widget _actionPill(
   String label,
@@ -1004,7 +1008,7 @@ Widget _actionPill(
               style: TextStyle(
                 color: fg,
                 fontWeight: FontWeight.w700,
-                fontSize: 13,
+                fontSize: 14,
               ),
             ),
           ),
@@ -1015,7 +1019,7 @@ Widget _actionPill(
 }
 
 Widget _sheet(List<Widget> children) => Padding(
-  padding: const EdgeInsets.fromLTRB(22, 4, 22, 30),
+  padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
   child: Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1078,23 +1082,13 @@ Future<void> _confirmDelete(
     builder: (dctx) => AlertDialog(
       title: Text(title),
       content: body == null ? null : Text(body),
-      actions: [
-        TextButton(
+      actions: dialogButtons([
+        DialogBtn.ghost(
+          t('cancel'),
           onPressed: () => Navigator.pop(dctx, false),
-          child: Text(t('cancel')),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, true),
-          child: Text(
-            action,
-            // 되돌릴 수 없는 일 — 웹 .nz-btn-danger 와 같은 색
-            style: const TextStyle(
-              color: NurungjiColors.urgentInk,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
+        DialogBtn.danger(action, onPressed: () => Navigator.pop(dctx, true)),
+      ]),
     ),
   );
   if (ok != true) return;
@@ -1169,7 +1163,7 @@ Widget _urgentToggle(
   }
 
   final red = ElevatedButton.styleFrom(
-    backgroundColor: const Color(0xFFE53935),
+    backgroundColor: NurungjiColors.urgentInk, // 웹 .flag-btn-urgent
     foregroundColor: Colors.white,
   );
   return Padding(
@@ -1370,19 +1364,13 @@ Widget _adminRequestDialog(BuildContext dctx) => AlertDialog(
   content: SingleChildScrollView(
     child: Text(t('ad_desc'), style: const TextStyle(height: 1.5)),
   ),
-  actions: [
-    TextButton(
-      onPressed: () => Navigator.pop(dctx, false),
-      child: Text(t('cancel')),
-    ),
-    TextButton(
+  actions: dialogButtons([
+    DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(dctx, false)),
+    DialogBtn.primary(
+      t('ad_submit'),
       onPressed: () => Navigator.pop(dctx, true),
-      child: Text(
-        t('ad_submit'),
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
     ),
-  ],
+  ]),
 );
 
 // 팀 관리자 영역 — 관리자 수 / 빠지기(관리자일 때) / 신청·대기·재신청(아닐 때).
@@ -1484,16 +1472,16 @@ class _ClubAdminSectionState extends State<_ClubAdminSection> {
       context: context,
       builder: (ctx) => AlertDialog(
         content: Text(t('ad_leave_confirm')),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('cancel')),
           ),
-          TextButton(
+          DialogBtn.primary(
+            t('ad_leave'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('ad_leave')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true || !mounted || _busy) return;
@@ -1879,40 +1867,28 @@ List<Widget> _spotDetailChildren(
       ? eventsFromRaw(s.scheduleRaw)
       : eventsFromText(s.schedule ?? s.scheduleText);
   return [
-    Text(s.title, style: _titleStyle),
-    const SizedBox(height: 12),
+    Text(s.title, style: _titleStyle.copyWith(fontSize: 20)),
+    const SizedBox(height: 10),
     Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        _chip(_sportLabel(s.sport), NurungjiColors.yellow, NurungjiColors.dark),
-        _chip(
-          _levelLabel(s.level),
-          NurungjiColors.chipBg,
-          NurungjiColors.chipFg,
-        ),
-        if (s.beginnerFriendly)
-          _chip(
-            t('beginner_ok'),
-            const Color(0xFFE7F6E7),
-            const Color(0xFF2E7D32),
-          ),
-        if (s.englishOk)
-          _chip(
-            t('english_ok'),
-            const Color(0xFFE6F0FB),
-            const Color(0xFF1565C0),
-          ),
+        PickupChip.sport(_sportLabel(s.sport)),
+        PickupChip(_levelLabel(s.level)),
+        if (s.beginnerFriendly) PickupChip.beginner(t('beginner_ok')),
+        if (s.englishOk) PickupChip.english(t('english_ok')),
       ],
     ),
     if (s.thisWeek != null && s.thisWeek!.isNotEmpty)
-      _banner(t('this_week'), s.thisWeek!),
+      Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 3),
+        child: _banner('${t('this_week')} · ${s.thisWeek!}'),
+      ),
     _ScheduleMorph(
-      summaryText: spotEvents.isNotEmpty
-          ? scheduleSummary(spotEvents)
-          : (((s.schedule ?? s.scheduleText) != null &&
-                    (s.schedule ?? s.scheduleText)!.isNotEmpty)
-                ? i18nSchedule(s.schedule ?? s.scheduleText)
+      summary: spotEvents.isNotEmpty
+          ? _infoRow('🗓', scheduleSummary(spotEvents))
+          : (((s.schedule ?? s.scheduleText) ?? '').isNotEmpty
+                ? _infoRow('🗓', i18nSchedule(s.schedule ?? s.scheduleText))
                 : null),
       full: ScheduleTimetable(events: spotEvents, accent: NurungjiColors.teal),
     ),
@@ -1945,24 +1921,28 @@ List<Widget> _spotDetailChildren(
       )
     else if (whereLabel.isNotEmpty)
       _infoRow('📍', whereLabel),
-    if (s.feeInfo != null && s.feeInfo!.isNotEmpty)
-      _infoRow('💰', i18nPrice(s.feeInfo)),
     // 인스타 핸들 — 단톡 링크가 없는 크루의 실질적인 "들어가는 문"
     if (s.insta != null && s.insta!.isNotEmpty)
-      _primaryBtn('📷 @${s.insta}', () {
-        Track.event('pickup_contact', {
-          'id': s.id,
-          'type': 'insta',
-          'sport': s.sport,
-          'has_reel': s.instaReels.isNotEmpty ? 1 : 0,
-        });
-        // NSM 전용 이벤트 — 웹 pickup-detail.js와 동일 스키마(+ via·flag)
-        Track.event(
-          'contact_click',
-          spotContactParams(s.id, channel: 'instagram', via: kViaDetail),
-        );
-        _open('https://instagram.com/${s.insta}');
-      }),
+      _infoRow(
+        '📷',
+        '@${s.insta}',
+        onTap: () {
+          Track.event('pickup_contact', {
+            'id': s.id,
+            'type': 'insta',
+            'sport': s.sport,
+            'has_reel': s.instaReels.isNotEmpty ? 1 : 0,
+          });
+          // NSM 전용 이벤트 — 웹 pickup-detail.js와 동일 스키마(+ via·flag)
+          Track.event(
+            'contact_click',
+            spotContactParams(s.id, channel: 'instagram', via: kViaDetail),
+          );
+          _open('https://instagram.com/${s.insta}');
+        },
+      ),
+    if (s.feeInfo != null && s.feeInfo!.isNotEmpty)
+      _infoRow('💰', i18nPrice(s.feeInfo)),
     if (s.contactLink != null && s.contactLink!.isNotEmpty)
       _primaryBtn(t('chat_join'), () {
         Track.event('pickup_contact', {
@@ -1979,7 +1959,8 @@ List<Widget> _spotDetailChildren(
         _open(s.contactLink);
       }),
     _primaryBtn(
-      t('share_btn'),
+      primary: false,
+      t('share_link'),
       () => showShareMenu(
         context,
         url: ShareService.spotUrl(s.id),
@@ -1994,7 +1975,24 @@ List<Widget> _spotDetailChildren(
       ),
     ),
     // 추가 안내(notes) — 웹 픽업 상세 메모 행 (폼 저장값 표시 누락 보완)
-    if (s.notes != null && s.notes!.isNotEmpty) _infoRow('📝', s.notes!),
+    if (s.notes != null && s.notes!.isNotEmpty)
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F5EF),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          s.notes!,
+          style: const TextStyle(
+            fontSize: 13.5,
+            height: 1.6,
+            color: Color(0xFF555555),
+          ),
+        ),
+      ),
     // 시딩 항목: 크루 본인이 올린 게 아니라 owner_uid가 관리자다.
     // 이 고지+요청 링크가 유일한 옵트아웃 경로라 반드시 노출한다.
     if (s.source == 'curated') _CuratedNote(spot: s),
@@ -2062,9 +2060,6 @@ void showClubDetail(
     'club_name': c.name,
     'has_reel': c.instaReels.isNotEmpty ? 1 : 0,
   });
-  // 모집 대상: 단어는 #해시태그, 괄호 안 메모는 한 덩어리 칩(쪼개지 않는다)
-  final tagParts = targetTagParts(c.target);
-  final tags = tagParts.words;
   // 수정/삭제: 팀 관리자(admins, 최대 3명) OR 운영자.
   // admins 필드가 없을 때만 registered_by 한 명으로 폴백한다(Club._admins) —
   // 빈 배열은 '관리자 없음'이다.
@@ -2102,13 +2097,14 @@ void showClubDetail(
       // 1. 급구 배너 (맨 위, 컴팩트)
       if (c.urgentActive)
         _banner(
-          t('urgent'),
-          c.urgentMsg!.trim(),
+          '🔥 ${c.urgentMsg!.trim()}',
           desc: t('ug_badge_desc'),
-          sub: c.urgentUntil == null
+          until: c.urgentUntil == null
               ? null
               : urgentDeadlineLabel(c.urgentUntil!, DateTime.now()),
         ),
+      // 🍚 식구 모집 — 급구 바로 아래, 이름 위(웹과 같은 자리)
+      if (c.recruitingActive) _recruitBanner(c),
       // 2. 타이틀: ✓ + 이름 + 인스타 아이콘 + 🍱 북마크
       Row(
         children: [
@@ -2117,72 +2113,77 @@ void showClubDetail(
               padding: EdgeInsets.only(right: 6),
               child: Icon(Icons.verified, color: Color(0xFF1DA1F2), size: 22),
             ),
-          Expanded(child: Text(c.name, style: _titleStyle)),
-          if (c.insta != null && c.insta!.isNotEmpty)
-            _instaIcon(() {
-              Track.event('club_contact', {
-                'type': 'insta',
-                'club_id': c.id,
-                'has_reel': c.instaReels.isNotEmpty ? 1 : 0,
-              });
-              // NSM 전용 이벤트 — 웹 club-detail.js와 동일 스키마로 병행 발화
-              // (via·flag: 어디서·누른 순간 팀 상태 — contact_source.dart)
-              Track.event(
-                'contact_click',
-                clubContactParams(c, channel: 'instagram', via: kViaDetail),
-              );
-              _open('https://instagram.com/${c.insta}');
-            }),
-          if (c.link != null && c.link!.isNotEmpty)
-            _homeIcon(() {
-              Track.event('club_contact', {
-                'type': 'link',
-                'club_id': c.id,
-                'has_reel': c.instaReels.isNotEmpty ? 1 : 0,
-              });
-              // NSM 전용 이벤트 — 홈페이지 링크도 연락 전환으로 집계
-              Track.event(
-                'contact_click',
-                clubContactParams(c, channel: 'link', via: kViaDetail),
-              );
-              _open(c.link);
-            }),
+          // 이름 바로 옆에 인스타, 도시락은 오른쪽 끝
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(child: Text(c.name, style: _titleStyle)),
+                if (c.insta != null && c.insta!.isNotEmpty)
+                  _instaIcon(() {
+                    Track.event('club_contact', {
+                      'type': 'insta',
+                      'club_id': c.id,
+                      'has_reel': c.instaReels.isNotEmpty ? 1 : 0,
+                    });
+                    // NSM 전용 이벤트 — 웹 club-detail.js와 동일 스키마로 병행 발화
+                    // (via·flag: 어디서·누른 순간 팀 상태 — contact_source.dart)
+                    Track.event(
+                      'contact_click',
+                      clubContactParams(
+                        c,
+                        channel: 'instagram',
+                        via: kViaDetail,
+                      ),
+                    );
+                    _open('https://instagram.com/${c.insta}');
+                  }),
+              ],
+            ),
+          ),
           // 로그인 전에도 담을 수 있다 — 기기에 담았다가 로그인하면 계정으로 옮긴다
           // (웹 localStorage 폴백과 같음, lunchbox_service.dart mergeGuestInto).
           _BookmarkButton(uid: LunchboxService.ownerUid(), teamId: c.id),
         ],
       ),
-      const SizedBox(height: 4),
       // 3. 일정 morph (타이틀 바로 아래)
       _ScheduleMorph(
-        summaryText: clubEvents.isNotEmpty
-            ? scheduleSummary(clubEvents)
-            : ((c.schedule != null && c.schedule!.isNotEmpty)
-                  ? i18nSchedule(c.schedule)
+        summary: clubEvents.isNotEmpty
+            ? _scheduleCards(clubEvents)
+            : ((c.schedule ?? '').isNotEmpty
+                  ? _infoRow('🗓', i18nSchedule(c.schedule))
                   : null),
         full: ScheduleTimetable(
           events: clubEvents,
           accent: NurungjiColors.yellow,
         ),
       ),
-      // 🍚 식구 모집 — 배지 + 설명 + 문구 + 🥄 맛보기(일정 바로 아래, 모집 키워드 앞)
-      if (c.recruitingActive) _recruitBanner(c),
-      // 4. 모집 키워드 — 해시태그 느낌(#)
-      if (tags.isNotEmpty || tagParts.notes.isNotEmpty)
+      // 4. 대상 태그 한 덩어리 + 홈페이지 태그
+      if ((c.target ?? '').isNotEmpty || (c.link ?? '').isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: 10, bottom: 5),
           child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 4,
+            runSpacing: 4,
             children: [
-              for (final tag in tags)
-                _chip(
-                  '#${i18nTarget(tag)}',
-                  NurungjiColors.chipBg,
-                  NurungjiColors.chipFg,
+              if ((c.target ?? '').isNotEmpty)
+                _chip(i18nTarget(c.target), _tagTarget),
+              if ((c.link ?? '').isNotEmpty)
+                BounceTap(
+                  onTap: () {
+                    Track.event('club_contact', {
+                      'type': 'link',
+                      'club_id': c.id,
+                      'has_reel': c.instaReels.isNotEmpty ? 1 : 0,
+                    });
+                    // NSM 전용 이벤트 — 홈페이지 링크도 연락 전환으로 집계
+                    Track.event(
+                      'contact_click',
+                      clubContactParams(c, channel: 'link', via: kViaDetail),
+                    );
+                    _open(c.link);
+                  },
+                  child: _chip(t('home_tag'), _tagLink),
                 ),
-              for (final note in tagParts.notes)
-                _chip(note, NurungjiColors.chipBg, NurungjiColors.chipFg),
             ],
           ),
         ),

@@ -53,7 +53,7 @@ void main() {
   testWidgets('접힌 높이의 60% 아래로 쓸어내리면 닫히고, 덜 내리면 제자리로', (tester) async {
     var closed = 0;
     await _pump(tester, () => closed++);
-    final peek = 844 * 0.42;
+    final peek = 844 * kSheetPeekRatio;
     final handle = find.bySemanticsLabel('닫기');
 
     // 천천히 끌어야 '튕김'이 아니라 위치로 판단한다
@@ -88,7 +88,7 @@ void main() {
         ),
       ),
     );
-    final peek = 844 * 0.42;
+    final peek = 844 * kSheetPeekRatio;
     double top() => detailPanelTop.value;
     await tester.pump(); // 첫 프레임 뒤에 올라오기 시작
     await tester.pump(const Duration(milliseconds: 100));
@@ -112,7 +112,7 @@ void main() {
     // 위치로는 펼침 쪽이어도 아래로 튕기면 접힘(닫히지 않음)
     await tester.fling(handle, const Offset(0, 120), 1500);
     await tester.pumpAndSettle();
-    expect(detailPanelTop.value, closeTo(844 * 0.58, 0.5));
+    expect(detailPanelTop.value, closeTo(844 * (1 - kSheetPeekRatio), 0.5));
     expect(closed, 0);
 
     // 위치로는 접힘에 남을 만큼(120px)이어도, 접힌 데서 아래로 튕기면 닫힘

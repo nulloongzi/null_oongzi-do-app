@@ -11,6 +11,7 @@ class GlassSurface extends StatelessWidget {
   final BorderRadius radius;
   final EdgeInsetsGeometry? padding;
   final bool shadow;
+  final BoxShadow? shadowOverride; // 기본 갈색 그림자 대신 쓸 것(등록 버튼의 옐로)
 
   const GlassSurface({
     super.key,
@@ -20,6 +21,7 @@ class GlassSurface extends StatelessWidget {
     this.radius = const BorderRadius.all(Radius.circular(16)),
     this.padding,
     this.shadow = true,
+    this.shadowOverride,
   });
 
   /// 크림 톤(프로필/도시락 카드용) — rgba(255,248,225,0.85)
@@ -30,6 +32,7 @@ class GlassSurface extends StatelessWidget {
     this.radius = const BorderRadius.all(Radius.circular(24)),
     this.padding,
     this.shadow = true,
+    this.shadowOverride,
   }) : color = NurungjiColors.glassCream;
 
   @override
@@ -39,8 +42,8 @@ class GlassSurface extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: shadow
-            ? const [
-                NurungjiShadows.md, // 웹 --shadow
+            ? [
+                shadowOverride ?? NurungjiShadows.md, // 웹 --shadow
               ]
             : null,
       ),

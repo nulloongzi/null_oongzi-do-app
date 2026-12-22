@@ -6,6 +6,7 @@ import '../../models/anchigi/anchigi_day.dart';
 import '../../services/anchigi/anchigi_store.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
+import '../dialog_buttons.dart';
 
 const _wdKo = ['월', '화', '수', '목', '금', '토', '일'];
 const _wdEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -178,16 +179,16 @@ class _DayDialogState extends State<_DayDialog> {
           t('ag_day_del_confirm'),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('cancel')),
           ),
-          TextButton(
+          DialogBtn.primary(
+            t('confirm'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('confirm')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true || !mounted) return;
@@ -289,19 +290,12 @@ class _DayDialogState extends State<_DayDialog> {
           ],
         ),
       ),
-      actions: [
+      actions: dialogButtons([
         if (!widget.isNew && s.days.length > 1)
-          TextButton(
-            onPressed: _delete,
-            style: TextButton.styleFrom(foregroundColor: NurungjiColors.urgent),
-            child: Text(t('ag_day_del')),
-          ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t('cancel')),
-        ),
-        TextButton(onPressed: _save, child: Text(t('ag_day_save'))),
-      ],
+          DialogBtn.danger(t('ag_day_del'), onPressed: _delete),
+        DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(context)),
+        DialogBtn.primary(t('ag_day_save'), onPressed: _save),
+      ]),
     );
   }
 }

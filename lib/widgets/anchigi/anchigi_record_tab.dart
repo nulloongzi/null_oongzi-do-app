@@ -7,6 +7,7 @@ import '../../services/anchigi/anchigi_store.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_common.dart';
+import '../dialog_buttons.dart';
 
 class AnchigiRecordTab extends StatelessWidget {
   final AnchigiStore store;
@@ -96,16 +97,16 @@ class AnchigiRecordTab extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: NurungjiColors.light,
         content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('cancel')),
           ),
-          TextButton(
+          DialogBtn.primary(
+            t('confirm'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('confirm')),
           ),
-        ],
+        ]),
       ),
     );
     return r ?? false;
@@ -265,16 +266,13 @@ class AnchigiRecordTab extends StatelessWidget {
             TextField(controller: ctl, minLines: 3, maxLines: 6),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t('cancel')),
-          ),
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(ctx)),
+          DialogBtn.primary(
+            t('confirm'),
             onPressed: () => Navigator.pop(ctx, ctl.text),
-            child: Text(t('confirm')),
           ),
-        ],
+        ]),
       ),
     );
     ctl.dispose();
@@ -420,16 +418,16 @@ class AnchigiRecordTab extends StatelessWidget {
                     t('ag_reset_confirm'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  actions: [
-                    TextButton(
+                  actions: dialogButtons([
+                    DialogBtn.ghost(
+                      t('cancel'),
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(t('cancel')),
                     ),
-                    TextButton(
+                    DialogBtn.primary(
+                      t('confirm'),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(t('confirm')),
                     ),
-                  ],
+                  ]),
                 ),
               );
               if (ok ?? false) store.resetStats();

@@ -106,6 +106,9 @@ void main() {
     }
 
     Future<void> submit(WidgetTester tester) async {
+      // 버튼은 폼 맨 아래라 낮은 화면에선 쓸어 올려야 보인다
+      await tester.ensureVisible(find.text(t('rp_submit')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(t('rp_submit')));
       await tester.pumpAndSettle();
     }

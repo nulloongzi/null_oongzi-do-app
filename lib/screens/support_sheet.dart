@@ -8,6 +8,7 @@ import '../services/support_service.dart';
 import '../theme.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/report_dialog.dart';
+import '../widgets/dialog_buttons.dart';
 
 /// [focusId]: 답글 푸시를 눌러 왔을 때 보여 줄 글.
 Future<void> showSupportSheet(BuildContext context, {String? focusId}) =>
@@ -24,16 +25,16 @@ Future<void> showReplyNotice(
     builder: (ctx) => AlertDialog(
       title: Text(t('sp_new_reply')),
       content: Text(t('sp_new_reply_body')),
-      actions: [
-        TextButton(
+      actions: dialogButtons([
+        DialogBtn.ghost(
+          t('sp_new_reply_close'),
           onPressed: () => Navigator.pop(ctx, false),
-          child: Text(t('sp_new_reply_close')),
         ),
-        TextButton(
+        DialogBtn.primary(
+          t('sp_new_reply_open'),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(t('sp_new_reply_open')),
         ),
-      ],
+      ]),
     ),
   );
   if (open == true && context.mounted) {

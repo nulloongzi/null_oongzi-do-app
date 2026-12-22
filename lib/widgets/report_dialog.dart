@@ -3,6 +3,7 @@
 // 둘 다 reports 컬렉션에 쓴다 — 운영자는 처리함 하나만 보면 된다. 보낸 글은 접수증을 남겨
 // 고객센터(support_sheet.dart)에서 답글을 볼 수 있고, 답 푸시를 켤지 그 자리에서 묻는다.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 
 import '../screens/support_sheet.dart';
 import '../services/analytics.dart';
@@ -10,6 +11,9 @@ import '../services/data_repository.dart';
 import '../services/i18n.dart';
 import '../services/support_service.dart';
 import '../theme.dart';
+import 'chip_select.dart';
+import 'dialog_buttons.dart';
+import 'form_parts.dart';
 
 /// 사유 값은 firestore.rules 의 enum 과 정확히 같아야 한다(다르면 규칙에서 거부).
 const List<String> kReportReasons = [
@@ -58,16 +62,16 @@ Future<bool> openReportDialog(
     builder: (ctx) => AlertDialog(
       title: Text(t('sp_push_ask')),
       content: Text(t(kind == 'inquiry' ? 'iq_done' : 'rp_done_support')),
-      actions: [
-        TextButton(
+      actions: dialogButtons([
+        DialogBtn.ghost(
+          t('sp_push_later'),
           onPressed: () => Navigator.pop(ctx, false),
-          child: Text(t('sp_push_later')),
         ),
-        TextButton(
+        DialogBtn.primary(
+          t('sp_push_btn'),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(t('sp_push_btn')),
         ),
-      ],
+      ]),
     ),
   );
   if (yes == true) {
@@ -191,121 +195,131 @@ class _ReportDialogState extends State<_ReportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(t(_inquiry ? 'iq_open' : 'rp_title')),
-    content: SingleChildScrollView(
+  Widget build(BuildContext context) => Dialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 420,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!_inquiry) ...[
-            Text(
-              widget.targetName,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: NurungjiColors.dark,
+          FormHeader(
+            t(_inquiry ? 'iq_open' : 'rp_title'),
+            padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: _body(),
               ),
             ),
-            const SizedBox(height: 8),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  List<Widget> _body() => [
+    if (!_inquiry)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          widget.targetName,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: NurungjiColors.dark,
+          ),
+        ),
+      ),
+    Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: NurungjiColors.bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        t(_inquiry ? 'iq_intro' : 'rp_intro_contact'),
+        style: formNoteStyle,
+      ),
+    ),
+    if (!_inquiry)
+      FormGroup(
+        t('rp_reason_label'),
+        SingleChoiceChips(
+          dense: true,
+          options: [
+            for (final r in kReportReasons) (label: t('rp_$r'), value: r),
           ],
-          Text(
-            t(_inquiry ? 'iq_intro' : 'rp_intro_contact'),
-            style: const TextStyle(fontSize: 12, color: NurungjiColors.brown),
-          ),
-          const SizedBox(height: 14),
-          if (!_inquiry) ..._reasonPicker(),
-          TextField(
-            controller: _detail,
-            maxLength: 500,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: t(_inquiry ? 'iq_detail_label' : 'rp_detail_label'),
-              hintText: t(_inquiry ? 'iq_detail_ph' : 'rp_detail_ph'),
-            ),
-          ),
-          const SizedBox(height: 8),
+          selected: _reason,
+          onChanged: (r) => setState(() {
+            _reason = r;
+            _error = null;
+          }),
+        ),
+      ),
+    FormGroup(
+      t(_inquiry ? 'iq_detail_label' : 'rp_detail_label'),
+      TextField(
+        controller: _detail,
+        maxLines: 3,
+        // 글자 수 표시는 웹에 없다 — 500자에서 더 안 써질 뿐
+        inputFormatters: [LengthLimitingTextInputFormatter(500)],
+        decoration: InputDecoration(
+          hintText: t(_inquiry ? 'iq_detail_ph' : 'rp_detail_ph'),
+        ),
+      ),
+    ),
+    FormGroup(
+      t('rp_contact_label'),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           TextField(
             controller: _contact,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: t('rp_contact_label'),
-              hintText: t('rp_contact_ph'),
-              helperText: t('rp_contact_note'),
-              helperMaxLines: 2,
-            ),
+            decoration: InputDecoration(hintText: t('rp_contact_ph')),
           ),
-          // 문의는 고객센터에서만 열리니 신고 창에만 둔다
-          if (!_inquiry)
-            TextButton(
-              onPressed: () => showSupportSheet(context),
-              style: TextButton.styleFrom(
-                foregroundColor: NurungjiColors.brown,
-                padding: EdgeInsets.zero,
-                textStyle: const TextStyle(
-                  fontFamily: 'Pretendard',
-                  fontSize: 12.5,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-              child: Text(t('sp_link')),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: fieldErrorStyle),
-            ),
+          const SizedBox(height: 6),
+          Text(t('rp_contact_note'), style: formNoteStyle),
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: _sending ? null : () => Navigator.pop(context),
-        child: Text(t('cancel')),
+    if (_error != null)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(_error!, style: fieldErrorStyle),
       ),
-      TextButton(
-        onPressed: _sending ? null : _submit,
-        child: Text(
-          _sending ? t('rp_sending') : t(_inquiry ? 'iq_submit' : 'rp_submit'),
-        ),
+    const SizedBox(height: 6),
+    ElevatedButton(
+      onPressed: _sending ? null : _submit,
+      style: formSubmitStyle,
+      child: Text(
+        _sending ? t('rp_sending') : t(_inquiry ? 'iq_submit' : 'rp_submit'),
       ),
-    ],
-  );
-
-  List<Widget> _reasonPicker() => [
-    Text(
-      t('rp_reason_label'),
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
     ),
-    const SizedBox(height: 8),
-    Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: kReportReasons.map((r) {
-        final on = _reason == r;
-        return GestureDetector(
-          onTap: () => setState(() {
-            _reason = r;
-            _error = null;
-          }),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              t('rp_$r'),
-              style: TextStyle(
-                fontSize: 13,
-                color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
-                fontWeight: on ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
+    // 문의는 고객센터에서만 열리니 신고 창에만 둔다
+    if (!_inquiry)
+      TextButton(
+        onPressed: () => showSupportSheet(context),
+        style: TextButton.styleFrom(
+          foregroundColor: NurungjiColors.brown,
+          textStyle: const TextStyle(
+            fontFamily: 'Pretendard',
+            fontSize: 12,
+            decoration: TextDecoration.underline,
           ),
-        );
-      }).toList(),
-    ),
-    const SizedBox(height: 14),
+        ),
+        child: Text(t('sp_link')),
+      ),
   ];
 }

@@ -15,7 +15,7 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '우리 동네 배구, 여기서',
     'en': 'Your neighborhood volleyball',
   },
-  'login_google': {'ko': '구글로 로그인', 'en': 'Sign in with Google'},
+  'login_google': {'ko': '구글로 간편 로그인', 'en': 'Sign in with Google'},
   'login_kakao': {'ko': '카카오로 로그인', 'en': 'Sign in with Kakao'},
   'login_naver': {'ko': '네이버로 로그인', 'en': 'Sign in with Naver'},
   'login_last_used': {'ko': '지난번에 사용', 'en': 'Last used'},
@@ -40,9 +40,10 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'This is taking longer than usual. Please check your connection.',
   },
   'auth_close': {'ko': '닫기', 'en': 'Close'},
-  'email': {'ko': '이메일', 'en': 'Email'},
-  'password': {'ko': '비밀번호 (6자 이상)', 'en': 'Password (6+ chars)'},
-  'sign_in': {'ko': '로그인', 'en': 'Sign in'},
+  'email': {'ko': '이메일 입력', 'en': 'Email'},
+  'password': {'ko': '비밀번호 (6자리 이상)', 'en': 'Password (6+ characters)'},
+  'login_or': {'ko': '또는', 'en': 'or'},
+  'sign_in': {'ko': '로그인', 'en': 'Log in'},
   'sign_up': {'ko': '회원가입', 'en': 'Sign up'},
 
   // 지도 / 상단바
@@ -60,6 +61,7 @@ const Map<String, Map<String, String>> kStrings = {
   'map_view': {'ko': '지도', 'en': 'Map'},
   'list_view': {'ko': '목록', 'en': 'List'},
   'pk_empty': {'ko': '주변에 등록된 픽업이 없어요', 'en': 'No pickups registered yet'},
+  'pk_list_title': {'ko': '여기서 픽업이 열려요', 'en': 'Where pickup happens'},
   'pk_region_all': {'ko': '지역 전체', 'en': 'All regions'},
   'pk_level_all': {'ko': '레벨 전체', 'en': 'All levels'},
   'filter_level': {'ko': '레벨', 'en': 'Level'},
@@ -77,7 +79,7 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'I request an edit or removal for the crew below. (We will action it as soon as we verify.)',
   },
-  'pk_list_share': {'ko': '목록 공유', 'en': 'Share list'},
+  'pk_list_share': {'ko': '🔗 공유', 'en': '🔗 Share'},
   // 목록 시트 안 상세 모드의 뒤로가기(웹 pk_back_to_list 대응)
   'pk_back_to_list': {'ko': '← 목록으로', 'en': '← Back to list'},
   'pk_no_map_hint': {
@@ -127,9 +129,9 @@ const Map<String, Map<String, String>> kStrings = {
 
   // 상세
   'this_week': {'ko': '이번주', 'en': 'This week'},
+  'home_tag': {'ko': '🏠 홈페이지', 'en': '🏠 Website'},
   'urgent': {'ko': '🔥 게스트 급구', 'en': '🔥 Guests needed'},
   'chat_join': {'ko': '💬 단톡 들어가기', 'en': '💬 Join chat'},
-  'share_btn': {'ko': '📤 공유하기', 'en': '📤 Share'},
   'bookmark_btn': {'ko': '🍱 도시락에 담기', 'en': '🍱 Add to lunchbox'},
   'insta_btn': {'ko': '📷 인스타', 'en': '📷 Instagram'},
   'home_btn': {'ko': '🔗 홈페이지', 'en': '🔗 Website'},
@@ -313,7 +315,7 @@ const Map<String, Map<String, String>> kStrings = {
   'tw_until': {'ko': '~{time}', 'en': 'until {time}'},
 
   // 공유 메뉴
-  'share_title': {'ko': '공유하기', 'en': 'Share'},
+  'share_title': {'ko': '공유 방법 선택', 'en': 'Share via'},
   'share_story': {'ko': '📸 인스타 스토리', 'en': '📸 Instagram Story'},
   'share_feed': {'ko': '🖼 피드 이미지 (3:4)', 'en': '🖼 Feed image (3:4)'},
   'share_sticker': {
@@ -339,12 +341,13 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '사진 저장 권한이 필요해요. 설정에서 허용해 주세요',
     'en': 'Allow photo access in Settings to save it',
   },
+  'share_close': {'ko': '닫기', 'en': 'Close'},
   'share_story_hint': {
-    'ko': '링크 자동 복사 — 보는 사람은 탭 1번에 입장',
-    'en': 'Link auto-copied — 1 tap to open',
+    'ko': '올린 뒤 링크 스티커로 붙여넣기 → 탭 1번 진입',
+    'en': 'Paste as a link sticker after posting → 1-tap entry',
   },
   'share_copy': {'ko': '🔗 링크 복사', 'en': '🔗 Copy link'},
-  'share_more': {'ko': '📤 다른 앱으로 공유', 'en': '📤 Share to other apps'},
+  'share_more': {'ko': '📤 다른 앱으로 (DM 등)', 'en': '📤 More apps (DM, etc.)'},
   'link_copied': {'ko': '링크를 복사했어요', 'en': 'Link copied'},
   'story_link_hint': {
     'ko': '링크 복사됨 — 스토리에 "링크 스티커"로 붙여넣으면 탭 1번에 입장돼요',
@@ -445,8 +448,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '이 팀은 아직 릴스가 없어요',
     'en': 'No reel for this team yet',
   },
-  'detail_pull_hint': {'ko': '▴ 위로 올려 시간표 보기', 'en': '▴ Pull up for schedule'},
-  'detail_collapse_hint': {'ko': '▾ 접기', 'en': '▾ Collapse'},
   'lb_slot_rice': {'ko': '밥을\n담아 주세요🍚', 'en': 'Add rice 🍚'},
   'lb_slot_soup': {'ko': '국을\n담아 주세요🥘', 'en': 'Add soup 🥘'},
   'lb_slot_side1': {'ko': '반찬1🍳', 'en': 'Side 1 🍳'},
@@ -505,7 +506,6 @@ const Map<String, Map<String, String>> kStrings = {
   'lb_custom_team': {'ko': '커스텀 팀', 'en': 'Custom team'},
   'lb_remove': {'ko': '빼기', 'en': 'Take out'},
   'login_required': {'ko': '로그인하면 쓸 수 있어요', 'en': 'Log in to use this.'},
-  'login_later': {'ko': '나중에 할게요 (둘러보기)', 'en': 'Maybe later (keep browsing)'},
   'pk_search_ph': {'ko': '픽업, 장소로 검색...', 'en': 'Search pickups or venues...'},
   // 검색·필터 결과 0 — 웹 i18n.js 와 같은 키
   'empty_result': {'ko': '조건에 맞는 팀이 없어요', 'en': 'No teams match'},
@@ -526,9 +526,9 @@ const Map<String, Map<String, String>> kStrings = {
   },
   // 웹 reg_tip 대응 — 요일별 체육관이 다르면 장소별 개별 등록 안내
   'cf_tip': {
-    'ko': 'tip: 요일마다 체육관이 다르면 장소마다 따로 등록해 주세요. 그래야 지도 핀이 정확해요.',
+    'ko': '**tip:** 요일마다 체육관이 다르면 **장소마다 따로 등록**해 주세요. 그래야 지도 핀이 정확해요.',
     'en':
-        'Tip: If your gym changes by day, register each location separately so the map pins are accurate.',
+        '**Tip:** If your gym changes by day, **register each location separately** so the map pins are accurate.',
   },
   // 웹 reg_error/pk_create_err 대응 — 실패 원문 앞에 붙는 현지화 프리픽스
   'cf_save_err': {
@@ -704,24 +704,20 @@ const Map<String, Map<String, String>> kStrings = {
   'lb_edit': {'ko': '편집', 'en': 'Edit'},
   'lb_add': {'ko': '🍙 직접추가', 'en': '🍙 Add team'},
   'lb_done': {'ko': '완료', 'en': 'Done'},
-  'lb_edit_hint': {
-    'ko': '‘편집’을 눌러 순서 변경·빼기',
-    'en': 'Tap Edit to reorder or remove',
-  },
   'no_saved_team': {'ko': '아직 찜한 팀이 없어요', 'en': 'No saved teams yet'},
 
   // 필터
-  'filter_title': {'ko': '검색 · 필터', 'en': 'Search & filter'},
-  'filter_search_hint': {'ko': '팀 이름·지역 검색', 'en': 'Search team or area'},
+  'filter_title': {'ko': '검색 조건 설정', 'en': 'Filters'},
   'filter_region': {'ko': '지역', 'en': 'Region'},
-  'filter_day': {'ko': '요일', 'en': 'Day'},
-  'filter_target': {'ko': '대상', 'en': 'For'},
+  'region_label': {'ko': '📍 지역 (중복 선택 가능)', 'en': '📍 Region (multi-select)'},
+  'day_label': {'ko': '📅 요일', 'en': '📅 Day'},
+  'target_label': {'ko': '🏐 대상 및 특징', 'en': '🏐 Who & features'},
+  'keyword_label': {'ko': '🔎 키워드', 'en': '🔎 Keyword'},
   'filter_reset': {'ko': '초기화', 'en': 'Reset'},
   'filter_apply': {'ko': '적용하기', 'en': 'Apply'},
 
   // 등록 폼 공통
-  'f_addr_search': {'ko': '주소로 검색', 'en': 'Search by address'},
-  'f_addr_map': {'ko': '지도에서', 'en': 'On map'},
+  'f_addr_map': {'ko': '지도에서 찾기', 'en': 'Find on map'},
   'f_loc_set': {'ko': '위치 선택됨', 'en': 'Location set'},
   'f_addr_empty': {'ko': '주소를 적어 주세요', 'en': 'Enter an address.'},
   'f_addr_found': {'ko': '주소를 찾았어요!', 'en': 'Address found!'},
@@ -783,7 +779,7 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'e.g. https://open.kakao.com/o/...',
   },
   // 픽업 폼
-  'pf_title': {'ko': '픽업 게임 열기', 'en': 'Open a pickup game'},
+  'pf_title': {'ko': '픽업 등록하기', 'en': 'Add a pickup spot'},
   'pf_edit_title': {'ko': '픽업 수정', 'en': 'Edit pickup'},
   'pf_submit': {'ko': '픽업 등록', 'en': 'Post pickup'},
   'pf_name': {'ko': '게임 이름 (필수)', 'en': 'Game name (required)'},
@@ -798,7 +794,7 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '🌐 외국인 환영 (English OK)',
     'en': '🌐 Foreigners welcome (English OK)',
   },
-  'pf_venue': {'ko': '체육관/장소 이름', 'en': 'Gym / venue name'},
+  'pf_venue': {'ko': '체육관 이름', 'en': 'Venue name'},
   'pf_venue_hint': {'ko': '예: 잠실학생체육관', 'en': 'e.g. Jamsil Student Gym'},
   'pf_region': {'ko': '지역', 'en': 'Region'},
   'pf_addr': {
@@ -885,8 +881,8 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'Other (e.g. 1+ yr exp) — optional',
   },
   'cf_addr': {
-    'ko': '주소 (필수) — 실제 체육관',
-    'en': 'Address (required) — actual gym',
+    'ko': '주소 (필수) - 실제 체육관 주소',
+    'en': 'Address (required) — actual gym address',
   },
   'cf_addr_hint': {
     'ko': '예: 서울 송파구 올림픽로 424',

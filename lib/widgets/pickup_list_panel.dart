@@ -5,6 +5,7 @@ import '../models/pickup_spot.dart';
 import '../services/i18n.dart';
 import '../theme.dart';
 import 'empty_mark.dart';
+import 'pickup_chip.dart';
 
 class PickupListPanel extends StatelessWidget {
   final List<PickupSpot> spots; // englishOnly 등 이미 필터된 목록
@@ -44,24 +45,12 @@ class PickupListPanel extends StatelessWidget {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
       itemCount: spots.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, i) => _item(spots[i]),
     );
   }
-
-  Widget _chip(String text, Color bg, Color fg) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12),
-    ),
-  );
 
   Widget _item(PickupSpot s) {
     final sched = (s.schedule != null && s.schedule!.isNotEmpty)
@@ -69,84 +58,55 @@ class PickupListPanel extends StatelessWidget {
         : s.scheduleText;
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: NurungjiColors.chipBg),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => onTap(s),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (s.thisWeek != null && s.thisWeek!.isNotEmpty)
+              // 이번주 공지가 있으면 그걸, 없으면 보통 일정(웹 .pl-when)
+              for (final (i, line) in [
+                if ((s.thisWeek ?? '').isNotEmpty)
+                  '🔥 ${t('this_week')} · ${s.thisWeek!}',
+                if ((sched ?? '').isNotEmpty) '🗓 ${i18nSchedule(sched)}',
+              ].indexed)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    children: [
-                      _chip(
-                        t('this_week'),
-                        NurungjiColors.yellow,
-                        NurungjiColors.dark,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          s.thisWeek!,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: NurungjiColors.dark,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (sched != null && sched.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 3),
                   child: Text(
-                    '🗓 ${i18nSchedule(sched)}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: NurungjiColors.chipFg,
+                    line,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: i == 0 && (s.thisWeek ?? '').isNotEmpty
+                          ? NurungjiColors.urgentInk
+                          : NurungjiColors.brown,
                     ),
                   ),
                 ),
               Text(
                 s.title,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 15,
+                  height: 1.3,
                   fontWeight: FontWeight.w800,
-                  color: NurungjiColors.dark,
+                  color: Color(0xFF222222),
                 ),
               ),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 5,
+                runSpacing: 5,
                 children: [
-                  _chip(
-                    _sport(s.sport),
-                    NurungjiColors.yellow,
-                    NurungjiColors.dark,
-                  ),
-                  _chip(
-                    _level(s.level),
-                    NurungjiColors.chipBg,
-                    NurungjiColors.chipFg,
-                  ),
-                  if (s.beginnerFriendly)
-                    _chip(
-                      t('beginner_ok'),
-                      const Color(0xFFE7F6E7),
-                      const Color(0xFF2E7D32),
-                    ),
-                  if (s.englishOk)
-                    _chip(
-                      t('english_ok'),
-                      const Color(0xFFE6F0FB),
-                      const Color(0xFF1565C0),
-                    ),
+                  PickupChip.sport(_sport(s.sport)),
+                  PickupChip(_level(s.level)),
+                  if (s.beginnerFriendly) PickupChip.beginner(t('beginner_ok')),
+                  if (s.englishOk) PickupChip.english(t('english_ok')),
                 ],
               ),
               if (s.venueName != null && s.venueName!.isNotEmpty)
@@ -155,8 +115,8 @@ class PickupListPanel extends StatelessWidget {
                   child: Text(
                     '📍 ${s.venueName}',
                     style: const TextStyle(
-                      fontSize: 13,
-                      color: NurungjiColors.brown,
+                      fontSize: 12,
+                      color: Color(0xFF8A8079),
                     ),
                   ),
                 )
@@ -167,8 +127,8 @@ class PickupListPanel extends StatelessWidget {
                   child: Text(
                     '📍 ${i18nRegion(s.region!)}',
                     style: const TextStyle(
-                      fontSize: 13,
-                      color: NurungjiColors.brown,
+                      fontSize: 12,
+                      color: Color(0xFF8A8079),
                     ),
                   ),
                 ),
@@ -194,8 +154,8 @@ class PickupListPanel extends StatelessWidget {
                   child: Text(
                     '💰 ${i18nPrice(s.feeInfo)}',
                     style: const TextStyle(
-                      fontSize: 13,
-                      color: NurungjiColors.brown,
+                      fontSize: 12,
+                      color: Color(0xFF8A8079),
                     ),
                   ),
                 ),
