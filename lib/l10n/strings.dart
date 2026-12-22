@@ -1710,8 +1710,21 @@ const Map<String, Map<String, String>> kStrings = {
     'en': "Couldn't send the report. Please try again in a moment.",
   },
 
+  // ── 지도 위쪽 한 줄 · 사용설명서 (웹 js/i18n.js 의 tb_* · gd_* 와 같은 문구) ──
+  'tb_room': {'ko': '이번 주 자리 있는 곳', 'en': 'Places to play this week'},
+  'tb_search': {'ko': '검색과 필터', 'en': 'Search and filters'},
+  'tb_filter': {'ko': '지역·요일·대상 고르기', 'en': 'Area, day and level'},
+  'gd_title': {'ko': '누룽지도 사용법', 'en': 'How to use Nulloongzi-do'},
+  'gd_sub': {
+    'ko': '표지를 누르면 짧은 영상으로 알려 줘요',
+    'en': 'Tap a cover for a short video (in Korean)',
+  },
+  'gd_start': {'ko': '처음이라면', 'en': 'Start here'},
+  'gd_together': {'ko': '같이 뛰기', 'en': 'Play together'},
+  'gd_team': {'ko': '우리 팀 운영', 'en': 'Run your team'},
+  'gd_insta': {'ko': '인스타그램', 'en': 'Instagram'},
+
   // ── 고객센터 · 문의 · 답글 푸시 (웹 js/i18n.js 의 sp_* · iq_* 와 같은 문구) ──
-  'insta_link': {'ko': '누룽지도 인스타그램', 'en': 'Nulloongzi-do on Instagram'},
   'sp_title': {'ko': '고객센터', 'en': 'Help center'},
   'sp_new_reply': {'ko': '보낸 글에 답이 왔어요', 'en': 'We replied to your message'},
   'sp_new_reply_body': {

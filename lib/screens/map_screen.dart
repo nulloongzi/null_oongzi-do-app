@@ -37,7 +37,8 @@ import '../services/map_scene.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
 import 'support_sheet.dart';
-import '../widgets/map_top_link.dart';
+import '../widgets/guide_panel.dart';
+import '../widgets/map_top_bar.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -1059,6 +1060,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     // 상세 패널은 라우트가 아니라 notifier 렌더 → popUntil 로 안 닫힌다(_closeOverlays 주석).
     detailPanel.value = null;
+    _setTopPanel(null);
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     await _hold(0.6);
   }
@@ -1419,7 +1421,7 @@ class _MapScreenState extends State<MapScreen> {
       }
       await _load();
     }
-    if (!await _hold(3.5, 'rm_strip')) return; // 검색창 아래 '여기 자리 있어요? · n곳'
+    if (!await _hold(3.5, 'rm_strip')) return; // 위쪽 한 줄 아래 자리 띠
     _openRoom();
     if (!await _hold(3.5, 'rm_sheet')) return; // 종류·날짜 칩 + 날짜별 목록
     // 종류 하나만 켠다 — 방금 올린 게스트 급구가 있으면 그것, 없으면 맛보기.
@@ -1956,7 +1958,8 @@ class _MapScreenState extends State<MapScreen> {
       });
       setState(() {
         _filter = result;
-        _search.text = result.keyword; // 시트의 키워드 ↔ 상단 검색바 동기화
+        _search.text = result.keyword; // 시트의 키워드 ↔ 위쪽 검색 칸 동기화
+        _topPanel = null; // 걸러진 지도를 보여 준다
       });
       await _refreshMarkers();
       _fitToFilter();
@@ -2007,7 +2010,10 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final roomItems = _roomItems; // 🍚 여기 자리 있어요? — 입구 띠·아래 칸 자리 계산
+    final roomItems = _roomItems; // 🍚 여기 자리 있어요? — 자리 띠·아래 칸 자리 계산
+    final below =
+        topBarBottom(strip: _stripOn && roomItems.isNotEmpty) +
+        12; // 위쪽 줄 바로 아래 칸
     // 시스템 뒤로가기: 인앱 오버레이(릴스 피크 → 상세 패널 → 픽업 상세)를 먼저 닫고, 없을 때만 앱 종료.
     // (상세 패널·피크는 route가 아닌 Stack 오버레이라 처리 없인 back이 곧장 앱을 종료함)
     return PopScope(
@@ -2019,6 +2025,8 @@ class _MapScreenState extends State<MapScreen> {
         } else if (detailPanel.value != null) {
           // 내려가는 모션으로 닫는다(M01). 패널 상태가 없으면 바로 걷는다
           if (!closeDetailPanelAnimated()) detailPanel.value = null;
+        } else if (_topPanel != null) {
+          setState(() => _topPanel = null);
         } else if (_selectedSpot != null) {
           _closeSpot(); // 픽업 상세 → 목록으로(웹 '← 목록으로'와 같음)
         } else {
@@ -2075,41 +2083,10 @@ class _MapScreenState extends State<MapScreen> {
                 // 마커 꾹 누르기 → 배경 블러 + 릴스 미리보기(인스타 피드 느낌)
                 onMapLongTapped: _onMapLongTapped,
               ),
-              // 검색바 (design §2.1)
-              Positioned(top: 12, left: 15, right: 15, child: _searchBar()),
-              // 탭 줄: 고객센터 · 동호회/픽업 · 인스타(웹과 같은 자리)
-              Positioned(
-                top: _tabTop,
-                left: 0,
-                right: 0,
-                child: Center(child: _tabPill()),
-              ),
-              Positioned(
-                top: _tabTop,
-                left: 15,
-                child: MapTopLink(
-                  label: t('sp_title'),
-                  onTap: () => showSupportSheet(context),
-                  child: const Icon(
-                    Icons.sms_outlined,
-                    size: 21,
-                    color: NurungjiColors.dark,
-                  ),
-                ),
-              ),
-              Positioned(
-                top: _tabTop,
-                right: 15,
-                child: MapTopLink(
-                  label: t('insta_link'),
-                  onTap: _openOurInsta,
-                  child: const InstaGlyph(),
-                ),
-              ),
               // 픽업 탭: 지역·레벨·공유 바
               if (_tab == 'pickup')
                 Positioned(
-                  top: _tabTop + _barStep,
+                  top: below,
                   left: 0,
                   right: 0,
                   child: Center(child: _pickupToggle()),
@@ -2117,7 +2094,7 @@ class _MapScreenState extends State<MapScreen> {
               // 검색·필터 결과 0 — 지도가 왜 비었는지 + '필터 지우기'(웹 #emptyResult, U13)
               if (_noFilterResult)
                 Positioned(
-                  top: _tabTop + _barStep,
+                  top: below,
                   left: 16,
                   right: 16,
                   child: Center(child: _emptyResult()),
@@ -2155,20 +2132,8 @@ class _MapScreenState extends State<MapScreen> {
                 bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
                 child: _fab('📍', t('fab_my_location'), _moveToMe),
               ),
-              // 🍚 여기 자리 있어요? 입구 띠(두 탭 모두, 7일 안에 갈 곳이 있을 때만) —
-              // 아래 FAB 사이. 위쪽은 검색·탭 두 줄만 남긴다(웹 .this-week-strip 과 같음).
-              if (roomItems.isNotEmpty)
-                Positioned(
-                  left: 80,
-                  right: 75,
-                  bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: RoomStrip(items: roomItems, onTap: _openRoom),
-                    ),
-                  ),
-                ),
+              // 위쪽 한 줄. 창이 펴져 있을 때만 픽업 목록 시트보다 위에 온다
+              if (_topPanel == null) _topBar(roomItems),
               // 픽업 목록: 지도·마커와 공존하는 드래그 시트. Align 기반이라 시트 위쪽
               // 터치는 지도로 통과되고, 드래그 상태는 위젯이 자체 관리(부드러움).
               // FAB(먼저 그림)는 시트가 42% 위로 확장되면 단색 시트에 덮인다.
@@ -2192,6 +2157,7 @@ class _MapScreenState extends State<MapScreen> {
                     onBack: _closeSpot,
                   ),
                 ),
+              if (_topPanel != null) _topBar(roomItems),
               if (_error != null)
                 Positioned(bottom: 90, left: 90, right: 90, child: _errorBox()),
               // 상세 패널(비모달) — Stack의 일부라 상세에서 띄우는 모달(공유 등)이 그 위에 뜸.
@@ -2325,122 +2291,167 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  // 상단 검색바: 🔎 + 입력 + EN토글 + (동호회)필터 / (픽업)English-OK.
-  Widget _searchBar() {
+  // ── 위쪽 한 줄(웹 #topBar) ──
+  TopPanel? _topPanel; // 펴진 창
+  bool _stripOn = true; // 자리 띠 — 갈 곳이 있으면 처음부터 켜져 있다
+
+  Widget _topBar(List<ThisWeekItem> roomItems) => Positioned.fill(
+    key: const ValueKey('map_top_bar'), // 그리는 순서가 바뀌어도 움직임이 이어지게
+    child: MapTopBar(
+      open: _topPanel,
+      onOpen: _setTopPanel,
+      stripOn: _stripOn,
+      onStrip: (v) => setState(() => _stripOn = v),
+      places: thisWeekPlaceCount(roomItems),
+      strip: RoomStrip(items: roomItems, onTap: _openRoom),
+      tabs: MapTabPill(tab: _tab, onTab: _onTab),
+      searchDot:
+          _search.text.trim().isNotEmpty ||
+          (_tab == 'pickup' ? _pkEnglishOnly : !_filter.isEmpty),
+      loading: _loading,
+      panelBottom: _tab == 'pickup' ? 30 : 165,
+      panelBuilder: (_, p) => switch (p) {
+        TopPanel.help => const Padding(
+          padding: EdgeInsets.only(top: 18),
+          child: SupportSheet(),
+        ),
+        TopPanel.guide => GuidePanel(onGuide: _openGuide, onInsta: _openInsta),
+        TopPanel.room => RoomSheet(
+          items: roomItems,
+          onOpen: _openRoomItem,
+          onContact: _contactRoomItem,
+        ),
+        TopPanel.search => _searchPanel(),
+      },
+    ),
+  );
+
+  void _setTopPanel(TopPanel? p) {
+    if (_topPanel == p) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _topPanel = p);
+    if (p != null) Track.event('top_panel_open', {'panel': p.name});
+  }
+
+  // 검색 창: 입력 + (동호회) 필터 / (픽업) English OK + 언어.
+  Widget _searchPanel() {
     final isClubs = _tab == 'clubs';
-    return GlassSurface(
-      radius: BorderRadius.circular(20),
-      padding: const EdgeInsets.only(left: 12, right: 4),
-      child: Row(
+    OutlineInputBorder border(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NurungjiRadius.input),
+      borderSide: BorderSide(color: c, width: 2),
+    );
+    final style = FilledButton.styleFrom(
+      backgroundColor: NurungjiColors.chipBg,
+      foregroundColor: NurungjiColors.dark,
+      minimumSize: const Size(52, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NurungjiRadius.button),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: 'Pretendard',
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.search, size: 20, color: NurungjiColors.brown),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              controller: _search,
-              onChanged: _onSearch,
-              textInputAction: TextInputAction.search,
-              // 바깥(지도·마커·버튼) 탭 시 포커스 해제 → 키보드 내려가고,
-              // 다른 기능 다녀와도 키보드가 다시 올라오지 않음.
-              onTapOutside: (_) =>
-                  FocusManager.instance.primaryFocus?.unfocus(),
-              // 키보드 검색(돋보기) 버튼 → 키보드 닫기(검색은 입력 즉시 반영됨)
-              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false, // 전역 테마의 흰색 fill 제거 — 글래스 톤과 색 얼룩 방지
-                border: InputBorder.none,
-                hintText: t(_tab == 'pickup' ? 'pk_search_ph' : 'search_ph'),
-              ),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: NurungjiColors.dark,
-              ),
+          TextField(
+            controller: _search,
+            autofocus: true,
+            onChanged: _onSearch,
+            textInputAction: TextInputAction.search,
+            // 검색은 치는 대로 반영된다 — 키보드의 검색 버튼은 창을 닫고 지도를 보여 준다
+            onSubmitted: (_) => _setTopPanel(null),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.all(14),
+              enabledBorder: border(const Color(0xFFEADFCE)),
+              focusedBorder: border(NurungjiColors.yellow),
+              hintText: t(isClubs ? 'search_ph' : 'pk_search_ph'),
+            ),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: NurungjiColors.dark,
             ),
           ),
-          TextButton(
-            onPressed: toggleLang,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(34, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-            ),
-            child: Text(
-              isKo ? 'EN' : '한',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.brown,
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: isClubs
+                    ? FilledButton(
+                        onPressed: _openFilter,
+                        style: style,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(child: Text(t('tb_filter'), maxLines: 1)),
+                            if (!_filter.copyWith(keyword: '').isEmpty) ...[
+                              const SizedBox(width: 8),
+                              const CircleAvatar(
+                                radius: 4,
+                                backgroundColor: NurungjiColors.urgent,
+                              ),
+                            ],
+                          ],
+                        ),
+                      )
+                    : Semantics(
+                        selected: _pkEnglishOnly,
+                        child: FilledButton(
+                          onPressed: () {
+                            setState(() => _pkEnglishOnly = !_pkEnglishOnly);
+                            _refreshMarkers();
+                            _trackPickupFilter();
+                          },
+                          style: style.copyWith(
+                            backgroundColor: WidgetStatePropertyAll(
+                              _pkEnglishOnly
+                                  ? NurungjiColors.yellow
+                                  : NurungjiColors.chipBg,
+                            ),
+                          ),
+                          child: Text('🌐 ${t('english_only')}', maxLines: 1),
+                        ),
+                      ),
               ),
-            ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: toggleLang,
+                style: style,
+                child: Text(isKo ? 'EN' : '한'),
+              ),
+            ],
           ),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else if (isClubs)
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  onPressed: _openFilter,
-                  icon: Icon(
-                    Icons.tune,
-                    color: _filter.isEmpty
-                        ? NurungjiColors.brown
-                        : NurungjiColors.urgent,
-                  ),
-                  tooltip: t('search_filter'),
-                ),
-                if (!_filter.isEmpty)
-                  const Positioned(
-                    top: 8,
-                    right: 8,
-                    child: CircleAvatar(
-                      radius: 4,
-                      backgroundColor: NurungjiColors.urgent,
-                    ),
-                  ),
-              ],
-            )
-          else
-            IconButton(
-              onPressed: () {
-                setState(() => _pkEnglishOnly = !_pkEnglishOnly);
-                _refreshMarkers();
-                _trackPickupFilter();
-              },
-              icon: Icon(
-                Icons.language,
-                color: _pkEnglishOnly
-                    ? NurungjiColors.teal
-                    : NurungjiColors.brown,
-              ),
-              tooltip: t('english_only'),
-            ),
         ],
       ),
     );
   }
 
-  // ── 🍚 여기 자리 있어요? ──
-  // 지도 위 칸들의 세로 자리: 검색바(12) → 탭 줄 → (픽업 탭) 픽업 바.
-  static const double _tabTop = 70;
-  static const double _barStep = 52; // 탭 줄·픽업 바 한 칸
+  Future<void> _openGuide(Guide g) async {
+    Track.event('guide_open', {'no': g.no});
+    await launchUrl(
+      Uri.parse('https://www.instagram.com/reel/${g.reel}/'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
 
-  // 누룽지도 인스타그램(웹 #instaLink 와 같은 주소·계측)
-  Future<void> _openOurInsta() async {
-    Track.event('insta_click', {'from': 'home'});
+  Future<void> _openInsta() async {
+    Track.event('insta_click', {'from': 'guide'});
     await launchUrl(
       Uri.parse('https://www.instagram.com/null_oongzi_do/'),
       mode: LaunchMode.externalApplication,
     );
   }
 
+  // ── 🍚 여기 자리 있어요? ──
   // 항목은 데이터가 바뀌거나 분이 바뀔 때만 다시 만든다(검색 글자마다 build 가 돈다).
   List<ThisWeekItem> _roomCache = const [];
   List<Club>? _roomClubs;
@@ -2469,17 +2480,11 @@ class _MapScreenState extends State<MapScreen> {
     if (!sameThisWeekItems(before, after)) setState(() {});
   }
 
-  void _openRoom() {
-    showRoomSheet(
-      context,
-      items: _roomItems,
-      onOpen: _openRoomItem,
-      onContact: _contactRoomItem,
-    );
-  }
+  void _openRoom() => _setTopPanel(TopPanel.room);
 
   // 줄 → 그 팀·크루 상세. 크루 상세는 픽업 목록 시트 안의 모드라 탭을 먼저 옮긴다.
   Future<void> _openRoomItem(ThisWeekItem e) async {
+    _setTopPanel(null);
     if (e.refType == 'club') {
       final c = _clubs.where((x) => x.id == e.refId).firstOrNull;
       if (c == null) return;
@@ -2502,54 +2507,6 @@ class _MapScreenState extends State<MapScreen> {
       final s = _spots.where((x) => x.id == e.refId).firstOrNull;
       if (s != null) openSpotPrimaryContact(s, via: kViaThisWeek);
     }
-  }
-
-  // 탭 pill (동호회 | 픽업) — 글래스.
-
-  // 동호회/픽업 — 큰 알약 안에 작은 알약 둘(숫자 없음).
-  Widget _tabPill() {
-    // 위아래 4 는 각 탭의 누르는 곳에 넣었다 — 보이는 모양은 같고 누르는 곳은 44(웹 .tab-btn::before 와 같음, U5)
-    return GlassSurface(
-      radius: BorderRadius.circular(22),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _tabBtn('🏐 ${t('clubs')}', 'clubs'),
-          const SizedBox(width: 4),
-          _tabBtn('📍 ${t('pickup')}', 'pickup'),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabBtn(String label, String key) {
-    final on = _tab == key;
-    return Semantics(
-      button: true,
-      selected: on,
-      child: BounceTap(
-        onTap: () => _onTab(key),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-              borderRadius: BorderRadius.circular(18), // 작은 알약
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                color: NurungjiColors.dark,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   // 글자를 칠 때마다 다시 그려지므로 스낵바 대신 떠 있는 안내(웹과 같은 방식)

@@ -2,8 +2,8 @@
 //
 // 7일 안에 가서 뛸 수 있는 곳(게스트 급구 · 🥄 맛보기 팀 운동 · 픽업)을 시간순으로 보여 준다.
 // 항목은 services/this_week.dart 가 만든다(순수 로직). 이 파일은 보여 주기만 한다:
-//  · RoomStrip — 지도 위 띠 "🍚 여기 자리 있어요? · {n}곳 ›" + 다가오는 3개를 4초마다 굴린다.
-//  · RoomSheet — 종류 칩(여러 개)·날짜 칩(하나 또는 7일 전체), 날짜별 줄, 줄마다 연락하기.
+//  · RoomStrip — 지도 위쪽 한 줄 아래의 띠(widgets/map_top_bar.dart). 다가오는 3개를 4초마다 굴린다.
+//  · RoomSheet — 띠를 누르면 펴지는 창. 종류 칩(여러 개)·날짜 칩(하나 또는 7일 전체), 날짜별 줄, 줄마다 연락하기.
 // 줄을 누르면 팀·크루 상세, 연락하기는 상세의 첫 연락 버튼과 같은 일(via:'this_week').
 import 'dart:async';
 
@@ -13,8 +13,6 @@ import '../services/deep_link_service.dart' show kCaptureMode;
 import '../services/i18n.dart';
 import '../services/this_week.dart';
 import '../theme.dart';
-import 'app_sheet.dart';
-import 'glass_surface.dart';
 import 'bowl_text.dart';
 import 'empty_mark.dart';
 
@@ -32,17 +30,6 @@ Color _kindBg(String kind) => switch (kind) {
   kTwDropIn => const Color(0xFFE8F5E9),
   _ => const Color(0xFFE0F2F1),
 };
-
-/// 자리 있어요 시트를 띄운다. 줄·연락 동작은 지도 화면이 넘긴다.
-Future<void> showRoomSheet(
-  BuildContext context, {
-  required List<ThisWeekItem> items,
-  required void Function(ThisWeekItem) onOpen,
-  required void Function(ThisWeekItem) onContact,
-}) => showAppSheet<void>(
-  context,
-  child: RoomSheet(items: items, onOpen: onOpen, onContact: onContact),
-);
 
 /// 지도 위 입구 띠. 항목이 없으면 그리지 않는다(지도 화면이 아예 빼는 게 기본).
 class RoomStrip extends StatefulWidget {
@@ -95,77 +82,69 @@ class _RoomStripState extends State<RoomStrip> {
     if (next.isEmpty) return const SizedBox.shrink();
     final e = next[_i % next.length];
     final n = thisWeekPlaceCount(widget.items);
+    final line = thisWeekTickerLine(e);
+    final cut = line.indexOf(' · '); // 앞은 요일·시각
     return Semantics(
       button: true,
-      child: GlassSurface(
-        color: const Color(0xD9FFFBF0), // 크림 0.85 — 예전 급구 띠와 같은 바탕
-        blur: 10,
-        radius: BorderRadius.circular(12),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: const ValueKey('room_strip'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: widget.onTap,
-            child: SizedBox(
-              height: 48,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          BowlText(
-                            tf('tw_entry', {'n': '$n'}),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: NurungjiColors.dark,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 400),
-                            transitionBuilder: (child, anim) => SlideTransition(
-                              position: Tween<Offset>(
-                                begin: const Offset(0, 1),
-                                end: Offset.zero,
-                              ).animate(anim),
-                              child: FadeTransition(
-                                opacity: anim,
-                                child: child,
+      label: '${tf('tw_entry', {'n': '$n'})}, $line',
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('room_strip'),
+          borderRadius: BorderRadius.circular(22),
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, right: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ClipRect(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      layoutBuilder: (child, old) => Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [...old, ?child],
+                      ),
+                      transitionBuilder: (child, anim) => SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 1),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: line.substring(0, cut),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: _guestInk,
                               ),
                             ),
-                            child: Text(
-                              thisWeekTickerLine(e),
-                              key: ValueKey('${e.placeKey}_${e.end}_$_i'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: e.kind == kTwGuest
-                                    ? _guestInk
-                                    : NurungjiColors.brown,
-                              ),
-                            ),
-                          ),
-                        ],
+                            TextSpan(text: line.substring(cut)),
+                          ],
+                        ),
+                        key: ValueKey('${e.placeKey}_${e.end}_$_i'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: NurungjiColors.dark,
+                        ),
                       ),
                     ),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 20,
-                      color: NurungjiColors.brown,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: NurungjiColors.brown,
+                ),
+              ],
             ),
           ),
         ),
@@ -238,7 +217,6 @@ class _RoomSheetState extends State<RoomSheet> {
     } else if (cmd == 'open') {
       final s = shown();
       if (s.isEmpty) return;
-      Navigator.pop(context);
       widget.onOpen(s.first);
     }
   }
@@ -289,7 +267,6 @@ class _RoomSheetState extends State<RoomSheet> {
       key: ValueKey('tw_row_$id'),
       borderRadius: BorderRadius.circular(12),
       onTap: () {
-        Navigator.pop(context);
         widget.onOpen(e);
       },
       child: Padding(
@@ -379,7 +356,7 @@ class _RoomSheetState extends State<RoomSheet> {
     final shown = filterThisWeek(widget.items, kinds: _kinds, day: _day);
     final groups = groupThisWeekByDay(shown);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

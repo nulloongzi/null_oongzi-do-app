@@ -95,6 +95,7 @@ flutter:
   assets:
     - assets/
     - assets/markers/
+    - assets/guide/ # 사용법 표지(웹 assets/guide 와 같은 파일)
 
   # 폰트: Pretendard(가변) — 웹앱(css/main.css)과 동일한 타이포로 통일.
   # 단일 가변 TTF가 전 굵기(w100~w900)를 커버 → TextStyle.fontWeight가 wght 축으로 매핑.

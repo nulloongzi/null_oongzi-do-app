@@ -168,13 +168,12 @@ void main() {
     expect(find.byType(RoomSheet), findsOneWidget);
   });
 
-  testWidgets('줄을 누르면 시트가 닫히고 그 항목을 연다', (tester) async {
+  testWidgets('줄을 누르면 그 항목을 연다', (tester) async {
     final opened = <ThisWeekItem>[];
     await _open(tester, opened: opened);
     await tester.tap(find.byKey(ValueKey(_rowKey(_items[2]))));
     await tester.pumpAndSettle();
     expect(opened, [_items[2]]);
-    expect(find.byType(RoomSheet), findsNothing);
   });
 
   testWidgets('입구 띠 — 곳 수와 다가오는 첫 줄, 누르면 열기', (tester) async {
@@ -182,12 +181,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RoomStrip(items: _items, onTap: () => taps++),
+          body: SizedBox(
+            height: 44,
+            child: RoomStrip(items: _items, onTap: () => taps++),
+          ),
         ),
       ),
     );
-    expect(_bowl(tf('tw_entry', {'n': '3'})), findsOneWidget);
-    expect(_bowl('🍚 여기 자리 있어요? · 3곳'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('여기 자리 있어요\\? · 3곳')), findsOneWidget);
     expect(find.text('수 20:00 · 망원 픽업'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('room_strip')));
     expect(taps, 1);
