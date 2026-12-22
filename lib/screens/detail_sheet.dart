@@ -866,6 +866,7 @@ class _BookmarkButtonState extends State<_BookmarkButton> {
     _busy = true;
     final cur = _on!;
     setState(() => _on = !cur); // 낙관적 업데이트
+    if (!cur) HapticFeedback.lightImpact(); // 담을 때만. 휴대폰의 터치 진동 설정을 따른다
     final err = cur
         ? await _svc.removeBookmark(widget.uid, widget.teamId)
         : await _svc.addBookmark(widget.uid, widget.teamId);

@@ -18,15 +18,10 @@ import '../widgets/dialog_buttons.dart';
 
 /// 도시락 팝업: 웹 도시락 오버레이 대응 — 화면 중앙 통(카드) 모달(딤 blur + 스프링 등장).
 Future<void> showLunchboxSheet(BuildContext context, {bool openDiet = false}) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false, // 딤·blur·바깥탭을 _LunchboxModal에서 직접 처리
-    barrierLabel: 'lunchbox',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 300),
-    pageBuilder: (ctx, a1, a2) => _LunchboxModal(openDiet: openDiet),
-    transitionBuilder: (ctx, anim, sec, child) =>
-        FadeTransition(opacity: anim, child: child),
+  return showFromButton(
+    context,
+    label: 'lunchbox',
+    popup: _LunchboxModal(openDiet: openDiet),
   );
 }
 
@@ -39,17 +34,28 @@ class _LunchboxModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CenterPopup(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 340, // 웹 .lunchbox-wrapper
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
-        child: GlassCard(
-          padding: EdgeInsets.zero,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
-            child: LunchboxScreen(openDiet: openDiet),
+    // 알림(되돌리기 버튼)이 딤 뒤가 아니라 이 팝업 위에 뜨게 제 Scaffold 를 둔다
+    return ScaffoldMessenger(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        body: CenterPopup(
+          from: lunchboxFabKey,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 340, // 웹 .lunchbox-wrapper
+              maxHeight: MediaQuery.of(context).size.height * 0.9,
+            ),
+            child: GlassCard(
+              padding: EdgeInsets.zero,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 20,
+                ),
+                child: LunchboxScreen(openDiet: openDiet),
+              ),
+            ),
           ),
         ),
       ),
@@ -151,9 +157,33 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       d.bookmarks[i] = null;
       _selectedSlot = null;
     });
+    if (!mounted) return;
+    // 묻지 않고 바로 빼고, 되돌릴 기회를 준다(웹 deleteSlot 과 같음)
+    final bar = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    bar.showSnackBar(
+      SnackBar(
+        content: Text(t('lb_removed')),
+        duration: const Duration(seconds: 5),
+        persist: false,
+        action: SnackBarAction(
+          label: t('undo'),
+          onPressed: () => _putBack(i, prev),
+        ),
+      ),
+    );
     if (!await _save() && mounted) {
       setState(() => d.bookmarks[i] = prev); // 저장 실패 → 롤백
     }
+  }
+
+  Future<void> _putBack(int i, String? team) async {
+    final d = _data;
+    if (d == null || !mounted) return;
+    // 그새 그 칸을 채웠으면 빈칸으로
+    final at = d.bookmarks[i] == null ? i : d.bookmarks.indexOf(null);
+    if (at < 0) return;
+    setState(() => d.bookmarks[at] = team);
+    if (!await _save() && mounted) setState(() => d.bookmarks[at] = null);
   }
 
   // 탭 1: 칸 선택, 탭 2: 두 칸 스왑(순서 변경) → 저장.

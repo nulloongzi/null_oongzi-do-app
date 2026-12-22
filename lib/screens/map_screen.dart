@@ -7,7 +7,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +48,8 @@ import 'profile_screen.dart';
 import 'share_image_screen.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/warm_avatar.dart';
-import '../widgets/filter_sheet.dart';
+import '../widgets/center_popup.dart' show lunchboxFabKey, profileFabKey;
+import '../widgets/filter_fields.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/reel_card.dart';
 import '../widgets/map_detail_panel.dart';
@@ -151,8 +152,12 @@ class _MapScreenState extends State<MapScreen> {
     } else {
       setState(() {});
     }
+    _applySoon(const Duration(milliseconds: 300));
+  }
+
+  void _applySoon(Duration wait) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
+    _searchDebounce = Timer(wait, () async {
       if (!mounted) return;
       await _refreshMarkers();
       if (mounted && _tab == 'clubs') _fitToFilter();
@@ -689,7 +694,7 @@ class _MapScreenState extends State<MapScreen> {
       case 'map':
         break; // 지도만(언어만 적용)
       case 'filter':
-        await _openFilter();
+        _demoFilter(_filter);
         break;
       case 'pickup':
         setState(() {
@@ -875,6 +880,7 @@ class _MapScreenState extends State<MapScreen> {
     // 닫히지 않는다. 캡처 #28에서 '배경만' 스틸에 상세 시트가 남아 배경 쌍이
     // 오염된 원인이 이것. notifier 를 먼저 비우고 라우트를 정리한다.
     detailPanel.value = null;
+    _setTopPanel(null);
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     await Future<void>.delayed(const Duration(milliseconds: 350));
   }
@@ -903,13 +909,13 @@ class _MapScreenState extends State<MapScreen> {
         break;
 
       case 'st_filter_open': // 필터 시트(미선택)
-        unawaited(showFilterSheet(context, const ClubFilter()));
+        _demoFilter(const ClubFilter());
         break;
 
       case 'st_filter_set': // 같은 시트, 칩 3개 선택된 상태
         await _closeOverlays();
         if (!mounted) return;
-        unawaited(showFilterSheet(context, _stillPreset));
+        _demoFilter(_stillPreset);
         break;
 
       case 'st_map_filtered': // 필터 적용된 지도
@@ -1076,20 +1082,10 @@ class _MapScreenState extends State<MapScreen> {
     // 스틸 세트와 같은 프리셋을 쓴다: 여기만 요일까지 걸려 있어 결과가 1팀으로
     // 줄었고, 스틸 영상과 녹화 영상의 내용이 서로 달라 비교가 안 됐다.
     const preset = _stillPreset;
-    final sheet = showFilterSheet(context, preset);
+    _demoFilter(preset);
     await _hold(4, 'filter'); // 지역·대상 칩을 읽을 시간
     if (!mounted) return;
-    Navigator.of(context).pop(preset); // '적용하기' 상당
-    final applied = await sheet;
-    if (!mounted) return;
-    if (applied != null) {
-      setState(() {
-        _filter = applied;
-        _search.text = applied.keyword;
-      });
-      await _refreshMarkers();
-      _fitToFilter();
-    }
+    _setTopPanel(null); // '○곳 보기' 상당
     if (!await _hold(3, 'result')) return; // 좁혀진 결과 지도
 
     // 결과 중 한 팀을 열어 일정·회비·위치를 보여준다.
@@ -1440,16 +1436,10 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     _onTab('clubs');
     const preset = ClubFilter(recruitingOnly: true);
-    final sheet = showFilterSheet(context, preset);
+    _demoFilter(preset);
     await _hold(3, 'rm_filter');
     if (!mounted) return; // 분석기는 _hold 의 반환값을 mounted 체크로 못 읽는다
-    Navigator.of(context).pop(preset); // '적용하기' 상당
-    final applied = await sheet;
-    if (!mounted) return;
-    if (applied != null) {
-      setState(() => _filter = applied);
-      await _refreshMarkers();
-    }
+    _setTopPanel(null); // '○곳 보기' 상당
     await _hold(3, 'rm_filtered');
     _endFlow(); // 아래는 뒷정리 — 편집기가 여기서 자른다
 
@@ -1855,6 +1845,7 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
     Track.event('reel_peek', {'tab': _tab});
+    HapticFeedback.mediumImpact(); // 길게 누른 게 먹혔다는 신호. 휴대폰의 터치 진동 설정을 따른다
     setState(
       () => _reelPeek = _ReelPeek(
         title: title!,
@@ -1952,30 +1943,39 @@ class _MapScreenState extends State<MapScreen> {
     if (created == true) await _load();
   }
 
-  // 동호회 필터 시트 열기 → 적용 시 마커 갱신 + 화면 맞춤
-  Future<void> _openFilter() async {
-    final result = await showFilterSheet(context, _filter);
-    if (result != null) {
-      // 6인제(외국인 교두보)·요일("무슨 요일에 할 곳?")이 실제로 쓰이는지. 웹 filters.js 와 같은 스키마.
-      Track.event('filter_apply', {
-        'scope': 'club',
-        'region': result.regions.join(','),
-        'day': result.days.join(','),
-        'target': result.targets.join(','),
-        'six': result.targets.contains('6인제') ? 1 : 0,
-        'has_keyword': result.keyword.trim().isNotEmpty ? 1 : 0,
-        'urgent': result.urgentOnly ? 1 : 0,
-        'recruiting': result.recruitingOnly ? 1 : 0,
-      });
-      setState(() {
-        _filter = result;
-        _search.text = result.keyword; // 시트의 키워드 ↔ 위쪽 검색 칸 동기화
-        _topPanel = null; // 걸러진 지도를 보여 준다
-      });
-      await _refreshMarkers();
-      _fitToFilter();
-    }
+  // 검색 창 안의 조건 칸에서 골랐다 → 바로 지도에 반영
+  void _onFilter(ClubFilter f) {
+    setState(() => _filter = f);
+    if (_search.text != f.keyword) _search.text = f.keyword; // 초기화는 검색어도 지운다
+    _applySoon(const Duration(milliseconds: 60));
   }
+
+  /// 캡처용: 검색 창을 조건 칸까지 펼쳐 [f] 를 고른 모습으로.
+  void _demoFilter(ClubFilter f) {
+    _setTopPanel(TopPanel.search);
+    setState(() => _filterOpen = true);
+    _onFilter(f);
+  }
+
+  // 6인제(외국인 교두보)·요일("무슨 요일에 할 곳?")이 실제로 쓰이는지. 웹 filters.js trackFilters 와 같은 스키마.
+  void _trackFilter() => Track.event('filter_apply', {
+    'scope': 'club',
+    'region': _filter.regions.join(','),
+    'day': _filter.days.join(','),
+    'target': _filter.targets.join(','),
+    'six': _filter.targets.contains('6인제') ? 1 : 0,
+    'has_keyword': _filter.keyword.trim().isNotEmpty ? 1 : 0,
+    'urgent': _filter.urgentOnly ? 1 : 0,
+    'recruiting': _filter.recruitingOnly ? 1 : 0,
+  });
+
+  String _chipKey() => [
+    ..._filter.regions,
+    ..._filter.days,
+    ..._filter.targets,
+    _filter.urgentOnly,
+    _filter.recruitingOnly,
+  ].join(',');
 
   // 필터/검색 활성 시 결과가 다 보이게 카메라 맞춤 (웹 map.setBounds 대응)
   void _fitToFilter() {
@@ -2037,7 +2037,7 @@ class _MapScreenState extends State<MapScreen> {
           // 내려가는 모션으로 닫는다(M01). 패널 상태가 없으면 바로 걷는다
           if (!closeDetailPanelAnimated()) detailPanel.value = null;
         } else if (_topPanel != null) {
-          setState(() => _topPanel = null);
+          _setTopPanel(null);
         } else if (_selectedSpot != null) {
           _closeSpot(); // 픽업 상세 → 목록으로(웹 '← 목록으로'와 같음)
         } else {
@@ -2107,6 +2107,7 @@ class _MapScreenState extends State<MapScreen> {
               // 등록/내위치는 항상 노출하되 목록 시트 peek 위로 올린다.
               if (_tab != 'pickup') ...[
                 Positioned(
+                  key: lunchboxFabKey,
                   left: 15,
                   bottom: 95,
                   child: _fab(
@@ -2117,7 +2118,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 ),
                 Positioned(
-                  key: const ValueKey('profile_fab'),
+                  key: profileFabKey,
                   left: 15,
                   bottom: 30,
                   child: _profileFab(),
@@ -2318,6 +2319,8 @@ class _MapScreenState extends State<MapScreen> {
 
   // ── 위쪽 한 줄(웹 #topBar) ──
   TopPanel? _topPanel; // 펴진 창
+  bool _filterOpen = false; // 검색 창 안의 조건 칸
+  String _filterBefore = ''; // 검색 창을 열 때의 조건(바뀌었으면 닫을 때 센다)
   bool _stripOn = true; // 자리 띠 — 갈 곳이 있으면 처음부터 켜져 있다
 
   Widget _topBar(List<ThisWeekItem> roomItems) => Positioned.fill(
@@ -2354,7 +2357,15 @@ class _MapScreenState extends State<MapScreen> {
   void _setTopPanel(TopPanel? p) {
     if (_topPanel == p) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _topPanel = p);
+    if (_topPanel == TopPanel.search && _chipKey() != _filterBefore) {
+      _trackFilter();
+    }
+    if (p == TopPanel.search) _filterBefore = _chipKey();
+    setState(() {
+      _topPanel = p;
+      // 걸린 조건이 있으면 처음부터 펼쳐 보인다
+      _filterOpen = p == TopPanel.search && _filter.chipCount > 0;
+    });
     if (p != null) Track.event('top_panel_open', {'panel': p.name});
   }
 
@@ -2379,14 +2390,14 @@ class _MapScreenState extends State<MapScreen> {
         fontWeight: FontWeight.w700,
       ),
     );
-    return Padding(
+    final head = Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _search,
-            autofocus: true,
+            autofocus: !_filterOpen,
             onChanged: _onSearch,
             textInputAction: TextInputAction.search,
             // 검색은 치는 대로 반영된다 — 키보드의 검색 버튼은 창을 닫고 지도를 보여 준다
@@ -2412,7 +2423,11 @@ class _MapScreenState extends State<MapScreen> {
               Expanded(
                 child: isClubs
                     ? FilledButton(
-                        onPressed: _openFilter,
+                        onPressed: () {
+                          // 자판이 조건 칸을 가리지 않게
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => _filterOpen = !_filterOpen);
+                        },
                         style: style,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -2425,6 +2440,12 @@ class _MapScreenState extends State<MapScreen> {
                                 backgroundColor: NurungjiColors.urgent,
                               ),
                             ],
+                            const SizedBox(width: 4),
+                            AnimatedRotation(
+                              turns: _filterOpen ? 0.5 : 0,
+                              duration: const Duration(milliseconds: 250),
+                              child: const Icon(Icons.expand_more, size: 20),
+                            ),
                           ],
                         ),
                       )
@@ -2453,6 +2474,22 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ],
       ),
+    );
+    // 조건 칸은 같은 창 안에서 펼친다 — 물방울이 내용만큼 커진다
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        head,
+        if (isClubs && _filterOpen)
+          Flexible(
+            child: FilterFields(
+              filter: _filter,
+              count: _clubs.where(_filter.matches).length,
+              onChanged: _onFilter,
+              onShow: () => _setTopPanel(null),
+            ),
+          ),
+      ],
     );
   }
 

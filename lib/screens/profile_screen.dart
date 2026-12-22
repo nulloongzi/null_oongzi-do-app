@@ -27,16 +27,10 @@ Future<void> showProfileSheet(
   int initialPage = 0,
   String? inviteCode,
 }) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false, // 딤·blur·바깥탭을 _ProfileModal에서 직접 처리
-    barrierLabel: 'profile',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 300),
-    pageBuilder: (ctx, a1, a2) =>
-        _ProfileModal(initialPage: initialPage, inviteCode: inviteCode),
-    transitionBuilder: (ctx, anim, sec, child) =>
-        FadeTransition(opacity: anim, child: child), // 오버레이 fadeIn
+  return showFromButton(
+    context,
+    label: 'profile',
+    popup: _ProfileModal(initialPage: initialPage, inviteCode: inviteCode),
   );
 }
 
@@ -50,6 +44,7 @@ class _ProfileModal extends StatelessWidget {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.of(context).size.height * 0.85;
     return CenterPopup(
+      from: profileFabKey,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
         child: ProfilePager(
