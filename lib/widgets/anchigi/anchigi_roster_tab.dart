@@ -91,10 +91,26 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   Future<void> _rename(AnchigiPlayer p) async {
     final v = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(name: p.name),
+      builder: (_) => _TextDialog(
+        title: t('ag_rename_title'),
+        hint: t('ag_name_ph'),
+        value: p.name,
+      ),
     );
     if (v == null || v.trim().isEmpty) return;
     s.renamePlayer(p.id, v);
+  }
+
+  Future<void> _editGroup(AnchigiPlayer p) async {
+    final v = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextDialog(
+        title: t('ag_grp_none'),
+        hint: t('ag_grp_hint'),
+        value: p.group ?? '',
+      ),
+    );
+    if (v != null) s.setGroup(p.id, v);
   }
 
   Future<void> _pickLeave(AnchigiPlayer p) async {
@@ -311,7 +327,10 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // 📌 — 진행하는 사람이 자리를 직접 지정한다(실력 등급이 아니다).
               GestureDetector(
@@ -343,11 +362,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 ),
               ),
-              if (s.mode == 'abc') ...[
-                const SizedBox(width: 6),
-                _pinTeamPicker(p),
-              ],
-              const SizedBox(width: 6),
+              if (s.mode == 'abc') _pinTeamPicker(p),
               // ☕ 라운드마다 첫 경기는 쉬기(담타 등) — 되도록 첫 경기 대기로 둔다.
               Tooltip(
                 message: t('ag_rest_first_hint'),
@@ -376,12 +391,54 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 ),
               ),
+              // 성별(남자겜 · 여자겜) · 소속(한 팀 묶기)
+              if (s.useTags) ...[
+                _tagButton(
+                  p.gender == null ? t('ag_g_none') : t('ag_g_${p.gender}'),
+                  on: p.gender != null,
+                  onTap: () => s.cycleGender(p.id),
+                ),
+                _tagButton(
+                  p.group ?? t('ag_grp_none'),
+                  on: p.group != null,
+                  onTap: () => _editGroup(p),
+                ),
+              ],
             ],
           ),
         ],
       ),
     );
   }
+
+  Widget _tagButton(
+    String label, {
+    required bool on,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0x18000000)),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: on ? NurungjiColors.dark : NurungjiColors.brown,
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// 자리 칩 하나의 폭 — 6인제는 다섯 칸(자리 5), 9인제는 세 칸씩 두 줄(역할 6).
   double _chipWidth(BuildContext context) {
@@ -667,7 +724,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${t('ag_flex_player_hint')}\n${t('ag_pin_hint')}',
+          '${t(s.useTags ? 'ag_bulk_hint' : 'ag_bulk_hint_pos')}\n${t('ag_flex_player_hint')}\n${t('ag_pin_hint')}',
           style: const TextStyle(
             fontSize: 11,
             height: 1.5,
@@ -752,18 +809,24 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   );
 }
 
-/// 이름 바꾸기 팝업. 입력 칸 컨트롤러를 팝업이 닫힐 때(애니메이션 뒤) 정리하려고 따로 둔다.
-class _RenameDialog extends StatefulWidget {
-  final String name;
+/// 한 줄 적는 팝업(이름 바꾸기 · 소속). 입력 칸 컨트롤러를 팝업이 닫힐 때(애니메이션 뒤) 정리하려고 따로 둔다.
+class _TextDialog extends StatefulWidget {
+  final String title;
+  final String hint;
+  final String value;
 
-  const _RenameDialog({required this.name});
+  const _TextDialog({
+    required this.title,
+    required this.hint,
+    required this.value,
+  });
 
   @override
-  State<_RenameDialog> createState() => _RenameDialogState();
+  State<_TextDialog> createState() => _TextDialogState();
 }
 
-class _RenameDialogState extends State<_RenameDialog> {
-  late final _ctl = TextEditingController(text: widget.name);
+class _TextDialogState extends State<_TextDialog> {
+  late final _ctl = TextEditingController(text: widget.value);
 
   @override
   void dispose() {
@@ -775,7 +838,7 @@ class _RenameDialogState extends State<_RenameDialog> {
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: NurungjiColors.light,
     title: Text(
-      t('ag_rename_title'),
+      widget.title,
       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
     ),
     content: TextField(
@@ -784,7 +847,7 @@ class _RenameDialogState extends State<_RenameDialog> {
       maxLength: 20,
       textInputAction: TextInputAction.done,
       onSubmitted: (x) => Navigator.pop(context, x),
-      decoration: InputDecoration(hintText: t('ag_name_ph'), isDense: true),
+      decoration: InputDecoration(hintText: widget.hint, isDense: true),
     ),
     actions: dialogButtons([
       DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(context)),

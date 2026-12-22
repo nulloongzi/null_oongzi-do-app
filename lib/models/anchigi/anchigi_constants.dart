@@ -34,6 +34,33 @@ const List<String> kAllPos = [
 /// 6인제 전술. 5-1은 세터 한 명, 6-2는 세터 둘(전위 세터는 라이트 자리).
 const List<String> kTactics = ['5-1', '6-2'];
 
+/// 경기 종류: '' 혼성 · 'm' 남자겜 · 'f' 여자겜. 칩을 누르면 이 순서로 돈다.
+const List<String> kGameKinds = ['', 'm', 'f'];
+
+/// 소속 한 팀 묶기: '' 끔 · 'm' 남자겜만 · 'all' 모든 경기.
+const List<String> kGroupBinds = ['', 'm', 'all'];
+
+/// 일괄 추가에서 알아듣는 포지션 말 → 자리 키(두 종목 다 있는 말은 둘 다). 웹 BULK_POS 와 같음.
+const Map<String, List<String>> kBulkPos = {
+  '세터': ['S9', 'S'],
+  'S': ['S9', 'S'],
+  '속공': ['QK'],
+  '레프트': ['L9', 'OH'],
+  '라이트': ['R9', 'OP'],
+  '차': ['CH'],
+  '앞차': ['CH'],
+  '빽차': ['CH'],
+  '백': ['BK'],
+  '수비': ['BK'],
+  'OH': ['OH'],
+  'OP': ['OP'],
+  'MB': ['MB'],
+  '센터': ['MB'],
+  'LI': ['Li'],
+  'LIB': ['Li'],
+  '리베로': ['Li'],
+};
+
 List<String> posOfSport(String sport) =>
     kPosBySport[sport] ?? kPosBySport['v6']!;
 
@@ -328,6 +355,10 @@ const double kPinSlotBonus = 9.0;
 
 /// 직전 경기에 대기한 사람을 또 대기시키는 벌점(연속 대기 방지).
 const double kBenchStreakPenalty = 9.0;
+
+/// 직전 경기를 쉰 사람을 자리 후보 앞쪽으로 당기는 값. 끝난 배치를 비교만 해선
+/// 뽑아 본 후보 안에 연속 대기 없는 배치가 없을 때가 많아, 고를 때부터 민다. (웹과 같음)
+const double kBenchStreakSlotBonus = 9.0;
 
 /// 사람이 없어 비워 둔 자리 하나당 비용. 채울 수 있으면 반드시 채우게 한다.
 const double kEmptySlotCost = 40.0;

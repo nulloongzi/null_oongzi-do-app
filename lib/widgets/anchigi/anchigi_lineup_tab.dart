@@ -415,7 +415,8 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           '${t('ag_sport_${s.sport}')}'
           '${s.sport == 'v6' ? ' ${s.tactic}' : ''} · '
           '${t(s.prio == 'variety' ? 'ag_prio_variety' : 'ag_prio_custom')}'
-          '${s.tryAll ? ' · ${t('ag_tryall_btn')}' : ''}',
+          '${s.tryAll ? ' · ${t('ag_tryall_btn')}' : ''}'
+          '${s.useTags ? ' · ${t('ag_tags_btn')}' : ''}',
       initiallyExpanded: open,
       children: [
         _label(t('ag_sport_title')),
@@ -491,7 +492,12 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         const SizedBox(height: 6),
         _hint(t('ag_prio_hint')),
         const SizedBox(height: 14),
-        _tryAllChip(),
+        _toggleChip(
+          t('ag_tryall_btn'),
+          t('ag_tryall_sub'),
+          on: s.tryAll,
+          onChanged: s.setTryAll,
+        ),
         const SizedBox(height: 6),
         _hint(t('ag_tryall_hint')),
         const SizedBox(height: 14),
@@ -530,6 +536,46 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   ],
                 ],
               ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        // 추가 기능 — 늘 쓰지는 않는 것. 기본은 꺼져 있다.
+        AgFoldCard(
+          title: t('ag_extra_title'),
+          trailing: '${t('ag_tags_btn')} ${t(s.useTags ? 'ag_on' : 'ag_off')}',
+          initiallyExpanded: s.useTags,
+          children: [
+            _toggleChip(
+              t('ag_tags_btn'),
+              t('ag_tags_sub'),
+              on: s.useTags,
+              onChanged: s.setUseTags,
+            ),
+            const SizedBox(height: 6),
+            _hint(t('ag_tags_hint')),
+            if (s.useTags) ...[
+              const SizedBox(height: 14),
+              _label(t('ag_gk_title')),
+              _gameKindChips(),
+              const SizedBox(height: 6),
+              _hint(t('ag_gk_hint')),
+              const SizedBox(height: 14),
+              _label(t('ag_gb_title')),
+              AgSegmented(
+                options: [
+                  for (final v in kGroupBinds)
+                    (
+                      value: v,
+                      label: t('ag_gb_${v.isEmpty ? 'off' : v}'),
+                      sub: null,
+                    ),
+                ],
+                selected: s.groupBind,
+                onChanged: s.setGroupBind,
+              ),
+              const SizedBox(height: 6),
+              _hint(t('ag_gb_hint')),
             ],
           ],
         ),
@@ -614,14 +660,18 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
   );
 
   /// 9인제 포메이션 한 줄(여러 개 켜 두면 그중에서 골라 쓴다).
-  /// 신청 포지션 다 해보기 — 켜고 끄는 한 칸(웹 #tryall 과 같음).
-  Widget _tryAllChip() {
-    final on = s.tryAll;
+  /// 켜고 끄는 한 칸(신청 포지션 다 해보기 · 추가 기능).
+  Widget _toggleChip(
+    String label,
+    String sub, {
+    required bool on,
+    required ValueChanged<bool> onChanged,
+  }) {
     return Semantics(
       button: true,
       toggled: on,
       child: GestureDetector(
-        onTap: () => s.setTryAll(!on),
+        onTap: () => onChanged(!on),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
@@ -633,7 +683,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             children: [
               Expanded(
                 child: Text(
-                  t('ag_tryall_btn'),
+                  label,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -643,7 +693,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               ),
               const SizedBox(width: 8),
               Text(
-                t('ag_tryall_sub'),
+                sub,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -658,6 +708,42 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
       ),
     );
   }
+
+  /// 경기 순번마다 혼성 → 남자겜 → 여자겜(누를 때마다 바뀐다).
+  Widget _gameKindChips() => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (var gi = 0; gi < s.nGames; gi++)
+        Semantics(
+          button: true,
+          child: GestureDetector(
+            onTap: () => s.cycleGameKind(gi),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+              decoration: BoxDecoration(
+                color: s.kindOf(gi).isEmpty
+                    ? NurungjiColors.chipBg
+                    : NurungjiColors.yellow,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Text(
+                '${gi + 1}${t('ag_game_word')} · ${_kindName(s.kindOf(gi))}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: s.kindOf(gi).isEmpty
+                      ? NurungjiColors.chipFg
+                      : NurungjiColors.dark,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  String _kindName(String kind) => t('ag_gk_${kind.isEmpty ? 'mix' : kind}');
 
   Widget _formChip(AnchigiTemplate tpl) {
     final on = s.allowed.contains(tpl.id);
@@ -1153,6 +1239,27 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   color: NurungjiColors.dark,
                 ),
               ),
+              if (g.kind.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: NurungjiColors.yellow,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _kindName(g.kind),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: NurungjiColors.dark,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               Text(
                 '${formatTime(s.schedule.gameStartMin(rnd, gi, s.nGames))}'
@@ -1190,6 +1297,18 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               onPick: s.pick,
               sport: sport,
             ),
+          if (g.relaxed.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              t('ag_relaxed_${g.relaxed}'),
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.5,
+                fontWeight: FontWeight.w700,
+                color: NurungjiColors.urgent,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
