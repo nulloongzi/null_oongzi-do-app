@@ -203,7 +203,8 @@ English and Korean throughout. Start today! 🏐
 >
 > | versionCode | 상태 |
 > |---|---|
-> | **32 (2.15.0)** | **빌드** (2026-12-22). 31 + 네임카드에서 고객센터 버튼 빼기(입구는 지도 맨 위). 출시 노트는 31 노트 그대로. |
+> | **33 (2.15.0)** | **빌드** (2026-12-22). 32 + 위쪽 창 물방울 움직임(#115) · UX 개선 10가지(#116). 출시 노트: 아래 33 노트. |
+> | 32 (2.15.0) | 빌드됨, **올리지 않음**(Release AAB run #41). 31 + 네임카드에서 고객센터 버튼 빼기(입구는 지도 맨 위). 출시 노트는 31 노트 그대로. |
 > | 31 (2.15.0) | 내부 테스트 출시 (2026-12-22, Release AAB run #40). 30 + 고객센터·문의하기·답글 푸시·지도 위쪽 한 줄(#112) · 팀 등록 폼 먼저·저장 전 위치 확인·로그인 전 도시락(#111) · 화면 모양을 웹에 맞춤(#113). **게시 전에 데이터 보안 설문의 '기기 또는 기타 ID' 목적에 '앱 기능'을 더할 것**(§5). 출시 노트: 아래 31 노트. |
 > | 30 (2.14.2) | 프로덕션 게시됨 (2026-12-04). Release AAB run #39(main `7cb7209`). 안치기: 신청 포지션 다 해보기 · 웹과 같은 자리 색. |
 > | **29 (2.14.1)** | **빌드** (2026-11-23). Release AAB run #38 · 디버그 APK run #105(브랜치 `claude/tender-wright-cohwoy` 커밋 `7dfdf5b`). 28 + 안치기: 뽑아 둔 배치 저장(앱이 꺼져도 확정 전 배치 유지) · ☕ 라운드 첫 경기 쉬기 · 같이 뛴 사람 섞기(stat.mates). |
@@ -228,7 +229,39 @@ English and Korean throughout. Start today! 🏐
 > | 10 (2.4.0) | **AAB 를 만든 적이 없다** — 스토어에 나간 적 없음(Release AAB 실행 이력으로 확인). |
 > | 9 (2.3.0) | 12 이전의 라이브. 대체됨. |
 >
-> 번호는 재사용할 수 없다. 32 까지 썼으므로 다음은 33 이다(pubspec 을 `2.x.y+33` 로 올리고 빌드).
+> 번호는 재사용할 수 없다. 33 까지 썼으므로 다음은 34 이다(pubspec 을 `2.x.y+34` 로 올리고 빌드).
+>
+> **33(2.15.0) 노트 — 프로덕션 30 이후 변경분 전부.** KO 302자 / EN 463자(상한 500):
+> ```
+> 💬 고객센터
+> 지도 왼쪽 위에서 문의하고 답글을 봐요. 원하면 답이 왔을 때 알림도 받아요.
+>
+> 🗺 지도 위쪽을 한 줄로
+> 누르면 창이 물방울처럼 펴져요. 검색과 조건 고르기는 한 창으로 합쳐서, 고르는 즉시 몇 곳인지 보여요.
+>
+> 📝 팀 등록이 쉬워졌어요
+> 로그인 없이 먼저 쓰고, 등록할 때 로그인해요. 저장 전에 지도에서 위치를 확인해요.
+>
+> 🍱 로그인 전에도 도시락
+> 팀을 바로 담고, 잘못 빼면 되돌릴 수 있어요.
+>
+> 🎨 화면을 웹과 같은 모양으로 다듬고, 상세 창이 손가락을 따라 부드럽게 움직여요. 짧은 진동은 휴대폰 설정을 따라요.
+> ```
+> ```
+> 💬 Help center
+> Ask us anything and read replies, with optional alerts.
+>
+> 🗺 One tidy top bar
+> Panels open like a water drop. Search and filters share one panel, with live results.
+>
+> 📝 Easier team registration
+> Fill in the form first, log in when you submit, and check the spot on the map.
+>
+> 🍱 Lunchbox without login
+> Save teams right away and undo removals.
+>
+> 🎨 The app now matches the website, sheets follow your finger, and light haptics follow your phone settings.
+> ```
 >
 > **31·32(2.15.0) 노트 — 30 이후 변경분.** KO 272자 / EN 469자(상한 500):
 > ```
