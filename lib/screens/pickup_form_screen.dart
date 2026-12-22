@@ -18,6 +18,7 @@ import '../widgets/chip_select.dart';
 import '../widgets/map_picker.dart';
 import '../widgets/reel_editor.dart';
 import '../widgets/schedule_editor.dart';
+import '../widgets/form_parts.dart';
 
 /// 픽업 등록/수정 폼: 풀스크린 라우트 대신 지도 위 모달 바텀시트(웹 등록 팝업 대응).
 /// 등록·수정 성공 시 true 반환.
@@ -92,12 +93,12 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
   bool get _reelsLocked => widget.editing?.reelsHidden == true;
 
   // 주소 → 좌표 (Cloud Function). 실패 시 지도 피커로 폴백 안내.
-  Future<void> _geocode() async {
+  Future<bool> _geocode() async {
     // 주소칸이 비어 있으면 장소 이름으로 찾는다 — 둘을 같은 걸로 두 번 적지 않게.
     final addr = _locQuery;
     if (addr.isEmpty) {
       _snack(t('f_addr_empty'));
-      return;
+      return false;
     }
     setState(() => _geocoding = true);
     // 지오코딩 함수는 인증 필수 — 무로그인 사용자는 익명 인증부터.
@@ -105,7 +106,7 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
       await _repo.ensureUid();
     } catch (_) {}
     final r = await GeocodingService.geocode(addr);
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {
       _geocoding = false;
       if (r != null) {
@@ -124,6 +125,17 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
                 ? '${r.placeName} ${t('f_addr_found')}'
                 : t('f_addr_found')),
     );
+    return r != null;
+  }
+
+  /// 지도에서 찾기. 적어 둔 주소가 있으면 그 자리부터 보여 준다 — 예전엔 '주소로 검색'과
+  /// '지도에서' 두 버튼이었는데, 웹처럼 하나로 합쳤다.
+  Future<void> _findOnMap() async {
+    if (_lat == null && _locQuery.isNotEmpty) {
+      await _geocode();
+      if (!mounted) return;
+    }
+    await _pickLocation();
   }
 
   /// 위치를 찾을 말: 주소, 없으면 장소 이름(지오코더가 장소 이름도 찾는다).
@@ -396,209 +408,185 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SheetTitle(_isEdit ? t('pf_edit_title') : t('pf_title')),
-            _group(
-              t('pf_name'),
-              _input(_title, t('pf_name_hint'), errKey: 'title'),
-            ),
-            _group(
-              t('pf_sport'),
+    return FormSheetBody(
+      title: _isEdit ? t('pf_edit_title') : t('pf_title'),
+      children: [
+        _group(
+          t('pf_name'),
+          _input(_title, t('pf_name_hint'), errKey: 'title'),
+        ),
+        _group(
+          t('pf_sport'),
+          SingleChoiceChips(
+            dense: true,
+            options: _sportOptions,
+            selected: _sport,
+            onChanged: (v) => setState(() => _sport = v),
+          ),
+        ),
+        _group(
+          t('pf_level'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               SingleChoiceChips(
-                options: _sportOptions,
-                selected: _sport,
-                onChanged: (v) => setState(() => _sport = v),
+                dense: true,
+                options: _levelOptions,
+                selected: _level,
+                onChanged: (v) => setState(() => _level = v),
               ),
-            ),
-            _group(
-              t('pf_level'),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              // 고른 레벨의 한 줄 설명 + 자가 선택 가이드.
+              // 미국 오픈짐들이 공통으로 붙이는 장치 — 이게 있어야 레벨이 실제로 맞는다.
+              const SizedBox(height: 6),
+              Text(
+                pickupLevelDesc(_level),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: NurungjiColors.chipFg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                t('pk_level_hint'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: NurungjiColors.brown,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
                 children: [
-                  SingleChoiceChips(
-                    options: _levelOptions,
-                    selected: _level,
-                    onChanged: (v) => setState(() => _level = v),
+                  _toggle(
+                    t('pf_beginner'),
+                    _beginnerFriendly,
+                    (v) => setState(() => _beginnerFriendly = v),
                   ),
-                  // 고른 레벨의 한 줄 설명 + 자가 선택 가이드.
-                  // 미국 오픈짐들이 공통으로 붙이는 장치 — 이게 있어야 레벨이 실제로 맞는다.
-                  const SizedBox(height: 6),
-                  Text(
-                    pickupLevelDesc(_level),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: NurungjiColors.chipFg,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    t('pk_level_hint'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: NurungjiColors.brown,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      _toggle(
-                        t('pf_beginner'),
-                        _beginnerFriendly,
-                        (v) => setState(() => _beginnerFriendly = v),
-                      ),
-                      _toggle(
-                        t('pf_english'),
-                        _englishOk,
-                        (v) => setState(() => _englishOk = v),
-                      ),
-                    ],
+                  _toggle(
+                    t('pf_english'),
+                    _englishOk,
+                    (v) => setState(() => _englishOk = v),
                   ),
                 ],
               ),
-            ),
-            _group(
-              t('pf_venue'),
-              TextField(
-                controller: _venue,
-                // 주소 없이 장소 이름으로 찾은 좌표는 이름을 고치면 무효(주소칸과 같은 규칙).
-                onChanged: (_) {
-                  if (_lat != null && _address.text.trim().isEmpty) {
-                    setState(() {
-                      _lat = null;
-                      _lng = null;
-                    });
-                  }
-                },
-                decoration: InputDecoration(hintText: t('pf_venue_hint')),
-              ),
-            ),
-            // 지역 칩: 좌표 없는 크루의 필터 기준. 같은 칩을 다시 누르면 해제(미지정).
-            _group(
-              t('pf_region'),
-              SingleChoiceChips(
-                options: _regionOptions,
-                selected: _region,
-                onChanged: (v) =>
-                    setState(() => _region = (_region == v) ? '' : v),
-              ),
-            ),
-            _group(t('pf_addr'), _addressRow()),
-            _group(
-              t('pf_sched'),
-              ScheduleEditor(blocks: _blocks, onChanged: () => setState(() {})),
-            ),
-            _group(
-              t('pf_sched_memo'),
-              _input(_scheduleMemo, t('pf_sched_memo_hint')),
-            ),
-            _group(t('pf_thisweek'), _input(_thisWeek, t('pf_thisweek_hint'))),
-            _group(t('pf_fee'), _input(_fee, t('pf_fee_hint'))),
-            _group(
-              t('pf_contact'),
-              _input(_contact, t('f_contact_hint'), errKey: 'contact'),
-            ),
-            _group(
-              t('pf_insta'),
-              _input(_insta, t('pf_insta_hint'), errKey: 'insta'),
-            ),
-            // 관리자 전용: 공개 정보로 남의 크루를 대신 올릴 때만.
-            if (_isAdmin)
-              _group(
-                t('pf_curated'),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _toggle(
-                      t('pf_curated_chip'),
-                      _curated,
-                      (v) => setState(() => _curated = v),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      t('pf_curated_hint'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.5,
-                        color: NurungjiColors.brown,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            _group(
-              t('f_reel_label'),
-              _reelsLocked
-                  ? const ReelsHiddenNotice()
-                  : ReelEditor(
-                      controllers: _reels,
-                      onChanged: () =>
-                          setState(() => _fieldErr.remove('reels')),
-                    ),
-              error: _fieldErr['reels'],
-            ),
-            _group(t('pf_notes'), _input(_notes, t('pf_notes_hint'))),
-            _group(
-              t('pk_f_expire'),
-              SingleChoiceChips(
-                options: _expireOptions,
-                selected: _expire,
-                onChanged: (v) => setState(() => _expire = v),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              onPressed: _saving ? null : _submit,
-              child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: NurungjiColors.dark,
-                      ),
-                    )
-                  : Text(_isEdit ? t('save') : t('pf_submit')),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+        _group(
+          t('pf_venue'),
+          TextField(
+            controller: _venue,
+            // 주소 없이 장소 이름으로 찾은 좌표는 이름을 고치면 무효(주소칸과 같은 규칙).
+            onChanged: (_) {
+              if (_lat != null && _address.text.trim().isEmpty) {
+                setState(() {
+                  _lat = null;
+                  _lng = null;
+                });
+              }
+            },
+            decoration: InputDecoration(hintText: t('pf_venue_hint')),
+          ),
+        ),
+        // 지역 칩: 좌표 없는 크루의 필터 기준. 같은 칩을 다시 누르면 해제(미지정).
+        _group(
+          t('pf_region'),
+          SingleChoiceChips(
+            dense: true,
+            options: _regionOptions,
+            selected: _region,
+            onChanged: (v) => setState(() => _region = (_region == v) ? '' : v),
+          ),
+        ),
+        _group(t('pf_addr'), _addressRow()),
+        _group(
+          t('pf_sched'),
+          ScheduleEditor(blocks: _blocks, onChanged: () => setState(() {})),
+        ),
+        _group(
+          t('pf_sched_memo'),
+          _input(_scheduleMemo, t('pf_sched_memo_hint')),
+        ),
+        _group(t('pf_thisweek'), _input(_thisWeek, t('pf_thisweek_hint'))),
+        _group(t('pf_fee'), _input(_fee, t('pf_fee_hint'))),
+        _group(
+          t('pf_contact'),
+          _input(_contact, t('f_contact_hint'), errKey: 'contact'),
+        ),
+        _group(
+          t('pf_insta'),
+          _input(_insta, t('pf_insta_hint'), errKey: 'insta'),
+        ),
+        // 관리자 전용: 공개 정보로 남의 크루를 대신 올릴 때만.
+        if (_isAdmin)
+          _group(
+            t('pf_curated'),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _toggle(
+                  t('pf_curated_chip'),
+                  _curated,
+                  (v) => setState(() => _curated = v),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  t('pf_curated_hint'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: NurungjiColors.brown,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        _group(
+          t('f_reel_label'),
+          _reelsLocked
+              ? const ReelsHiddenNotice()
+              : ReelEditor(
+                  controllers: _reels,
+                  onChanged: () => setState(() => _fieldErr.remove('reels')),
+                ),
+          error: _fieldErr['reels'],
+        ),
+        _group(t('pf_notes'), _input(_notes, t('pf_notes_hint'))),
+        _group(
+          t('pk_f_expire'),
+          SingleChoiceChips(
+            dense: true,
+            options: _expireOptions,
+            selected: _expire,
+            onChanged: (v) => setState(() => _expire = v),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ElevatedButton(
+          onPressed: _saving ? null : _submit,
+          style: formSubmitStyle,
+          child: _saving
+              ? const FormSubmitSpinner()
+              : Text(_isEdit ? t('save') : t('pf_submit')),
+        ),
+      ],
     );
   }
 
   // error: 칸이 아닌 묶음(릴스 목록)의 오류 — 묶음 아래에 같은 모양으로
-  Widget _group(String label, Widget child, {String? error}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: error != null ? NurungjiColors.error : NurungjiColors.dark,
-            ),
+  Widget _group(String label, Widget child, {String? error}) => FormGroup(
+    label,
+    error == null
+        ? child
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [child, FieldErrorText(error)],
           ),
-          const SizedBox(height: 8),
-          child,
-          if (error != null) FieldErrorText(error),
-        ],
-      ),
-    );
-  }
+    invalid: error != null,
+  );
 
   // errKey: 이 칸의 오류 키 — 오류가 있으면 칸 아래에 적고, 고치기 시작하면 지운다
   Widget _input(TextEditingController c, String hint, {String? errKey}) {
@@ -617,48 +605,58 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          controller: _address,
-          // 주소를 직접 고치면 이전 좌표 무효화(웹 동일) → 재검색/피커 유도
-          onChanged: (_) {
-            if (_lat != null) {
-              setState(() {
-                _lat = null;
-                _lng = null;
-              });
-            }
-          },
-          decoration: InputDecoration(
-            hintText: t('pf_addr_hint'),
-            helperText: t('pf_addr_same'),
-            helperMaxLines: 2,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _geocoding ? null : _geocode,
-                icon: _geocoding
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _address,
+                  // 주소를 직접 고치면 이전 좌표 무효화(웹 동일) → 재검색/피커 유도
+                  onChanged: (_) {
+                    if (_lat != null) {
+                      setState(() {
+                        _lat = null;
+                        _lng = null;
+                      });
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: t('pf_addr_hint'),
+                    helperText: t('pf_addr_same'),
+                    helperMaxLines: 2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              // 지도에서 찾기(웹 .reg 주소 칸 옆 버튼)
+              OutlinedButton(
+                onPressed: _geocoding ? null : _findOnMap,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: NurungjiColors.brown,
+                  minimumSize: const Size(0, 43),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NurungjiRadius.input),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Pretendard',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: _geocoding
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.search, size: 18),
-                label: Text(t('f_addr_search')),
+                    : Text(t('f_addr_map')),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pickLocation,
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: Text(t('f_addr_map')),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (picked)
           Padding(
@@ -686,18 +684,11 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
   }
 
   Widget _toggle(String label, bool on, ValueChanged<bool> onCh) {
-    return FilterChip(
-      label: Text(label),
+    return SelectChip(
+      label: label,
       selected: on,
       onSelected: onCh,
-      selectedColor: NurungjiColors.yellow,
-      backgroundColor: NurungjiColors.chipBg,
-      labelStyle: TextStyle(
-        color: NurungjiColors.dark,
-        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-      ),
-      shape: const StadiumBorder(),
-      showCheckmark: false,
+      dense: true,
     );
   }
 }

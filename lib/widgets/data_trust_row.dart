@@ -9,22 +9,14 @@
 // 이력이 남아 "며칠 만에 확인했나"를 셀 수 있다.
 import 'package:flutter/material.dart';
 
-import '../services/analytics.dart';
 import '../services/data_repository.dart';
 import '../services/i18n.dart';
+import '../services/support_service.dart';
 import '../theme.dart';
+import 'report_dialog.dart';
 
 /// guidelines.html 2-3 의 점검 주기와 같은 값. 웹 STALE_MONTHS 와 맞춘다.
 const int kStaleMonths = 6;
-
-/// 사유 값은 firestore.rules 의 enum 과 정확히 같아야 한다(다르면 규칙에서 거부).
-const List<String> kReportReasons = [
-  'wrong_info',
-  'closed',
-  'duplicate',
-  'inappropriate',
-  'other',
-];
 
 /// 오래된 항목인가? 관리자가 data_status 를 명시했으면 그 값이 우선한다.
 bool isStaleData(DateTime? lastVerified, String? dataStatus, {DateTime? now}) {
@@ -46,6 +38,7 @@ class DataTrustRow extends StatelessWidget {
     this.lastVerified,
     this.dataStatus,
     this.repo,
+    this.support,
   });
 
   final String kind;
@@ -56,6 +49,7 @@ class DataTrustRow extends StatelessWidget {
 
   /// DI 시임 — 테스트에서 fake 주입. 기본값은 프로덕션 싱글턴.
   final DataRepository? repo;
+  final SupportService? support;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +80,14 @@ class DataTrustRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             GestureDetector(
-              onTap: () => _openReport(context),
+              onTap: () => openReportDialog(
+                context,
+                kind: kind,
+                targetId: targetId,
+                targetName: targetName,
+                repo: repo,
+                support: support,
+              ),
               child: Text(
                 t('dt_report'),
                 style: const TextStyle(
@@ -101,175 +102,4 @@ class DataTrustRow extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _openReport(BuildContext context) async {
-    Track.event('report_open', {'kind': kind, 'id': targetId});
-    final messenger = ScaffoldMessenger.of(context);
-    final sent = await showDialog<bool>(
-      context: context,
-      builder: (_) => _ReportDialog(
-        kind: kind,
-        targetId: targetId,
-        targetName: targetName,
-        repo: repo ?? DataRepository(),
-      ),
-    );
-    if (sent == true) {
-      messenger.showSnackBar(SnackBar(content: Text(t('rp_done'))));
-    }
-  }
-}
-
-class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({
-    required this.kind,
-    required this.targetId,
-    required this.targetName,
-    required this.repo,
-  });
-
-  final String kind;
-  final String targetId;
-  final String targetName;
-  final DataRepository repo;
-
-  @override
-  State<_ReportDialog> createState() => _ReportDialogState();
-}
-
-class _ReportDialogState extends State<_ReportDialog> {
-  final TextEditingController _detail = TextEditingController();
-  String _reason = '';
-  bool _sending = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _detail.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_reason.isEmpty) {
-      setState(() => _error = t('rp_need_reason'));
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    try {
-      await widget.repo.createReport(
-        kind: widget.kind,
-        targetId: widget.targetId,
-        targetName: widget.targetName,
-        reason: _reason,
-        detail: _detail.text.trim(),
-      );
-      Track.event('report_submit', {
-        'kind': widget.kind,
-        'id': widget.targetId,
-        'reason': _reason,
-      });
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) {
-      // 통로가 막혀도 사용자가 뭘 해야 할지는 알려준다(웹은 mailto 폴백).
-      if (mounted) {
-        setState(() {
-          _sending = false;
-          _error = t('rp_fail');
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(t('rp_title')),
-    content: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            widget.targetName,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: NurungjiColors.dark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            t('rp_intro'),
-            style: const TextStyle(fontSize: 12, color: NurungjiColors.brown),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            t('rp_reason_label'),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: kReportReasons.map((r) {
-              final on = _reason == r;
-              return GestureDetector(
-                onTap: () => setState(() {
-                  _reason = r;
-                  _error = null;
-                }),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    t('rp_$r'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
-                      fontWeight: on ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _detail,
-            maxLength: 500,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: t('rp_detail_label'),
-              hintText: t('rp_detail_ph'),
-            ),
-          ),
-          if (_error != null)
-            Text(
-              _error!,
-              style: const TextStyle(
-                color: NurungjiColors.urgent,
-                fontSize: 13,
-              ),
-            ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _sending ? null : () => Navigator.pop(context, false),
-        child: Text(t('cancel')),
-      ),
-      TextButton(
-        onPressed: _sending ? null : _submit,
-        child: Text(_sending ? t('rp_sending') : t('rp_submit')),
-      ),
-    ],
-  );
 }

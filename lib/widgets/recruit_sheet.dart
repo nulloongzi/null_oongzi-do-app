@@ -14,6 +14,7 @@ import '../services/i18n.dart';
 import '../services/urgent.dart';
 import '../theme.dart';
 import 'app_sheet.dart';
+import 'form_parts.dart';
 import 'field_error_text.dart';
 import 'bowl_text.dart';
 
@@ -133,101 +134,62 @@ class _RecruitSheetState extends State<RecruitSheet> {
   Widget build(BuildContext context) {
     // 비어 있어도 되므로 '적어 주세요' 오류는 없다 — 링크·전화번호·길이는 쓰는 중에 바로 보인다.
     final problem = recruitMsgProblem(_msg.text);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SheetTitle(widget.editing ? t('rc_edit') : t('rc_badge')),
-            TextField(
-              key: const ValueKey('rc_msg'),
-              controller: _msg,
-              enabled: !_busy,
-              maxLength: kUrgentMsgMax,
-              onChanged: (_) => setState(() => _serverErr = null),
-              decoration: InputDecoration(
-                labelText: t('rc_msg_label'),
-                hintText: t('rc_msg_hint'),
-                errorText: problem != null ? t(urgentErrorKey(problem)) : null,
-              ),
+    return FormSheetBody(
+      title: widget.editing ? t('rc_edit') : t('rc_on'),
+      children: [
+        FormGroup(
+          t('rc_msg_label'),
+          TextField(
+            key: const ValueKey('rc_msg'),
+            controller: _msg,
+            enabled: !_busy,
+            maxLength: kUrgentMsgMax,
+            onChanged: (_) => setState(() => _serverErr = null),
+            decoration: InputDecoration(
+              hintText: t('rc_msg_hint'),
+              errorText: problem != null ? t(urgentErrorKey(problem)) : null,
             ),
-            const SizedBox(height: 4),
-            // 맛보기 — 체크 상자와 글 전체가 누르는 곳(작은 상자만 누르게 두지 않는다)
-            CheckboxListTile(
-              key: const ValueKey('rc_drop_in'),
-              value: _dropIn,
-              onChanged: _busy
-                  ? null
-                  : (v) => setState(() {
-                      _dropIn = v ?? false;
-                      _serverErr = null;
-                    }),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: NurungjiColors.dark,
-              title: Text(
-                t('rc_drop_in_ask'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: NurungjiColors.dark,
-                ),
-              ),
-              subtitle: Text(
-                t('rc_drop_in_desc'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: NurungjiColors.brown,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.schedule,
-                  size: 16,
-                  color: NurungjiColors.brown,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    t('rc_auto_off'),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: NurungjiColors.brown,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_serverErr != null) FieldErrorText(_serverErr!),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const ValueKey('rc_submit'),
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : BowlText(widget.editing ? t('rc_save') : t('rc_on')),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        // 맛보기 — 체크 상자와 글 전체가 누르는 곳(작은 상자만 누르게 두지 않는다)
+        CheckboxListTile(
+          key: const ValueKey('rc_drop_in'),
+          value: _dropIn,
+          onChanged: _busy
+              ? null
+              : (v) => setState(() {
+                  _dropIn = v ?? false;
+                  _serverErr = null;
+                }),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: NurungjiColors.dark,
+          title: Text(
+            t('rc_drop_in_ask'),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: NurungjiColors.dark,
+            ),
+          ),
+          subtitle: Text(
+            t('rc_drop_in_desc'),
+            style: const TextStyle(fontSize: 13, color: NurungjiColors.brown),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(t('rc_auto_off'), style: formNoteStyle),
+        if (_serverErr != null) FieldErrorText(_serverErr!),
+        const SizedBox(height: 14),
+        ElevatedButton(
+          key: const ValueKey('rc_submit'),
+          style: formSubmitStyle,
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const FormSubmitSpinner()
+              : BowlText(widget.editing ? t('rc_save') : t('rc_on')),
+        ),
+      ],
     );
   }
 }

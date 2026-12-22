@@ -16,6 +16,7 @@ import 'analytics.dart';
 import 'i18n.dart';
 import 'share_service.dart';
 import 'station_service.dart';
+import '../widgets/dialog_buttons.dart';
 
 // strings.xml / Info.plist 의 FacebookAppID 와 동일해야 스티커 탭→딥링크가 동작.
 const String kFacebookAppId = '1632483851162862';
@@ -31,12 +32,12 @@ Future<void> _maybeShowCoach(BuildContext context) async {
       builder: (dctx) => AlertDialog(
         title: Text(t('coach_title')),
         content: Text(t('coach_steps'), style: const TextStyle(height: 1.5)),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.primary(
+            t('coach_go'),
             onPressed: () => Navigator.pop(dctx),
-            child: Text(t('coach_go')),
           ),
-        ],
+        ]),
       ),
     );
     await prefs.setBool('story_coach_seen', true);

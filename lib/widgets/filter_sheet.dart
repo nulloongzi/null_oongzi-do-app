@@ -86,77 +86,144 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget build(BuildContext context) {
     return Padding(
       // 탑시트가 키보드 위까지만 커지므로(app_sheet.dart) 아래 여백만 둔다
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t('filter_title'),
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.dark,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _kw,
-              decoration: InputDecoration(
-                hintText: t('filter_search_hint'),
-                prefixIcon: const Icon(Icons.search),
-              ),
-            ),
-            // 🔥 급구만 · 🙋 모집 중 — 라벨이 스스로 설명하므로 묶음 제목 없이
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: MultiChoiceChips(
-                options: [
-                  (label: t('ug_filter'), value: 'urgent'),
-                  (label: t('rc_filter'), value: 'recruiting'),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('filter_title'),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: NurungjiColors.dark,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _label(t('keyword_label')),
+                  TextField(
+                    controller: _kw,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _apply(),
+                    decoration: InputDecoration(hintText: t('search_ph')),
+                  ),
+                  // 🔥 급구만 · 🙋 모집 중 — 라벨이 스스로 설명하므로 묶음 제목 없이
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: MultiChoiceChips(
+                      options: [
+                        (label: t('ug_filter'), value: 'urgent'),
+                        (label: t('rc_filter'), value: 'recruiting'),
+                      ],
+                      selected: _flags,
+                      onChanged: (s) => setState(() {
+                        _flags
+                          ..clear()
+                          ..addAll(s);
+                      }),
+                    ),
+                  ),
+                  _section(
+                    t('region_label'),
+                    _opts(ClubFilter.regionOptions, i18nRegion),
+                    _regions,
+                  ),
+                  _section(
+                    t('day_label'),
+                    _opts(ClubFilter.dayOptions, i18nDay),
+                    _days,
+                  ),
+                  _section(t('target_label'), _targetOpts(), _targets),
+                  if (!isKo) _enHint(),
                 ],
-                selected: _flags,
-                onChanged: (s) => setState(() {
-                  _flags
-                    ..clear()
-                    ..addAll(s);
-                }),
               ),
             ),
-            _section(
-              t('filter_region'),
-              _opts(ClubFilter.regionOptions, i18nRegion),
-              _regions,
+          ),
+          // 적용 줄은 내용이 길어도 늘 보이게 스크롤 밖에 둔다(웹 .fs-footer)
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: 16),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: Color(0x268D6E63))),
             ),
-            _section(
-              t('filter_day'),
-              _opts(ClubFilter.dayOptions, i18nDay),
-              _days,
-            ),
-            _section(t('filter_target'), _targetOpts(), _targets),
-            if (!isKo) _enHint(),
-            const SizedBox(height: 18),
-            Row(
+            child: Row(
               children: [
-                OutlinedButton(
-                  onPressed: _reset,
-                  child: Text(t('filter_reset')),
+                Expanded(
+                  flex: 3,
+                  child: _footerBtn(
+                    t('filter_reset'),
+                    _reset,
+                    bg: const Color(0x4DD7CCC8),
+                    fg: NurungjiColors.dark,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: _apply,
-                    child: Text(t('filter_apply')),
+                  flex: 7,
+                  child: _footerBtn(
+                    t('filter_apply'),
+                    _apply,
+                    bg: NurungjiColors.dark,
+                    fg: Colors.white,
+                    shadow: true,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
+  // 웹 .fs-btn-reset / .fs-btn-apply
+  Widget _footerBtn(
+    String label,
+    VoidCallback onTap, {
+    required Color bg,
+    required Color fg,
+    bool shadow = false,
+  }) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: shadow
+          ? const [
+              BoxShadow(
+                color: Color(0x4D4E342E),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ]
+          : null,
+    ),
+    child: ElevatedButton(
+      onPressed: onTap,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: Text(label, maxLines: 1),
+    ),
+  );
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: NurungjiColors.brown,
+      ),
+    ),
+  );
 
   Widget _enHint() => Container(
     margin: const EdgeInsets.only(top: 12),
@@ -186,14 +253,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: NurungjiColors.dark,
-            ),
-          ),
-          const SizedBox(height: 8),
+          _label(label),
           MultiChoiceChips(
             options: options,
             selected: selected,

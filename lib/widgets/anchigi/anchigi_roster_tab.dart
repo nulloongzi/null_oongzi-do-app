@@ -8,6 +8,7 @@ import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_colors.dart';
 import 'anchigi_common.dart';
+import '../dialog_buttons.dart';
 
 class AnchigiRosterTab extends StatefulWidget {
   final AnchigiStore store;
@@ -72,16 +73,16 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
       builder: (ctx) => AlertDialog(
         backgroundColor: NurungjiColors.light,
         content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('cancel')),
           ),
-          TextButton(
+          DialogBtn.primary(
+            t('confirm'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('confirm')),
           ),
-        ],
+        ]),
       ),
     );
     return r ?? false;
@@ -785,15 +786,12 @@ class _RenameDialogState extends State<_RenameDialog> {
       onSubmitted: (x) => Navigator.pop(context, x),
       decoration: InputDecoration(hintText: t('ag_name_ph'), isDense: true),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(t('cancel')),
-      ),
-      TextButton(
+    actions: dialogButtons([
+      DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(context)),
+      DialogBtn.primary(
+        t('ag_day_save'),
         onPressed: () => Navigator.pop(context, _ctl.text),
-        child: Text(t('ag_day_save')),
       ),
-    ],
+    ]),
   );
 }

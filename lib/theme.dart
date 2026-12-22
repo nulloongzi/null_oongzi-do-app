@@ -38,6 +38,13 @@ class AppTheme {
     );
 
     return base.copyWith(
+      // 입력 칸 글자: 웹 폼 입력(14px)과 같은 크기. TextField 가 bodyLarge 를 쓴다.
+      textTheme: base.textTheme.copyWith(
+        bodyLarge: base.textTheme.bodyLarge?.copyWith(
+          fontSize: 14,
+          color: NurungjiColors.dark,
+        ),
+      ),
       scaffoldBackgroundColor: NurungjiColors.bg,
       // 화면 머리: 진한 옐로 띠 대신 크림 바탕 + 다크 글자(웹 시트·팝업 머리처럼). 옐로는 누르는 것에만 아낀다.
       appBarTheme: const AppBarTheme(
@@ -311,6 +318,9 @@ class AppTheme {
       ),
       // 팝업(AlertDialog): 웹 js/dialog.js(.nz-dialog)와 같은 모양 — 흰 바탕, 모서리 dialog(20), 17/800 제목
       dialogTheme: const DialogThemeData(
+        barrierColor: NurungjiColors.dim,
+        insetPadding: EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+        actionsPadding: EdgeInsets.fromLTRB(20, 4, 20, 16),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -355,6 +365,8 @@ class AppTheme {
           height: 1.45,
         ),
         actionTextColor: NurungjiColors.yellow,
+        // 지도 양옆 동그란 버튼을 가리지 않게 가운데로 좁힌다(웹 토스트는 글자 폭만큼만 뜬다).
+        insetPadding: const EdgeInsets.fromLTRB(76, 5, 76, 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NurungjiRadius.toast),
         ),
@@ -362,6 +374,19 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
+        isDense: true,
+        hintStyle: const TextStyle(
+          color: Color(0xFF757575),
+          fontWeight: FontWeight.w400,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 11,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NurungjiRadius.input),
+          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NurungjiRadius.input),
           borderSide: const BorderSide(color: Color(0x22000000)),

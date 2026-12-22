@@ -1,6 +1,5 @@
 // profile_screen.dart — 내 프로필(밥이름 카드). 웹 renderProfileCard/editNickname 포팅.
 // 웹처럼 화면 중앙 팝업 모달(딤 blur + slideUp 스프링)로 표시.
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -14,10 +13,13 @@ import '../services/lunchbox_service.dart';
 import '../services/profile_service.dart';
 import '../services/social_auth_service.dart';
 import '../theme.dart';
+import 'support_sheet.dart';
 import '../widgets/bounce_tap.dart';
+import '../widgets/center_popup.dart';
 import '../widgets/friends_page.dart';
 import '../widgets/provider_stamp.dart';
 import 'share_image_screen.dart';
+import '../widgets/dialog_buttons.dart';
 
 /// 내 정보 팝업: 웹 프로필 오버레이 대응 — 화면 중앙 카드 모달(딤 blur + 스프링 등장).
 /// 옆으로 넘기면 둘째 장이 밥친구다. [initialPage] 1 + [inviteCode] 는 초대 링크(?invite=) 착지.
@@ -47,46 +49,16 @@ class _ProfileModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).maybePop(), // 바깥 탭 닫기
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Container(
-                color: const Color(0x595D4037),
-              ), // 웹 rgba(93,64,55,.35)
-            ),
-          ),
+    final maxHeight = MediaQuery.of(context).size.height * 0.85;
+    return CenterPopup(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
+        child: ProfilePager(
+          initialPage: initialPage,
+          inviteCode: inviteCode,
+          maxHeight: maxHeight,
         ),
-        Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 340),
-            curve: Curves.easeOutBack, // 통통 스프링(웹 slideUp)
-            builder: (ctx, v, child) => Transform.translate(
-              offset: Offset(0, (1 - v) * 40),
-              child: Transform.scale(scale: 0.95 + 0.05 * v, child: child),
-            ),
-            child: GestureDetector(
-              onTap: () {}, // 카드 탭 흡수(닫기 방지)
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 360,
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-                child: ProfilePager(
-                  initialPage: initialPage,
-                  inviteCode: inviteCode,
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -217,16 +189,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   errorText: error,
                 ),
               ),
-              actions: [
-                TextButton(
+              actions: dialogButtons([
+                DialogBtn.ghost(
+                  t('cancel'),
                   onPressed: () => Navigator.pop(dctx),
-                  child: Text(t('cancel')),
                 ),
-                TextButton(
+                DialogBtn.primary(
+                  t('nick_btn'),
                   onPressed: busy ? null : submit,
-                  child: Text(t('nick_btn')),
                 ),
-              ],
+              ]),
             );
           },
         );
@@ -259,16 +231,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         content: Text(t('logout_confirm')),
-        actions: [
-          TextButton(
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(dctx, false),
-            child: Text(t('cancel')),
           ),
-          TextButton(
+          DialogBtn.primary(
+            t('logout'),
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(t('logout')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true || !mounted) return;
@@ -290,21 +262,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (dctx) => AlertDialog(
         title: Text(t('acct_delete_title')),
         content: Text(t('acct_delete_body')),
-        actions: [
-          TextButton(
-            autofocus: true, // 위험한 작업은 '취소'에 먼저(웹 nzConfirm danger 와 같음)
+        actions: dialogButtons([
+          DialogBtn.ghost(
+            t('cancel'),
             onPressed: () => Navigator.pop(dctx, false),
-            child: Text(t('cancel')),
+            autofocus: true,
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: NurungjiColors.urgentInk,
-              textStyle: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+          DialogBtn.danger(
+            t('acct_delete_btn'),
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(t('acct_delete_btn')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true || !mounted) return;
@@ -511,6 +479,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ],
+                ),
+                // 고객센터 입구(웹 .pc-support-btn)
+                const SizedBox(height: 12),
+                Center(
+                  child: OutlinedButton(
+                    onPressed: () => showSupportSheet(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      side: const BorderSide(color: Color(0x405D4037)),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: Text('💬 ${t('sp_title')}'),
+                  ),
                 ),
                 // 회원 탈퇴 입구(웹 .pc-delete-link) — 눈에 띄지 않게, 그러나 찾을 수 있게
                 const SizedBox(height: 8),

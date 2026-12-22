@@ -15,7 +15,7 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '우리 동네 배구, 여기서',
     'en': 'Your neighborhood volleyball',
   },
-  'login_google': {'ko': '구글로 로그인', 'en': 'Sign in with Google'},
+  'login_google': {'ko': '구글로 간편 로그인', 'en': 'Sign in with Google'},
   'login_kakao': {'ko': '카카오로 로그인', 'en': 'Sign in with Kakao'},
   'login_naver': {'ko': '네이버로 로그인', 'en': 'Sign in with Naver'},
   'login_last_used': {'ko': '지난번에 사용', 'en': 'Last used'},
@@ -40,9 +40,10 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'This is taking longer than usual. Please check your connection.',
   },
   'auth_close': {'ko': '닫기', 'en': 'Close'},
-  'email': {'ko': '이메일', 'en': 'Email'},
-  'password': {'ko': '비밀번호 (6자 이상)', 'en': 'Password (6+ chars)'},
-  'sign_in': {'ko': '로그인', 'en': 'Sign in'},
+  'email': {'ko': '이메일 입력', 'en': 'Email'},
+  'password': {'ko': '비밀번호 (6자리 이상)', 'en': 'Password (6+ characters)'},
+  'login_or': {'ko': '또는', 'en': 'or'},
+  'sign_in': {'ko': '로그인', 'en': 'Log in'},
   'sign_up': {'ko': '회원가입', 'en': 'Sign up'},
 
   // 지도 / 상단바
@@ -60,6 +61,7 @@ const Map<String, Map<String, String>> kStrings = {
   'map_view': {'ko': '지도', 'en': 'Map'},
   'list_view': {'ko': '목록', 'en': 'List'},
   'pk_empty': {'ko': '주변에 등록된 픽업이 없어요', 'en': 'No pickups registered yet'},
+  'pk_list_title': {'ko': '여기서 픽업이 열려요', 'en': 'Where pickup happens'},
   'pk_region_all': {'ko': '지역 전체', 'en': 'All regions'},
   'pk_level_all': {'ko': '레벨 전체', 'en': 'All levels'},
   'filter_level': {'ko': '레벨', 'en': 'Level'},
@@ -72,16 +74,12 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '우리 팀이에요 · 수정/삭제 요청',
     'en': 'This is us · request edit/removal',
   },
-  'pk_takedown_subject': {
-    'ko': '[누룽지도] 픽업 크루 수정/삭제 요청',
-    'en': '[Nulloongzi-do] Pickup crew edit/removal request',
-  },
   'pk_takedown_body': {
     'ko': '아래 크루에 대해 수정 또는 삭제를 요청합니다. (확인 후 바로 처리해 드릴게요)',
     'en':
         'I request an edit or removal for the crew below. (We will action it as soon as we verify.)',
   },
-  'pk_list_share': {'ko': '목록 공유', 'en': 'Share list'},
+  'pk_list_share': {'ko': '🔗 공유', 'en': '🔗 Share'},
   // 목록 시트 안 상세 모드의 뒤로가기(웹 pk_back_to_list 대응)
   'pk_back_to_list': {'ko': '← 목록으로', 'en': '← Back to list'},
   'pk_no_map_hint': {
@@ -131,9 +129,9 @@ const Map<String, Map<String, String>> kStrings = {
 
   // 상세
   'this_week': {'ko': '이번주', 'en': 'This week'},
+  'home_tag': {'ko': '🏠 홈페이지', 'en': '🏠 Website'},
   'urgent': {'ko': '🔥 게스트 급구', 'en': '🔥 Guests needed'},
   'chat_join': {'ko': '💬 단톡 들어가기', 'en': '💬 Join chat'},
-  'share_btn': {'ko': '📤 공유하기', 'en': '📤 Share'},
   'bookmark_btn': {'ko': '🍱 도시락에 담기', 'en': '🍱 Add to lunchbox'},
   'insta_btn': {'ko': '📷 인스타', 'en': '📷 Instagram'},
   'home_btn': {'ko': '🔗 홈페이지', 'en': '🔗 Website'},
@@ -317,7 +315,7 @@ const Map<String, Map<String, String>> kStrings = {
   'tw_until': {'ko': '~{time}', 'en': 'until {time}'},
 
   // 공유 메뉴
-  'share_title': {'ko': '공유하기', 'en': 'Share'},
+  'share_title': {'ko': '공유 방법 선택', 'en': 'Share via'},
   'share_story': {'ko': '📸 인스타 스토리', 'en': '📸 Instagram Story'},
   'share_feed': {'ko': '🖼 피드 이미지 (3:4)', 'en': '🖼 Feed image (3:4)'},
   'share_sticker': {
@@ -343,12 +341,13 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '사진 저장 권한이 필요해요. 설정에서 허용해 주세요',
     'en': 'Allow photo access in Settings to save it',
   },
+  'share_close': {'ko': '닫기', 'en': 'Close'},
   'share_story_hint': {
-    'ko': '링크 자동 복사 — 보는 사람은 탭 1번에 입장',
-    'en': 'Link auto-copied — 1 tap to open',
+    'ko': '올린 뒤 링크 스티커로 붙여넣기 → 탭 1번 진입',
+    'en': 'Paste as a link sticker after posting → 1-tap entry',
   },
   'share_copy': {'ko': '🔗 링크 복사', 'en': '🔗 Copy link'},
-  'share_more': {'ko': '📤 다른 앱으로 공유', 'en': '📤 Share to other apps'},
+  'share_more': {'ko': '📤 다른 앱으로 (DM 등)', 'en': '📤 More apps (DM, etc.)'},
   'link_copied': {'ko': '링크를 복사했어요', 'en': 'Link copied'},
   'story_link_hint': {
     'ko': '링크 복사됨 — 스토리에 "링크 스티커"로 붙여넣으면 탭 1번에 입장돼요',
@@ -449,8 +448,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '이 팀은 아직 릴스가 없어요',
     'en': 'No reel for this team yet',
   },
-  'detail_pull_hint': {'ko': '▴ 위로 올려 시간표 보기', 'en': '▴ Pull up for schedule'},
-  'detail_collapse_hint': {'ko': '▾ 접기', 'en': '▾ Collapse'},
   'lb_slot_rice': {'ko': '밥을\n담아 주세요🍚', 'en': 'Add rice 🍚'},
   'lb_slot_soup': {'ko': '국을\n담아 주세요🥘', 'en': 'Add soup 🥘'},
   'lb_slot_side1': {'ko': '반찬1🍳', 'en': 'Side 1 🍳'},
@@ -467,6 +464,15 @@ const Map<String, Map<String, String>> kStrings = {
   'sched_add': {'ko': '시간대 추가', 'en': 'Add time'},
   'map_pick_title': {'ko': '위치 선택', 'en': 'Pick location'},
   'map_pick_set': {'ko': '이 위치로 설정', 'en': 'Use this location'},
+  // 찾은 위치 확인(웹 mp_confirm_* — 주소를 새로 찾았을 때 저장 전에 지도로 보여 준다)
+  'mp_confirm_title': {'ko': '여기가 맞나요?', 'en': 'Is this the right spot?'},
+  'mp_adjust_hint': {
+    'ko': '지도를 움직여 정확한 위치로 맞출 수 있어요.',
+    'en': 'Drag the map to fine-tune the location.',
+  },
+  'mp_confirm_here': {'ko': '네, 여기예요', 'en': 'Yes, this is it'},
+  'mp_matched_place': {'ko': "'{name}'(으)로 찾았어요", 'en': "Matched '{name}'"},
+  'mp_matched_addr': {'ko': '주소: {addr}', 'en': 'Address: {addr}'},
   'err_card': {
     'ko': '카드를 만들지 못했어요. 다시 해 주세요.',
     'en': "Couldn't make the card. Please try again.",
@@ -492,7 +498,7 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'fab_lunchbox': {'ko': '도시락', 'en': 'Lunchbox'},
   'fab_profile': {'ko': '프로필', 'en': 'Profile'},
-  'fab_register': {'ko': '등록', 'en': 'Register'},
+  'fab_register': {'ko': '팀 등록하기', 'en': 'Register a team'}, // 웹 fab_register
   'fab_my_location': {'ko': '내 위치', 'en': 'My location'},
   'sheet_close': {'ko': '닫기', 'en': 'Close'}, // 시트 손잡이(화면 낭독기용 이름)
   'lb_add_name_hint': {'ko': '예: 우리 동호회', 'en': 'e.g. Our club'},
@@ -500,7 +506,6 @@ const Map<String, Map<String, String>> kStrings = {
   'lb_custom_team': {'ko': '커스텀 팀', 'en': 'Custom team'},
   'lb_remove': {'ko': '빼기', 'en': 'Take out'},
   'login_required': {'ko': '로그인하면 쓸 수 있어요', 'en': 'Log in to use this.'},
-  'login_later': {'ko': '나중에 할게요 (둘러보기)', 'en': 'Maybe later (keep browsing)'},
   'pk_search_ph': {'ko': '픽업, 장소로 검색...', 'en': 'Search pickups or venues...'},
   // 검색·필터 결과 0 — 웹 i18n.js 와 같은 키
   'empty_result': {'ko': '조건에 맞는 팀이 없어요', 'en': 'No teams match'},
@@ -521,9 +526,9 @@ const Map<String, Map<String, String>> kStrings = {
   },
   // 웹 reg_tip 대응 — 요일별 체육관이 다르면 장소별 개별 등록 안내
   'cf_tip': {
-    'ko': 'tip: 요일마다 체육관이 다르면 장소마다 따로 등록해 주세요. 그래야 지도 핀이 정확해요.',
+    'ko': '**tip:** 요일마다 체육관이 다르면 **장소마다 따로 등록**해 주세요. 그래야 지도 핀이 정확해요.',
     'en':
-        'Tip: If your gym changes by day, register each location separately so the map pins are accurate.',
+        '**Tip:** If your gym changes by day, **register each location separately** so the map pins are accurate.',
   },
   // 웹 reg_error/pk_create_err 대응 — 실패 원문 앞에 붙는 현지화 프리픽스
   'cf_save_err': {
@@ -699,24 +704,20 @@ const Map<String, Map<String, String>> kStrings = {
   'lb_edit': {'ko': '편집', 'en': 'Edit'},
   'lb_add': {'ko': '🍙 직접추가', 'en': '🍙 Add team'},
   'lb_done': {'ko': '완료', 'en': 'Done'},
-  'lb_edit_hint': {
-    'ko': '‘편집’을 눌러 순서 변경·빼기',
-    'en': 'Tap Edit to reorder or remove',
-  },
   'no_saved_team': {'ko': '아직 찜한 팀이 없어요', 'en': 'No saved teams yet'},
 
   // 필터
-  'filter_title': {'ko': '검색 · 필터', 'en': 'Search & filter'},
-  'filter_search_hint': {'ko': '팀 이름·지역 검색', 'en': 'Search team or area'},
+  'filter_title': {'ko': '검색 조건 설정', 'en': 'Filters'},
   'filter_region': {'ko': '지역', 'en': 'Region'},
-  'filter_day': {'ko': '요일', 'en': 'Day'},
-  'filter_target': {'ko': '대상', 'en': 'For'},
+  'region_label': {'ko': '📍 지역 (중복 선택 가능)', 'en': '📍 Region (multi-select)'},
+  'day_label': {'ko': '📅 요일', 'en': '📅 Day'},
+  'target_label': {'ko': '🏐 대상 및 특징', 'en': '🏐 Who & features'},
+  'keyword_label': {'ko': '🔎 키워드', 'en': '🔎 Keyword'},
   'filter_reset': {'ko': '초기화', 'en': 'Reset'},
   'filter_apply': {'ko': '적용하기', 'en': 'Apply'},
 
   // 등록 폼 공통
-  'f_addr_search': {'ko': '주소로 검색', 'en': 'Search by address'},
-  'f_addr_map': {'ko': '지도에서', 'en': 'On map'},
+  'f_addr_map': {'ko': '지도에서 찾기', 'en': 'Find on map'},
   'f_loc_set': {'ko': '위치 선택됨', 'en': 'Location set'},
   'f_addr_empty': {'ko': '주소를 적어 주세요', 'en': 'Enter an address.'},
   'f_addr_found': {'ko': '주소를 찾았어요!', 'en': 'Address found!'},
@@ -778,7 +779,7 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'e.g. https://open.kakao.com/o/...',
   },
   // 픽업 폼
-  'pf_title': {'ko': '픽업 게임 열기', 'en': 'Open a pickup game'},
+  'pf_title': {'ko': '픽업 등록하기', 'en': 'Add a pickup spot'},
   'pf_edit_title': {'ko': '픽업 수정', 'en': 'Edit pickup'},
   'pf_submit': {'ko': '픽업 등록', 'en': 'Post pickup'},
   'pf_name': {'ko': '게임 이름 (필수)', 'en': 'Game name (required)'},
@@ -793,7 +794,7 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '🌐 외국인 환영 (English OK)',
     'en': '🌐 Foreigners welcome (English OK)',
   },
-  'pf_venue': {'ko': '체육관/장소 이름', 'en': 'Gym / venue name'},
+  'pf_venue': {'ko': '체육관 이름', 'en': 'Venue name'},
   'pf_venue_hint': {'ko': '예: 잠실학생체육관', 'en': 'e.g. Jamsil Student Gym'},
   'pf_region': {'ko': '지역', 'en': 'Region'},
   'pf_addr': {
@@ -860,8 +861,17 @@ const Map<String, Map<String, String>> kStrings = {
   'pf_req': {'ko': '픽업 이름을 적어 주세요', 'en': 'Enter a name for the game.'},
   'pf_created': {'ko': '픽업 게임이 열렸어요! 🏐', 'en': 'Your pickup game is live! 🏐'},
   // 동호회 폼
-  'cf_title': {'ko': '동호회 등록', 'en': 'Register a club'},
-  'cf_edit_title': {'ko': '동호회 수정', 'en': 'Edit club'},
+  'cf_title': {'ko': '팀 등록하기', 'en': 'Register a team'}, // 웹 reg_title
+  'cf_edit_title': {
+    'ko': '팀 정보 수정',
+    'en': 'Edit team info',
+  }, // 웹 reg_edit_title
+  // 폼을 다 쓰고 제출할 때 로그인 화면에 띄우는 안내(웹 reg_login_hint)
+  'cf_login_hint': {
+    'ko': '팀 등록을 마치려면 로그인이 필요해요. 로그인하면 작성한 내용 그대로 이어서 등록돼요.',
+    'en':
+        'Log in to finish registering your team. Your entries are kept and submitted automatically after login.',
+  },
   'cf_submit': {'ko': '등록하기', 'en': 'Register'},
   'cf_name': {'ko': '팀 이름 (필수)', 'en': 'Team name (required)'},
   'cf_name_hint': {'ko': '예: GVT 배구클럽', 'en': 'e.g. GVT Volleyball Club'},
@@ -871,8 +881,8 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'Other (e.g. 1+ yr exp) — optional',
   },
   'cf_addr': {
-    'ko': '주소 (필수) — 실제 체육관',
-    'en': 'Address (required) — actual gym',
+    'ko': '주소 (필수) - 실제 체육관 주소',
+    'en': 'Address (required) — actual gym address',
   },
   'cf_addr_hint': {
     'ko': '예: 서울 송파구 올림픽로 424',
@@ -1683,12 +1693,18 @@ const Map<String, Map<String, String>> kStrings = {
   'dt_needs_check': {'ko': '확인 필요', 'en': 'needs check'},
   'dt_unknown': {'ko': '최종 확인일 정보 없음', 'en': 'Last checked: unknown'},
   'dt_report': {'ko': '정보가 틀렸어요', 'en': 'Report incorrect info'},
-  'rp_title': {'ko': '잘못된 정보 신고', 'en': 'Report incorrect info'},
+  // rp_intro · rp_done 은 화면에서 안 쓴다(지금은 rp_intro_contact · rp_done_support). 웹의 문구 대조
+  // 목록(scripts/check-copy-parity.js)에서 뺀 뒤 함께 지운다.
   'rp_intro': {
     'ko': '확인하고 영업일 7일 안에 반영해요. 신고한 사람의 정보는 남기지 않아요.',
     'en':
         'We review reports within 7 business days. No personal information is stored.',
   },
+  'rp_done': {
+    'ko': '신고를 받았어요. 확인하고 반영할게요. 고마워요!',
+    'en': "Report received. Thanks — we'll review it.",
+  },
+  'rp_title': {'ko': '잘못된 정보 신고', 'en': 'Report incorrect info'},
   'rp_reason_label': {'ko': '어떤 문제인가요? (필수)', 'en': "What's wrong? (required)"},
   'rp_wrong_info': {'ko': '정보가 틀림', 'en': 'Incorrect info'},
   'rp_closed': {'ko': '운영 종료/해체', 'en': 'No longer active'},
@@ -1703,13 +1719,150 @@ const Map<String, Map<String, String>> kStrings = {
   'rp_submit': {'ko': '신고 보내기', 'en': 'Send report'},
   'rp_sending': {'ko': '보내는 중…', 'en': 'Sending…'},
   'rp_need_reason': {'ko': '어떤 문제인지 골라 주세요', 'en': "Choose what's wrong."},
-  'rp_done': {
-    'ko': '신고를 받았어요. 확인하고 반영할게요. 고마워요!',
-    'en': "Report received. Thanks — we'll review it.",
-  },
   'rp_fail': {
     'ko': '신고를 보내지 못했어요. 잠시 후 다시 해 주세요.',
     'en': "Couldn't send the report. Please try again in a moment.",
+  },
+
+  // ── 지도 위쪽 한 줄 · 사용설명서 (웹 js/i18n.js 의 tb_* · gd_* 와 같은 문구) ──
+  'tb_room': {'ko': '이번 주 자리 있는 곳', 'en': 'Places to play this week'},
+  'tb_search': {'ko': '검색과 필터', 'en': 'Search and filters'},
+  'tb_filter': {'ko': '지역·요일·대상 고르기', 'en': 'Area, day and level'},
+  'gd_title': {'ko': '누룽지도 사용법', 'en': 'How to use Nulloongzi-do'},
+  'gd_sub': {
+    'ko': '표지를 누르면 짧은 영상으로 알려 줘요',
+    'en': 'Tap a cover for a short video (in Korean)',
+  },
+  'gd_start': {'ko': '처음이라면', 'en': 'Start here'},
+  'gd_together': {'ko': '같이 뛰기', 'en': 'Play together'},
+  'gd_team': {'ko': '우리 팀 운영', 'en': 'Run your team'},
+  'gd_insta': {'ko': '인스타그램', 'en': 'Instagram'},
+
+  // ── 고객센터 · 문의 · 답글 푸시 (웹 js/i18n.js 의 sp_* · iq_* 와 같은 문구) ──
+  'sp_title': {'ko': '고객센터', 'en': 'Help center'},
+  'sp_new_reply': {'ko': '보낸 글에 답이 왔어요', 'en': 'We replied to your message'},
+  'sp_new_reply_body': {
+    'ko': '답글은 지도 맨 위의 고객센터에서 언제든 다시 볼 수 있어요.',
+    'en':
+        'You can always find our reply in the Help center at the top of the map.',
+  },
+  'sp_new_reply_open': {'ko': '답글 보기', 'en': 'See reply'},
+  'sp_new_reply_close': {'ko': '닫기', 'en': 'Close'},
+  'sp_intro': {
+    'ko': '보낸 문의와 신고, 누룽지도의 답글을 볼 수 있어요.',
+    'en': 'See the messages and reports you sent, and our replies.',
+  },
+  'sp_list': {'ko': '내가 보낸 글', 'en': 'What you sent'},
+  'sp_loading': {'ko': '불러오는 중…', 'en': 'Loading…'},
+  'sp_empty': {'ko': '아직 보낸 글이 없어요.', 'en': 'You haven\'t sent anything yet.'},
+  'sp_error': {
+    'ko': '불러오지 못했어요. 잠시 후 다시 해 주세요.',
+    'en': 'Couldn\'t load your messages. Please try again in a moment.',
+  },
+  'sp_retry': {'ko': '다시 불러오기', 'en': 'Try again'},
+  'sp_guest_note': {
+    'ko': '로그인하지 않고 보낸 글은 이 앱에서만 보여요. 로그인하고 보내면 다른 기기에서도 볼 수 있어요.',
+    'en':
+        'Messages sent without logging in only show in this app. Log in to see them on other devices.',
+  },
+  'sp_kind_inquiry': {'ko': '문의', 'en': 'Message'},
+  'sp_kind_report': {'ko': '신고', 'en': 'Report'},
+  'sp_st_open': {'ko': '확인 중', 'en': 'In review'},
+  'sp_st_replied': {'ko': '답글이 왔어요', 'en': 'Replied'},
+  'sp_st_done': {'ko': '처리했어요', 'en': 'Done'},
+  'sp_open_note': {
+    'ko': '영업일 7일 안에 확인할게요.',
+    'en': 'We\'ll get to this within 7 business days.',
+  },
+  'sp_push_ask': {'ko': '답이 오면 알려 드릴까요?', 'en': 'Notify you when we reply?'},
+  'sp_push_btn': {'ko': '답 오면 알림 받기', 'en': 'Notify me'},
+  'sp_push_later': {'ko': '괜찮아요', 'en': 'No thanks'},
+  'sp_push_on': {
+    'ko': '🔔 답이 오면 이 기기로 알려 드릴게요.',
+    'en': '🔔 We\'ll notify this device when we reply.',
+  },
+  'sp_push_denied': {
+    'ko': '알림이 꺼져 있어요. 휴대폰 설정에서 누룽지도 알림을 허용하면 켤 수 있어요.',
+    'en':
+        'Notifications are off. Allow them for Nulloongzi-do in your phone settings.',
+  },
+  'sp_push_closed': {
+    'ko': '벌써 답이 왔어요. 고객센터에서 볼 수 있어요.',
+    'en': 'We already replied. See it in the Help center.',
+  },
+  'sp_push_error': {
+    'ko': '알림을 켜지 못했어요. 답글은 고객센터에서 볼 수 있어요.',
+    'en':
+        'Couldn\'t turn on notifications. You can still read our reply in the Help center.',
+  },
+  'sp_reply': {'ko': '누룽지도 답글', 'en': 'Reply from Nulloongzi-do'},
+  'sp_res_fixed': {
+    'ko': '확인하고 고쳤어요. 알려 주셔서 고마워요.',
+    'en': 'We checked and fixed it. Thanks for letting us know.',
+  },
+  'sp_res_answered': {
+    'ko': '답을 드렸어요. 메일을 남기셨으면 메일함을 봐 주세요.',
+    'en': 'We answered this. If you left an email, check your inbox.',
+  },
+  'sp_res_no_action': {
+    'ko': '확인했고, 바꾼 내용은 없어요.',
+    'en': 'We checked and made no changes.',
+  },
+  'sp_res_reels_hidden': {
+    'ko': '확인하고 릴스를 숨겼어요.',
+    'en': 'We checked and hid the reel.',
+  },
+  'sp_res_done': {'ko': '확인하고 처리했어요.', 'en': 'We checked and took care of it.'},
+  'sp_again': {
+    'ko': '답글에 더 할 말이 있으면 문의하기로 다시 보내 주세요.',
+    'en': 'Need to add something? Send us another message.',
+  },
+  'iq_open': {'ko': '문의하기', 'en': 'Contact us'},
+  'iq_intro': {
+    'ko': '궁금한 점이나 바라는 점을 적어 주세요. 답글은 고객센터에서 볼 수 있어요.',
+    'en':
+        'Ask us anything or tell us what you need. You can read our reply in the Help center.',
+  },
+  'iq_detail_label': {'ko': '내용 (필수)', 'en': 'Message (required)'},
+  'iq_detail_ph': {
+    'ko': '예: 우리 팀 관리자를 바꾸고 싶어요',
+    'en': 'e.g. I want to change our team admin',
+  },
+  'iq_submit': {'ko': '문의 보내기', 'en': 'Send message'},
+  'iq_need_detail': {'ko': '내용을 적어 주세요', 'en': 'Write a message first.'},
+  'iq_done': {
+    'ko': '문의를 받았어요. 영업일 7일 안에 고객센터에 답글을 남길게요.',
+    'en':
+        'Message received. We\'ll reply in the Help center within 7 business days.',
+  },
+  'rp_intro_contact': {
+    'ko': '확인하고 영업일 7일 안에 반영해요. 누가 신고했는지는 공개하지 않고, 결과는 고객센터에서 볼 수 있어요.',
+    'en':
+        'We review reports within 7 business days. We never show who reported. Check the Help center for the result.',
+  },
+  'rp_contact_label': {
+    'ko': '답장받을 메일 (선택)',
+    'en': 'Email for a reply (optional)',
+  },
+  'rp_contact_ph': {'ko': '예: name@example.com', 'en': 'e.g. name@example.com'},
+  'rp_contact_note': {
+    'ko': '답장에만 쓰고, 처리하고 90일 뒤에 지워요.',
+    'en': 'Used only to reply. Deleted 90 days after we close it.',
+  },
+  'rp_contact_invalid': {
+    'ko': '메일 주소를 다시 확인해 주세요',
+    'en': 'Check the email address.',
+  },
+  'rp_done_support': {
+    'ko': '신고를 받았어요. 결과는 고객센터에서 볼 수 있어요. 고마워요!',
+    'en': 'Report received. Check the Help center for the result. Thanks!',
+  },
+  'policy_terms': {'ko': '이용약관', 'en': 'Terms'},
+  'policy_privacy': {'ko': '개인정보처리방침', 'en': 'Privacy'},
+  'policy_guidelines': {'ko': '운영 기준', 'en': 'Guidelines'},
+  'sp_link': {
+    'ko': '보낸 문의와 답글은 고객센터에 있어요',
+    'en': 'See your messages and our replies in the Help center',
   },
 
   // 포장하기 도시락 칸 라벨 — 웹 js/my-card.js 의 mc_* 와 같은 문구.

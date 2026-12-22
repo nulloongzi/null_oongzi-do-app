@@ -15,6 +15,7 @@ import '../services/schedule_parse.dart';
 import '../services/urgent.dart';
 import '../theme.dart';
 import 'app_sheet.dart';
+import 'form_parts.dart';
 import 'field_error_text.dart';
 
 /// 캡처 시연용: '어떤 사람이 필요해요?' 칸에 문구를 쳐 넣는다(값이 바뀌면 시작).
@@ -197,10 +198,12 @@ class _UrgentSheetState extends State<UrgentSheet> {
         label: Text(label),
         selected: on,
         onSelected: _busy ? null : (_) => onTap(),
-        selectedColor: NurungjiColors.yellow,
-        backgroundColor: NurungjiColors.chipBg,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         labelStyle: TextStyle(
-          color: NurungjiColors.dark,
+          fontFamily: 'Pretendard',
+          fontSize: 13,
+          color: on ? NurungjiColors.dark : const Color(0xFF5D4037),
           fontWeight: on ? FontWeight.w800 : FontWeight.w600,
         ),
         shape: const StadiumBorder(),
@@ -220,114 +223,67 @@ class _UrgentSheetState extends State<UrgentSheet> {
     // (말없이 꺼진 버튼은 왜 안 눌리는지 알려 주지 않는다).
     final canSubmit = !_busy && until != null;
     final otherOn = _sel == _other && _otherUntil != null;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SheetTitle(widget.editing ? t('ug_edit') : t('urgent_on')),
-            Text(
-              t('ug_when'),
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: NurungjiColors.dark,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _sessions.length; i++)
-                  _chip(
-                    sessionChipLabel(_sessions[i]),
-                    _sel == i,
-                    () => setState(() {
-                      _sel = i;
-                      _serverErr = null;
-                    }),
-                    key: ValueKey('ug_session_$i'),
-                  ),
-                _chip(
-                  otherOn
-                      ? '${t('ug_other_day')} · ${dayTimeLabel(_otherUntil!)}'
-                      : t('ug_other_day'),
-                  otherOn,
-                  _pickOther,
-                  key: const ValueKey('ug_other'),
-                ),
-              ],
-            ),
-            if (untilProblem != null)
-              FieldErrorText(t(urgentErrorKey(untilProblem))),
-            const SizedBox(height: 18),
-            TextField(
-              key: const ValueKey('ug_msg'),
-              controller: _msg,
-              enabled: !_busy,
-              maxLength: kUrgentMsgMax,
-              onChanged: (_) => setState(() => _serverErr = null),
-              decoration: InputDecoration(
-                labelText: t('ug_msg_label'),
-                hintText: t('ug_msg_hint'),
-                errorText: showMsgErr ? t(urgentErrorKey(msgProblem)) : null,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.schedule,
-                  size: 16,
-                  color: NurungjiColors.brown,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    t('ug_auto_off'),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: NurungjiColors.brown,
+    return FormSheetBody(
+      title: widget.editing ? t('ug_edit') : t('urgent_on'),
+      children: [
+        FormGroup(
+          t('ug_when'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < _sessions.length; i++)
+                    _chip(
+                      sessionChipLabel(_sessions[i]),
+                      _sel == i,
+                      () => setState(() {
+                        _sel = i;
+                        _serverErr = null;
+                      }),
+                      key: ValueKey('ug_session_$i'),
                     ),
+                  _chip(
+                    otherOn
+                        ? '${t('ug_other_day')} · ${dayTimeLabel(_otherUntil!)}'
+                        : t('ug_other_day'),
+                    otherOn,
+                    _pickOther,
+                    key: const ValueKey('ug_other'),
                   ),
-                ),
-              ],
-            ),
-            if (_serverErr != null) FieldErrorText(_serverErr!),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const ValueKey('ug_submit'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: NurungjiColors.urgentInk,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: canSubmit ? _submit : null,
-                child: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(t('ug_submit')),
+                ],
               ),
-            ),
-          ],
+              if (untilProblem != null)
+                FieldErrorText(t(urgentErrorKey(untilProblem))),
+            ],
+          ),
         ),
-      ),
+        FormGroup(
+          t('ug_msg_label'),
+          TextField(
+            key: const ValueKey('ug_msg'),
+            controller: _msg,
+            enabled: !_busy,
+            maxLength: kUrgentMsgMax,
+            onChanged: (_) => setState(() => _serverErr = null),
+            decoration: InputDecoration(
+              hintText: t('ug_msg_hint'),
+              errorText: showMsgErr ? t(urgentErrorKey(msgProblem)) : null,
+            ),
+          ),
+        ),
+        Text(t('ug_auto_off'), style: formNoteStyle),
+        if (_serverErr != null) FieldErrorText(_serverErr!),
+        const SizedBox(height: 14),
+        ElevatedButton(
+          key: const ValueKey('ug_submit'),
+          style: formSubmitStyle,
+          onPressed: canSubmit ? _submit : null,
+          child: _busy ? const FormSubmitSpinner() : Text(t('ug_submit')),
+        ),
+      ],
     );
   }
 }

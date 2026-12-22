@@ -52,6 +52,9 @@ final ValueNotifier<int> detailPanelDemoPeek = ValueNotifier<int>(0);
 /// 버튼은 본문 맨 끝이라 펼치기만 해서는 화면 아래로 밀려 안 보인다.
 final ValueNotifier<int> detailPanelDemoScrollEnd = ValueNotifier<int>(0);
 
+/// 접힌 시트 높이(화면 비율) — 상세·픽업 목록이 같이 쓴다. 웹 46vh.
+const double kSheetPeekRatio = 0.46;
+
 /// 쓸어내려 닫는 기준: 접힌 높이의 60% 아래에서 놓으면 닫힌다.
 /// 웹 club-detail.js SHEET_CLOSE_RATIO 와 같은 값(design-system §3-1).
 const kSheetCloseRatio = 0.6;
@@ -155,7 +158,7 @@ class _MapDetailPanelState extends State<MapDetailPanel>
   // 처음 그릴 때 높이 0 에서 접힘 높이까지 아래에서 올라온다(웹 #bottomSheet 와 같음). M01
   void _ensure(double screenH) {
     if (_ready) return;
-    _peek = screenH * 0.42;
+    _peek = screenH * kSheetPeekRatio;
     _expanded = screenH * 0.9;
     _ready = true;
     final instant = _reduceMotion || kCaptureMode;
@@ -292,22 +295,6 @@ class _MapDetailPanelState extends State<MapDetailPanel>
                         color: NurungjiColors.handle, // 웹 .sheet-handle
                         borderRadius: BorderRadius.circular(3),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              // 펼침 힌트 (웹 #expandHint): peek=올려보기 / expand=접기
-              ValueListenableBuilder<double>(
-                valueListenable: _expand,
-                builder: (_, r, _) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    r >= 0.5
-                        ? t('detail_collapse_hint')
-                        : t('detail_pull_hint'),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF9E9E9E),
                     ),
                   ),
                 ),

@@ -13,13 +13,21 @@ import '../models/pickup_spot.dart';
 import '../services/i18n.dart';
 import '../theme.dart';
 import 'map_detail_panel.dart'
-    show DetailPanelScope, SheetHeight, kSheetCloseRatio, kSheetFlingVelocity;
+    show
+        DetailPanelScope,
+        SheetHeight,
+        kSheetCloseRatio,
+        kSheetFlingVelocity,
+        kSheetPeekRatio;
 import 'pickup_list_panel.dart';
 
 class PickupListSheet extends StatefulWidget {
   final List<PickupSpot> spots;
   final void Function(PickupSpot) onTap;
   final void Function(PickupSpot)? onInstaTap;
+
+  /// 목록 모드 머리(제목·공유·지역/레벨 고르기). 웹 .pl-header
+  final Widget? header;
 
   /// 상세 모드 본문. null이면 목록 모드.
   final Widget? detail;
@@ -35,6 +43,7 @@ class PickupListSheet extends StatefulWidget {
     required this.spots,
     required this.onTap,
     this.onInstaTap,
+    this.header,
     this.detail,
     this.detailId,
     this.onBack,
@@ -75,7 +84,7 @@ class _PickupListSheetState extends State<PickupListSheet>
 
   void _ensure(double screenH) {
     if (_ready) return;
-    _peek = screenH * 0.42;
+    _peek = screenH * kSheetPeekRatio;
     _expanded = screenH * 0.9;
     _h.jump(_peek);
     _ready = true;
@@ -168,6 +177,7 @@ class _PickupListSheetState extends State<PickupListSheet>
                 ),
               ),
             ),
+            if (!_isDetail && widget.header != null) widget.header!,
             Expanded(
               child: _isDetail
                   ? _detailBody()
@@ -187,23 +197,7 @@ class _PickupListSheetState extends State<PickupListSheet>
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-        child: Row(
-          children: [
-            _backButton(),
-            const Spacer(),
-            // 펼침 힌트 (웹 #expandHint): peek=올려보기 / expand=접기
-            ValueListenableBuilder<double>(
-              valueListenable: _expand,
-              builder: (_, r, _) => Text(
-                r >= 0.5 ? t('detail_collapse_hint') : t('detail_pull_hint'),
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: Color(0xFF9E9E9E),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: Row(children: [_backButton()]),
       ),
       Expanded(
         // Material로 감싸 본문 텍스트 기준(theme bodyMedium)·잉크 보장.

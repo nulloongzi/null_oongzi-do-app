@@ -1,6 +1,5 @@
 // lunchbox_screen.dart — 내 도시락(찜한 팀 5칸 + 커스텀 + 식단표). 웹 lunchbox.js 포팅.
 // 웹처럼 화면 중앙 팝업 모달(딤 blur + slideUp 스프링)로 표시.
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../models/club.dart';
 import '../services/data_repository.dart';
@@ -11,8 +10,11 @@ import '../services/lunchbox_service.dart';
 import '../services/schedule_parse.dart';
 import '../theme.dart';
 import '../widgets/bounce_tap.dart';
+import '../widgets/center_popup.dart';
+import '../widgets/dashed_border.dart';
 import '../widgets/diet_grid.dart';
 import 'detail_sheet.dart';
+import '../widgets/dialog_buttons.dart';
 
 /// 도시락 팝업: 웹 도시락 오버레이 대응 — 화면 중앙 통(카드) 모달(딤 blur + 스프링 등장).
 Future<void> showLunchboxSheet(BuildContext context, {bool openDiet = false}) {
@@ -37,57 +39,20 @@ class _LunchboxModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).maybePop(),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Container(color: const Color(0x595D4037)),
-            ),
+    return CenterPopup(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 340, // 웹 .lunchbox-wrapper
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
+        child: GlassCard(
+          padding: EdgeInsets.zero,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+            child: LunchboxScreen(openDiet: openDiet),
           ),
         ),
-        Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 340),
-            curve: Curves.easeOutBack,
-            builder: (ctx, v, child) => Transform.translate(
-              offset: Offset(0, (1 - v) * 40),
-              child: Transform.scale(scale: 0.95 + 0.05 * v, child: child),
-            ),
-            child: GestureDetector(
-              onTap: () {}, // 통 탭 흡수(닫기 방지)
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 380,
-                  maxHeight: MediaQuery.of(context).size.height * 0.9,
-                ),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: NurungjiColors.light, // 통 배경(웹 글래스 래퍼 대응)
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x335D4037),
-                        blurRadius: 40,
-                        offset: Offset(0, 16),
-                      ),
-                    ],
-                  ),
-                  child: SingleChildScrollView(
-                    child: LunchboxScreen(openDiet: openDiet),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -145,11 +110,8 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<void> _load() async {
-    final uid = _repo.currentUid;
-    if (uid == null) {
-      setState(() => _loading = false);
-      return;
-    }
+    // 로그인 전(익명 포함)이면 null → 기기에 담긴 도시락(웹 localStorage 폴백과 같음)
+    final uid = LunchboxService.ownerUid();
     try {
       final results = await Future.wait([_repo.loadClubs(), _svc.load(uid)]);
       final clubs = results[0] as List<Club>;
@@ -168,9 +130,9 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<bool> _save() async {
-    final uid = _repo.currentUid;
+    final uid = LunchboxService.ownerUid();
     final d = _data;
-    if (uid == null || d == null) return false;
+    if (d == null) return false;
     try {
       await _svc.save(uid, d);
       return true;
@@ -222,8 +184,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   }
 
   Future<void> _addCustom() async {
-    final uid = _repo.currentUid;
-    if (uid == null) return;
+    final uid = LunchboxService.ownerUid();
     final v = await _addCustomDialog();
     if (v == null) return;
     final err = await _svc.addCustomTeam(uid, v.name, v.sched);
@@ -277,12 +238,10 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dctx),
-              child: Text(t('cancel')),
-            ),
-            TextButton(
+          actions: dialogButtons([
+            DialogBtn.ghost(t('cancel'), onPressed: () => Navigator.pop(dctx)),
+            DialogBtn.primary(
+              t('lb_add_btn'),
               onPressed: () {
                 final n = name.text.trim();
                 final s = sched.text.trim();
@@ -294,9 +253,8 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
                   Navigator.pop(dctx, (name: n, sched: s));
                 }
               },
-              child: Text(t('lb_add_btn')),
             ),
-          ],
+          ]),
         ),
       ),
     ).whenComplete(() {
@@ -341,7 +299,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
                   t('lunchbox_title'),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 19,
+                    fontSize: 20,
                     color: NurungjiColors.dark,
                   ),
                 ),
@@ -359,21 +317,23 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
               child: Center(child: CircularProgressIndicator()),
             )
           else ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                !_editing
-                    ? t('lb_edit_hint')
-                    : (_selectedSlot == null
-                          ? t('lb_reorder_hint')
-                          : t('lb_reorder_pick')),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: NurungjiColors.brown,
+            const SizedBox(height: 12),
+            // 옮기는 법은 편집할 때만(웹은 끌어서 옮기고, 앱은 두 칸을 차례로 누른다)
+            if (_editing)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  t(
+                    _selectedSlot == null
+                        ? 'lb_reorder_hint'
+                        : 'lb_reorder_pick',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: NurungjiColors.brown,
+                  ),
                 ),
               ),
-            ),
             _bentoGrid(),
             const SizedBox(height: 12),
             // 식단표 토글(웹 .diet-toggle-btn): 갈색 풀폭 버튼, 열림에 따라 라벨 전환
@@ -480,7 +440,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
     return BounceTap(
       onTap: _addCustom,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: const Color(0xFFFFFDE7),
           borderRadius: BorderRadius.circular(16),
@@ -513,7 +473,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
         _selectedSlot = null;
       }),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           // 흰 글자를 얹으므로 urgentInk(5.6:1). urgent 주황 위 흰 글자는 2.7:1.
           color: _editing ? NurungjiColors.urgentInk : Colors.white,
@@ -644,7 +604,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
               : (r.isCustom ? '🍙 ${r.name}' : r.name));
 
     final Color bg;
-    final Border border;
+    final Border? border;
     if (selected) {
       bg = const Color(0xFFFFECB3);
       border = Border.all(color: NurungjiColors.urgent, width: 2);
@@ -653,7 +613,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       border = Border.all(color: NurungjiColors.yellow, width: 2);
     } else {
       bg = const Color(0x80FFFDE7); // 옅은 아이보리
-      border = Border.all(color: const Color(0x59BCAAA4), width: 1.5);
+      border = null; // 점선은 아래 DashedBorder 가 그린다
     }
 
     return BounceTap(
@@ -661,80 +621,87 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       onTap: _editing
           ? () => _onSlotTap(i)
           : (filled ? () => _openTeamDetail(i) : null),
-      child: Container(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: border,
-          boxShadow: filled && !selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x0F5D4037),
-                    blurRadius: 8,
-                    offset: Offset(0, 3),
+      child: DashedBorder(
+        enabled: border == null, // 웹 .lb-cell.empty
+        radius: 16,
+        child: Container(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(16),
+            border: border,
+            boxShadow: filled && !selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x0F5D4037),
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Stack(
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                ]
-              : null,
-        ),
-        child: Stack(
-          children: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: filled ? 13 : 12, // 빈칸=웹 .lb-cell.empty 12px
-                    height: 1.4,
-                    fontWeight: filled ? FontWeight.w700 : FontWeight.w600,
-                    color: filled
-                        ? NurungjiColors.dark.withValues(
-                            alpha: hidden ? 0.6 : 1,
-                          )
-                        : const Color(0xFFBCAAA4),
-                  ),
-                ),
-              ),
-            ),
-            if (filled && signedIn && (_editing || hidden))
-              _friendEye(id, hidden),
-            if (filled && _editing)
-              Positioned(
-                top: 3,
-                right: 3,
-                child: Semantics(
-                  button: true,
-                  label: t('lb_remove'),
-                  child: GestureDetector(
-                    onTap: () => _removeSlot(i),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFF5252),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x66FF5252),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.close,
-                        size: 14,
-                        color: Colors.white,
-                      ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: filled ? 13 : 12, // 빈칸=웹 .lb-cell.empty 12px
+                      height: 1.4,
+                      fontWeight: filled ? FontWeight.w700 : FontWeight.w600,
+                      color: filled
+                          ? NurungjiColors.dark.withValues(
+                              alpha: hidden ? 0.6 : 1,
+                            )
+                          : const Color(0xFFBCAAA4),
                     ),
                   ),
                 ),
               ),
-          ],
+              if (filled && signedIn && (_editing || hidden))
+                _friendEye(id, hidden),
+              if (filled && _editing)
+                Positioned(
+                  top: 3,
+                  right: 3,
+                  child: Semantics(
+                    button: true,
+                    label: t('lb_remove'),
+                    child: GestureDetector(
+                      onTap: () => _removeSlot(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFF5252),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x66FF5252),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

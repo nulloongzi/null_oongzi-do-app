@@ -15,4 +15,7 @@
          설정 방법: android/secrets.properties.example 참고. -->
     <string name="naver_client_id">41TDNsngcV0J7W6ICtDj</string>
     <string name="naver_client_name">누룽지도</string>
+
+    <!-- 휴대폰 설정 > 알림에 보이는 이름. FCM 기본 채널 이름을 바꾼다. -->
+    <string name="fcm_fallback_notification_channel_label">답글 알림</string>
 </resources>

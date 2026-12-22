@@ -68,60 +68,81 @@ class DietGrid extends StatelessWidget {
     final rowH = (320.0 / totalHours).clamp(34.0, 70.0).toDouble();
     final contentH = totalHours * rowH;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _headerRow(),
-        SizedBox(
-          height: contentH,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _timeCol(displayStart, displayEnd, rowH),
-              for (final day in scheduleDays)
-                Expanded(
-                  child: _dayCol(day, all, displayStart, totalHours, rowH),
-                ),
-            ],
+    // 웹 .diet-plan-container: 흰 카드 + 베이지 머리 띠 + 갈색 밑줄
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xE6FFFFFF),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _headerRow(),
+          SizedBox(
+            height: contentH,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _timeCol(displayStart, displayEnd, rowH),
+                for (final day in scheduleDays)
+                  Expanded(
+                    child: _dayCol(day, all, displayStart, totalHours, rowH),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _headerRow() {
-    return Row(
-      children: [
-        const SizedBox(width: 36),
-        for (final d in scheduleDays)
-          Expanded(
-            child: Center(
-              child: Text(
-                i18nDay(d),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  color: NurungjiColors.dark,
+    return Container(
+      height: 30,
+      decoration: const BoxDecoration(
+        color: Color(0xFFD7CCC8),
+        border: Border(
+          bottom: BorderSide(color: NurungjiColors.brown, width: 2),
+        ),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 40),
+          for (final d in scheduleDays)
+            Expanded(
+              child: Center(
+                child: Text(
+                  i18nDay(d),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    color: NurungjiColors.dark,
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _timeCol(int start, int end, double rowH) {
-    return SizedBox(
-      width: 36,
+    return Container(
+      width: 40,
+      color: NurungjiColors.bg,
       child: Column(
         children: [
           for (int h = start; h < end; h++)
             SizedBox(
               height: rowH,
+              width: 40,
               child: Text(
                 getHourLabel(h),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 10,
+                  fontWeight: FontWeight.w700,
                   color: NurungjiColors.brown,
                 ),
               ),

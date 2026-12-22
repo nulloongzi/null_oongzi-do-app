@@ -33,18 +33,19 @@ void showShareMenu(
         borderRadius: BorderRadius.circular(NurungjiRadius.dialog),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 14),
               child: Text(
                 t('share_title'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 17,
+                  fontSize: 15,
                   color: NurungjiColors.dark,
                 ),
               ),
@@ -148,7 +149,15 @@ void showShareMenu(
             const SizedBox(height: 2),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(t('cancel')),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF999999),
+                textStyle: const TextStyle(
+                  fontFamily: 'Pretendard',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(t('share_close')),
             ),
           ],
         ),
@@ -164,16 +173,16 @@ Widget _menuButton({
   required VoidCallback onTap,
 }) {
   return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Material(
-      color: primary ? NurungjiColors.yellow : NurungjiColors.chipBg,
+      color: primary ? NurungjiColors.yellow : const Color(0xFFF7F5EF),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -192,7 +201,8 @@ Widget _menuButton({
                     hint,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: NurungjiColors.brown,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF7A5A14),
                     ),
                   ),
                 ),

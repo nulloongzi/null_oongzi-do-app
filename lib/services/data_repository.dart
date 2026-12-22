@@ -159,15 +159,17 @@ class DataRepository {
   ///
   /// 무로그인 신고가 요건이라 ensureUid()로 익명 uid를 확보한다 — 제3자는 신고하려고
   /// 로그인하지 않는다. 접수되면 Cloud Function(onReportCreated)이 운영자에게 알린다.
-  Future<void> createReport({
-    required String kind, // 'club' | 'pickup'
+  /// 돌려주는 값은 고객센터 접수증(support_service.dart)에 남길 문서 id 와 보낸 uid.
+  Future<({String id, String uid, bool guest})> createReport({
+    required String kind, // 'club' | 'pickup' | 'inquiry'
     required String targetId,
     required String targetName,
     required String reason,
     String detail = '',
+    String contact = '', // 답장받을 메일(선택)
   }) async {
     final uid = await ensureUid();
-    await _db.collection('reports').add({
+    final ref = await _db.collection('reports').add({
       'kind': kind,
       'target_id': targetId,
       'target_name': targetName.length > 120
@@ -178,7 +180,9 @@ class DataRepository {
       'reporter_uid': uid,
       'status': 'open',
       'created_at': FieldValue.serverTimestamp(),
+      if (contact.isNotEmpty) 'contact': contact,
     });
+    return (id: ref.id, uid: uid, guest: isAnonymous);
   }
 
   // 암호학적 난수 기반 12자 id (웹 registration.js generateId 포팅)

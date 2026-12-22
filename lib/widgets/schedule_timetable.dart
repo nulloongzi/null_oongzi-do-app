@@ -29,35 +29,31 @@ class ScheduleTimetable extends StatelessWidget {
     final contentH = totalHours * rowH;
     final todayIdx = DateTime.now().weekday - 1; // 월=0 .. 일=6
 
+    // 웹 .ft-container 와 같은 표: 베이지 머리 띠 + 갈색 밑줄, 크림 시간 칸, 옅은 노랑 블록.
     return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x14000000)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      // 테두리는 내용 위에 — 머리 띠·시간 칸 색이 모서리 선을 덮지 않게
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _headerRow(todayIdx),
-          const SizedBox(height: 2),
           SizedBox(
             height: contentH,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _timeCol(displayStart, displayEnd, rowH),
-                for (var i = 0; i < scheduleDays.length; i++)
-                  Expanded(
-                    child: _dayCol(
-                      scheduleDays[i],
-                      i == todayIdx,
-                      displayStart,
-                      totalHours,
-                      rowH,
-                    ),
-                  ),
+                for (final day in scheduleDays)
+                  Expanded(child: _dayCol(day, displayStart, totalHours, rowH)),
               ],
             ),
           ),
@@ -66,60 +62,73 @@ class ScheduleTimetable extends StatelessWidget {
     );
   }
 
-  Widget _headerRow(int todayIdx) {
-    return Row(
+  static const _line = Color(0xFFD7CCC8);
+  static const _soft = Color(0xFFEFEBE9);
+  static const _timeW = 48.0;
+
+  Widget _headerRow(int todayIdx) => Container(
+    height: 35,
+    decoration: const BoxDecoration(
+      color: _soft,
+      border: Border(bottom: BorderSide(color: NurungjiColors.brown, width: 2)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(width: 32),
+        Container(width: _timeW, color: NurungjiColors.bg),
         for (var i = 0; i < scheduleDays.length; i++)
           Expanded(
-            child: Center(
+            child: Container(
+              alignment: Alignment.center,
+              color: i == todayIdx ? NurungjiColors.today : null,
               child: Text(
                 i18nDay(scheduleDays[i]),
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: i == todayIdx ? FontWeight.w900 : FontWeight.w600,
-                  color: i == todayIdx ? accent : NurungjiColors.dark,
+                  fontSize: 11,
+                  fontWeight: i == todayIdx ? FontWeight.w800 : FontWeight.w700,
+                  color: i == todayIdx ? Colors.white : NurungjiColors.brown,
                 ),
               ),
             ),
           ),
       ],
-    );
-  }
+    ),
+  );
 
-  Widget _timeCol(int start, int end, double rowH) {
-    return SizedBox(
-      width: 32,
-      child: Column(
-        children: [
-          for (int h = start; h < end; h++)
-            SizedBox(
-              height: rowH,
-              child: Text(
-                getHourLabel(h),
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: NurungjiColors.brown,
-                ),
+  Widget _timeCol(int start, int end, double rowH) => Container(
+    width: _timeW,
+    decoration: const BoxDecoration(
+      color: NurungjiColors.bg,
+      border: Border(right: BorderSide(color: _line)),
+    ),
+    child: Column(
+      children: [
+        for (int h = start; h < end; h++)
+          Container(
+            height: rowH,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: _soft)),
+            ),
+            child: Text(
+              getHourLabel(h),
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: NurungjiColors.brown,
               ),
             ),
-        ],
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
 
-  Widget _dayCol(
-    String day,
-    bool isToday,
-    int displayStart,
-    int totalHours,
-    double rowH,
-  ) {
+  Widget _dayCol(String day, int displayStart, int totalHours, double rowH) {
     final dayEvents = events.where((e) => e.day == day).toList();
-    return Container(
-      decoration: BoxDecoration(
-        color: isToday ? accent.withValues(alpha: 0.08) : null,
-        border: const Border(left: BorderSide(color: Color(0x11000000))),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(right: BorderSide(color: _soft)),
       ),
       child: Stack(
         children: [
@@ -129,7 +138,9 @@ class ScheduleTimetable extends StatelessWidget {
                 Container(
                   height: rowH,
                   decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: Color(0x0D000000))),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFFF5F5F5)),
+                    ),
                   ),
                 ),
             ],
@@ -139,57 +150,41 @@ class ScheduleTimetable extends StatelessWidget {
               top: (e.start - displayStart) * rowH,
               left: 1,
               right: 1,
-              height: ((e.end - e.start) * rowH - 2)
+              height: ((e.end - e.start) * rowH - 1)
                   .clamp(16.0, 9999.0)
                   .toDouble(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                // 웹 #fullContent 블록: 시작·종료·길이 (12시간제)
-                child: Builder(
-                  builder: (_) {
-                    // 짧은 블록(<1h)은 시작만 — 오버플로 방지.
-                    final showEnd = (e.end - e.start) >= 1.0;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: showEnd
-                          ? MainAxisAlignment.spaceBetween
-                          : MainAxisAlignment.start,
-                      children: [
-                        Text(
-                          time12(e.start),
-                          style: const TextStyle(
-                            fontSize: 10,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800,
-                            color: NurungjiColors.dark,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                        ),
-                        if (showEnd)
-                          Text(
-                            '${time12(e.end)}\n(${durLabel(e.end - e.start)})',
-                            style: TextStyle(
-                              fontSize: 10,
-                              height: 1.15,
-                              fontWeight: FontWeight.w600,
-                              color: NurungjiColors.dark.withValues(alpha: 0.7),
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.clip,
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+              child: _block(e),
             ),
         ],
       ),
     );
   }
+
+  // 시작 ~ 끝 (길이). 좁은 칸이라 오전/오후와 시각을 두 줄로 나눈다(웹과 같음).
+  Widget _block(SchedEvent e) => Container(
+    padding: const EdgeInsets.only(left: 1),
+    decoration: BoxDecoration(
+      color: Color.lerp(Colors.white, accent, 0.24),
+      borderRadius: BorderRadius.circular(6),
+      border: Border(left: BorderSide(color: accent, width: 3)),
+    ),
+    alignment: Alignment.center,
+    // 짧은 운동은 다 못 들어간다 — 넘치면 줄여 그린다(글자 크기 설정이 커도 안 깨지게)
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        (e.end - e.start) >= 1.5
+            ? '${time12(e.start).replaceAll(' ', '\n')}\n~\n'
+                  '${time12(e.end).replaceAll(' ', '\n')}\n(${durLabel(e.end - e.start)})'
+            : time12(e.start).replaceAll(' ', '\n'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 10,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF3E2723),
+        ),
+      ),
+    ),
+  );
 }

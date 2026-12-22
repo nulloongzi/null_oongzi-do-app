@@ -1,5 +1,6 @@
 // club_form_screen.dart — 동호회(클럽) 등록/수정 폼. 웹 registration.js 포팅.
-// 로그인 필수(AuthGate가 보장). 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
+// 폼은 로그인 없이 열고, 제출할 때 로그인한다(웹 submitRegistration 로그인 게이트와 같음).
+// 로그인하면 쓴 내용 그대로 이어서 저장한다. 좌표는 지도 피커로 직접 선택(지오코딩 불필요).
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,6 +24,8 @@ import '../widgets/chip_select.dart';
 import '../widgets/map_picker.dart';
 import '../widgets/reel_editor.dart';
 import '../widgets/schedule_editor.dart';
+import 'login_screen.dart';
+import '../widgets/form_parts.dart';
 
 /// 캡처 시연용: 등록 폼을 밖에서 한 단계씩 진행시킨다.
 ///
@@ -85,6 +88,10 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   double? _lat;
   double? _lng;
+  // 좌표를 주소 검색으로 얻었는가(지도에서 직접 찍지 않음). 그렇다면 저장 전에
+  // 지도로 '여기가 맞나요?' 를 확인받는다(웹 needsConfirm). 같은 이름의 학교가 여럿이거나
+  // 장소 검색이 다른 동네를 집어도, 조용히 저장하면 아무도 모른다.
+  GeoResult? _unconfirmedGeo;
   bool _saving = false;
   bool _geocoding = false;
 
@@ -127,15 +134,15 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   }
 
   // 주소 → 좌표 (Cloud Function). 실패 시 지도 피커로 폴백 안내.
-  Future<void> _geocode() async {
+  Future<bool> _geocode() async {
     final addr = _address.text.trim();
     if (addr.isEmpty) {
       _snack(t('f_addr_empty'));
-      return;
+      return false;
     }
     setState(() => _geocoding = true);
     final r = await GeocodingService.geocode(addr);
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {
       _geocoding = false;
       if (r != null) {
@@ -147,6 +154,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         // 도로명으로 채운다(이후 직접 수정 가능).
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
         if (r.matchedByPlaceName && (r.roadAddress ?? '').isNotEmpty) {
           _address.text = r.roadAddress!;
         }
@@ -164,6 +172,17 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       _snack(t('f_addr_notfound'));
       await _pickLocation();
     }
+    return r != null;
+  }
+
+  /// 지도에서 찾기. 적어 둔 주소가 있으면 그 자리부터 보여 준다 — 예전엔 '주소로 검색'과
+  /// '지도에서' 두 버튼이었는데, 웹처럼 하나로 합쳤다.
+  Future<void> _findOnMap() async {
+    if (_lat == null && _address.text.trim().isNotEmpty) {
+      // 못 찾으면 _geocode 가 알리고 바로 지도를 연다
+      if (!await _geocode() || !mounted) return;
+    }
+    await _pickLocation();
   }
 
   // 웹 reg-target-chip data-val: 값은 한글 고정(필터·기존데이터 호환), 라벨만 한/영.
@@ -410,6 +429,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = result.$1;
         _lng = result.$2;
+        _unconfirmedGeo = null; // 지도에서 직접 찍었다 = 이미 확인함
       });
       // 웹 coord2Address 대응: 찍은 좌표의 주소를 자동으로 채운다(이후 수정 가능).
       // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
@@ -490,6 +510,17 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       );
     }
 
+    // 로그인 게이트(웹 submitRegistration 과 같음): 폼은 로그인 없이 쓰고, 제출할 때
+    // 로그인한다. 처음 온 사람이 폼도 보기 전에 로그인 화면에서 나가지 않게 하려는 것.
+    // 폼 시트는 로그인 화면 아래에 그대로 남아 있으니 쓴 내용은 사라지지 않고,
+    // 로그인하면 이 제출을 그대로 이어 간다. 검사를 먼저 하는 건 로그인까지 하고
+    // 나서야 빈칸 오류를 보는 일을 막기 위해서다.
+    if (_repo.currentUid == null) {
+      Track.event('registration_login_gate'); // 웹과 같은 이벤트 이름
+      await openLogin(context, hint: t('cf_login_hint'));
+      if (!mounted || _repo.currentUid == null) return; // 로그인 안 함 → 폼 유지
+    }
+
     setState(() => _saving = true);
     // 좌표 미확정이면 제출 시 주소 지오코딩 폴백(웹 registration.js:407-432).
     // 성공해도 주소는 사용자 입력값 그대로 저장(roadAddress로 교체하지 않음).
@@ -507,6 +538,39 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       setState(() {
         _lat = r.lat;
         _lng = r.lng;
+        _unconfirmedGeo = r;
+      });
+    }
+
+    // 찾은 위치를 보여 주고 확인받는다(웹 confirmLocationOnMap). 취소하면 폼으로
+    // 돌아가고(입력 그대로), 지도를 옮겼으면 옮긴 좌표를 쓴다.
+    final geo = _unconfirmedGeo;
+    if (geo != null) {
+      final matched = [
+        if ((geo.placeName ?? '').isNotEmpty)
+          tf('mp_matched_place', {'name': geo.placeName!}),
+        if ((geo.roadAddress ?? '').isNotEmpty)
+          tf('mp_matched_addr', {'addr': geo.roadAddress!}),
+      ].join(' · ');
+      final picked = await Navigator.push<(double, double)>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MapPickerScreen(
+            initial: NLatLng(_lat!, _lng!),
+            confirm: true,
+            matched: matched,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (picked == null) {
+        setState(() => _saving = false);
+        return;
+      }
+      setState(() {
+        _lat = picked.$1;
+        _lng = picked.$2;
+        _unconfirmedGeo = null;
       });
     }
 
@@ -581,178 +645,131 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SheetTitle(_isEdit ? t('cf_edit_title') : t('cf_title')),
-            _tipBanner(),
-            if (_formError != null) _errorBanner(_formError!),
-            _group(
-              t('cf_name'),
-              _input(_name, t('cf_name_hint'), error: _fieldErr['name']),
-            ),
-            _group(
-              t('cf_target'),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MultiChoiceChips(
-                    options: _targetOptions,
-                    selected: _targets,
-                    onChanged: (s) => setState(() {
-                      _targets
-                        ..clear()
-                        ..addAll(s);
-                      _fieldErr.remove('target');
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  _input(_targetNote, t('cf_target_note')),
-                ],
+    return FormSheetBody(
+      title: _isEdit ? t('cf_edit_title') : t('cf_title'),
+      children: [
+        _tipBanner(),
+        if (_formError != null) _errorBanner(_formError!),
+        _group(
+          t('cf_name'),
+          _input(_name, t('cf_name_hint'), error: _fieldErr['name']),
+        ),
+        _group(
+          t('cf_target'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MultiChoiceChips(
+                dense: true,
+                options: _targetOptions,
+                selected: _targets,
+                onChanged: (s) => setState(() {
+                  _targets
+                    ..clear()
+                    ..addAll(s);
+                  _fieldErr.remove('target');
+                }),
               ),
-              error: _fieldErr['target'],
-            ),
-            _group(
-              t('cf_addr'),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _addressRow(error: _fieldErr['address']),
-                  _areaOnlyRow(),
-                ],
+              const SizedBox(height: 8),
+              _input(_targetNote, t('cf_target_note')),
+            ],
+          ),
+          error: _fieldErr['target'],
+        ),
+        _group(
+          t('cf_addr'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _addressRow(error: _fieldErr['address']),
+              _areaOnlyRow(),
+            ],
+          ),
+        ),
+        // 선택 정보는 접기 섹션으로(체감 폼 길이 축소). 편집 시엔 펼쳐 시작.
+        Theme(
+          key: _optionalKey,
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            // 시연이 펼칠 때 key 가 바뀌어 initiallyExpanded 가 다시 먹는다.
+            key: ValueKey('cf_optional_${_demoOptionalOpen}_$_optionalErr'),
+            initiallyExpanded: _isEdit || _demoOptionalOpen || _optionalErr,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            title: Text(
+              t('cf_optional_summary'),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: NurungjiColors.brown,
+                fontSize: 14,
               ),
             ),
-            // 선택 정보는 접기 섹션으로(체감 폼 길이 축소). 편집 시엔 펼쳐 시작.
-            Theme(
-              key: _optionalKey,
-              data: Theme.of(
-                context,
-              ).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                // 시연이 펼칠 때 key 가 바뀌어 initiallyExpanded 가 다시 먹는다.
-                key: ValueKey('cf_optional_${_demoOptionalOpen}_$_optionalErr'),
-                initiallyExpanded: _isEdit || _demoOptionalOpen || _optionalErr,
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: EdgeInsets.zero,
-                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                title: Text(
-                  t('cf_optional_summary'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: NurungjiColors.brown,
-                    fontSize: 14,
+            children: [
+              const SizedBox(height: 8),
+              KeyedSubtree(
+                key: _schedKey,
+                child: _group(
+                  t('cf_sched'),
+                  ScheduleEditor(
+                    blocks: _blocks,
+                    onChanged: () => setState(() {}),
                   ),
                 ),
-                children: [
-                  const SizedBox(height: 8),
-                  KeyedSubtree(
-                    key: _schedKey,
-                    child: _group(
-                      t('cf_sched'),
-                      ScheduleEditor(
-                        blocks: _blocks,
-                        onChanged: () => setState(() {}),
-                      ),
-                    ),
-                  ),
-                  _group(
-                    t('cf_price'),
-                    _input(
-                      _price,
-                      t('cf_price_hint'),
-                      error: _fieldErr['price'],
-                    ),
-                  ),
-                  _group(
-                    t('cf_insta'),
-                    _input(
-                      _insta,
-                      t('cf_insta_hint'),
-                      error: _fieldErr['insta'],
-                    ),
-                  ),
-                  KeyedSubtree(
-                    key: _reelKey,
-                    child: _group(
-                      t('f_reel_label'),
-                      _reelsLocked
-                          ? const ReelsHiddenNotice()
-                          : ReelEditor(
-                              controllers: _reels,
-                              onChanged: () =>
-                                  setState(() => _fieldErr.remove('reels')),
-                            ),
-                      error: _fieldErr['reels'],
-                    ),
-                  ),
-                  _group(
-                    t('cf_link'),
-                    _input(
-                      _link,
-                      t('f_contact_hint'),
-                      error: _fieldErr['link'],
-                    ),
-                  ),
-                ],
               ),
-            ),
-            if (_isAdminUser && _isEdit)
               _group(
-                t('cf_owner_email'),
-                // 힌트에 현재 소유자 닉네임(웹 reg_owner_hint placeholder 대응)
-                _input(_ownerEmail, _ownerHint ?? t('cf_owner_email_hint')),
+                t('cf_price'),
+                _input(_price, t('cf_price_hint'), error: _fieldErr['price']),
               ),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              key: _submitKey,
-              onPressed: _saving ? null : _submit,
-              child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: NurungjiColors.dark,
-                      ),
-                    )
-                  : Text(_isEdit ? t('save') : t('cf_submit')),
-            ),
-          ],
+              _group(
+                t('cf_insta'),
+                _input(_insta, t('cf_insta_hint'), error: _fieldErr['insta']),
+              ),
+              KeyedSubtree(
+                key: _reelKey,
+                child: _group(
+                  t('f_reel_label'),
+                  _reelsLocked
+                      ? const ReelsHiddenNotice()
+                      : ReelEditor(
+                          controllers: _reels,
+                          onChanged: () =>
+                              setState(() => _fieldErr.remove('reels')),
+                        ),
+                  error: _fieldErr['reels'],
+                ),
+              ),
+              _group(
+                t('cf_link'),
+                _input(_link, t('f_contact_hint'), error: _fieldErr['link']),
+              ),
+            ],
+          ),
         ),
-      ),
+        if (_isAdminUser && _isEdit)
+          _group(
+            t('cf_owner_email'),
+            // 힌트에 현재 소유자 닉네임(웹 reg_owner_hint placeholder 대응)
+            _input(_ownerEmail, _ownerHint ?? t('cf_owner_email_hint')),
+          ),
+        const SizedBox(height: 8),
+        ElevatedButton(
+          key: _submitKey,
+          onPressed: _saving ? null : _submit,
+          style: formSubmitStyle,
+          child: _saving
+              ? const FormSubmitSpinner()
+              : Text(_isEdit ? t('save') : t('cf_submit')),
+        ),
+      ],
     );
   }
 
   // 장소별 개별 등록 안내 배너(웹 index.html:291-293 노란 tip 배너 대응)
-  Widget _tipBanner() {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0x1AFFC107), // rgba(255,193,7,.1)
-        border: const Border(
-          left: BorderSide(color: Color(0xFFFFC107), width: 3),
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        t('cf_tip'),
-        style: const TextStyle(
-          color: Color(0xFF555555),
-          fontSize: 13,
-          height: 1.4,
-        ),
-      ),
-    );
-  }
+  Widget _tipBanner() => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: FormTip(t('cf_tip')),
+  );
 
   // 인라인 에러 배너(웹 .reg-error 대응)
   Widget _errorBanner(String msg) {
@@ -779,26 +796,16 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   }
 
   // error: 칸이 아닌 묶음(대상 칩·릴스)의 오류 — 묶음 아래에 같은 모양으로 적는다
-  Widget _group(String label, Widget child, {String? error}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: error != null ? NurungjiColors.error : NurungjiColors.dark,
-            ),
+  Widget _group(String label, Widget child, {String? error}) => FormGroup(
+    label,
+    error == null
+        ? child
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [child, FieldErrorText(error)],
           ),
-          const SizedBox(height: 8),
-          child,
-          if (error != null) FieldErrorText(error),
-        ],
-      ),
-    );
-  }
+    invalid: error != null,
+  );
 
   Widget _input(TextEditingController c, String hint, {String? error}) {
     return TextField(
@@ -822,53 +829,54 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   // 대략적인 위치만 공개 — 주소칸 바로 아래. 여기 말고 '선택 정보' 안으로
   // 넣으면 접혀 있어서 못 보고 지나간다. 학교·공공 체육관을 빌려 쓰는 팀은
   // 정확한 핀이 그대로 민원이 되기 때문에, 등록하는 그 자리에서 보여야 한다.
-  Widget _areaOnlyRow() => Padding(
+  Widget _areaOnlyRow() => Container(
     key: _areaKey,
-    padding: const EdgeInsets.only(top: 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _areaOnly = !_areaOnly),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Checkbox(
-                  value: _areaOnly,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: (v) => setState(() => _areaOnly = v ?? false),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  t('reg_area_only'),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: NurungjiColors.brown,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_areaOnly)
-          Padding(
-            padding: const EdgeInsets.only(left: 32, top: 2),
-            child: Text(
-              t('reg_area_only_desc'),
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.45,
-                color: Color(0xFF888888),
+    margin: const EdgeInsets.only(top: 10),
+    decoration: BoxDecoration(
+      color: const Color(0x14FFC107), // 웹 .reg-loc-precision
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: InkWell(
+      onTap: () => setState(() => _areaOnly = !_areaOnly),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: Checkbox(
+                value: _areaOnly,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(() => _areaOnly = v ?? false),
               ),
             ),
-          ),
-      ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('reg_area_only'),
+                    style: formLabelStyle.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    t('reg_area_only_desc'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: Color(0xFF666666),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 
@@ -877,48 +885,59 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          controller: _address,
-          // 주소를 직접 고치면 이전 좌표 무효화(웹 동일) → 재검색/피커 유도
-          onChanged: (_) {
-            if (_lat != null || _fieldErr.containsKey('address')) {
-              setState(() {
-                _lat = null;
-                _lng = null;
-                _fieldErr.remove('address');
-              });
-            }
-          },
-          decoration: InputDecoration(
-            hintText: t('cf_addr_hint'),
-            errorText: error,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _geocoding ? null : _geocode,
-                icon: _geocoding
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _address,
+                  // 주소를 직접 고치면 이전 좌표 무효화(웹 동일) → 재검색/피커 유도
+                  onChanged: (_) {
+                    if (_lat != null || _fieldErr.containsKey('address')) {
+                      setState(() {
+                        _lat = null;
+                        _lng = null;
+                        _unconfirmedGeo = null;
+                        _fieldErr.remove('address');
+                      });
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: t('cf_addr_hint'),
+                    errorText: error,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              // 지도에서 찾기(웹 .reg 주소 칸 옆 버튼)
+              OutlinedButton(
+                onPressed: _geocoding ? null : _findOnMap,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: NurungjiColors.brown,
+                  minimumSize: const Size(0, 43),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NurungjiRadius.input),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Pretendard',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: _geocoding
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.search, size: 18),
-                label: Text(t('f_addr_search')),
+                    : Text(t('f_addr_map')),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pickLocation,
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: Text(t('f_addr_map')),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (picked)
           Padding(

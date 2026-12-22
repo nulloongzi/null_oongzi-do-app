@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_naver_map/flutter_naver_map.dart';
@@ -26,6 +28,7 @@ import '../services/region_match.dart';
 import '../services/schedule_parse.dart';
 import '../services/share_service.dart';
 import '../services/story_share.dart';
+import '../services/support_service.dart';
 import '../services/this_week.dart';
 import '../services/urgent.dart';
 import '../services/urgent_service.dart';
@@ -33,6 +36,9 @@ import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
+import 'support_sheet.dart';
+import '../widgets/guide_panel.dart';
+import '../widgets/map_top_bar.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -93,6 +99,8 @@ class _MapScreenState extends State<MapScreen> {
   bool _isAdmin = false; // 관리자(픽업 모더레이션 삭제)
   final _search = TextEditingController(); // 상단 검색바 (동호회=필터키워드 / 픽업=목록검색)
   final _deepLinks = DeepLinkService();
+  final List<StreamSubscription<Object?>> _replySubs = [];
+  int _replyTurn = 0;
   NOverlayImage? _clusterIcon; // 클러스터 노란 원 (런타임 생성)
   _ReelPeek? _reelPeek; // 마커 롱프레스 → 블러+릴스 미리보기(인스타 피드 꾹 누르기 느낌)
   DateTime? _lastBackPress; // 뒤로가기 2번 종료 판정
@@ -102,7 +110,9 @@ class _MapScreenState extends State<MapScreen> {
     super.initState();
     _load();
     _deepLinks.start(_handleDeepLink);
+    if (!kCaptureMode) _watchReplies();
     FriendsHub.instance.start(); // 밥친구: 로그인(익명 제외)하면 관계 구독 → 🍚 배지
+    LunchboxService.startGuestMerge(); // 로그인 전 담은 도시락 → 로그인하면 계정으로
     focusMapRequest.addListener(_onFocusMapRequest);
     clubsReloadRequest.addListener(_onClubsReloadRequest);
     _roomTimer = Timer.periodic(
@@ -126,6 +136,9 @@ class _MapScreenState extends State<MapScreen> {
     _roomTimer?.cancel();
     _search.dispose();
     _deepLinks.dispose();
+    for (final s in _replySubs) {
+      s.cancel();
+    }
     super.dispose();
   }
 
@@ -156,10 +169,10 @@ class _MapScreenState extends State<MapScreen> {
     keyword: _search.text,
   );
 
-  /// 픽업 목록 시트 FAB의 하단 여백 — peek(42%) 시트 윗변 바로 위에 등록/내위치 FAB.
-  /// (시트를 42% 위로 확장하면 불투명 시트가 FAB을 덮으므로 위치는 고정.)
+  /// 픽업 목록 시트 FAB의 하단 여백 — peek 시트 윗변 바로 위에 등록/내위치 FAB.
+  /// (시트를 peek 위로 확장하면 불투명 시트가 FAB을 덮으므로 위치는 고정.)
   double _pkFabBottom(BuildContext context) =>
-      MediaQuery.of(context).size.height * 0.42 + 14;
+      MediaQuery.of(context).size.height * kSheetPeekRatio + 14;
 
   // 📍 내 위치로 이동(추적 follow). 권한 거부 시 무시.
   Future<void> _moveToMe() async {
@@ -171,14 +184,61 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
+  // 신고·문의 답글: 푸시를 누르면 고객센터의 그 글로 간다. 푸시를 켜지 않은 사람도 앱을 열거나
+  // 로그인할 때마다 못 본 답이 있는지 확인해 알린다(웹 js/support-receipts.js 와 같음).
+  Future<void> _watchReplies() async {
+    void open(RemoteMessage m) {
+      final id = supportIdFromPush(m.data);
+      if (id != null && mounted) showSupportSheet(context, focusId: id);
+    }
+
+    _replySubs
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(open))
+      ..add(
+        FirebaseMessaging.onMessage.listen((m) {
+          if (supportIdFromPush(m.data) != null) _checkReplies();
+        }),
+      );
+    var opened = false;
+    try {
+      final first = await FirebaseMessaging.instance.getInitialMessage();
+      if (first != null) {
+        opened = true;
+        open(first);
+      }
+    } catch (e) {
+      debugPrint('푸시로 연 글 확인 실패: $e');
+    }
+    if (!mounted) return;
+    _replySubs.add(
+      FirebaseAuth.instance.authStateChanges().listen((_) {
+        // 푸시로 고객센터를 연 참이면 첫 확인은 건너뛴다
+        if (opened) {
+          opened = false;
+          return;
+        }
+        _checkReplies();
+      }),
+    );
+  }
+
+  Future<void> _checkReplies() async {
+    final turn = ++_replyTurn;
+    final uid = _repo.currentUid;
+    final service = SupportService();
+    final fresh = await service.unseenReplies(
+      member: uid != null && !_repo.isAnonymous,
+    );
+    // 확인하는 사이 계정이 바뀌었으면 앞 계정의 답은 버린다
+    if (fresh.isEmpty || !mounted || turn != _replyTurn) return;
+    await showReplyNotice(context, fresh, service: service);
+  }
+
   // 게스트 모드(A1): 로그인 필요한 액션 앞 공통 가드 — 로그인 화면 push 후 상태 갱신.
   Future<bool> _ensureLogin() async {
     if (_repo.currentUid != null) return true;
     _snack(t('login_required'));
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    await openLogin(context);
     if (!mounted || _repo.currentUid == null) return false;
     // 세션 중 로그인 → 관리자 상태 갱신
     _repo
@@ -192,7 +252,7 @@ class _MapScreenState extends State<MapScreen> {
 
   // 도시락/프로필: 풀스크린 라우트 대신 지도 위 모달 시트(웹 오버레이 동작 대응).
   Future<void> _openLunchbox() async {
-    if (!await _ensureLogin() || !mounted) return;
+    // 도시락은 로그인 없이도 연다(웹과 같음). 로그인 전엔 기기에 담고, 로그인하면 옮긴다.
     showLunchboxSheet(context);
   }
 
@@ -527,7 +587,7 @@ class _MapScreenState extends State<MapScreen> {
     final mapTop = mq.padding.top;
     final mapH = h - mapTop - mq.padding.bottom;
     const topChrome = 172.0; // 검색바+티커+탭(대략, SafeArea 기준 px)
-    final sheetTopInMap = h * 0.58 - mapTop; // 시트 peek(42%) 윗변
+    final sheetTopInMap = h * 0.58 - mapTop; // 시트 peek 윗변
     final pivotY = (((topChrome + sheetTopInMap) / 2) / mapH)
         .clamp(0.18, 0.5)
         .toDouble();
@@ -639,10 +699,7 @@ class _MapScreenState extends State<MapScreen> {
         _refreshMarkers();
         break;
       case 'login':
-        await Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        );
+        await openLogin(context);
         break;
       case 'detail':
         final c = pick();
@@ -694,11 +751,16 @@ class _MapScreenState extends State<MapScreen> {
         );
         break;
       case 'lunchbox':
-        // 로그인 게이트 우회(익명) + 데모 찜 1건 시드 → 빈 화면 방지.
+        // 데모 찜 1건 시드 → 빈 화면 방지. 도시락은 로그인 없이 열리므로 익명 로그인이
+        // 필요 없다 — 화면이 읽는 주인(ownerUid: 로그인 전이면 기기)과 같은 곳에 담는다.
         try {
-          final uid = await _repo.ensureUid();
           final c = pick();
-          if (c != null) await LunchboxService().addBookmark(uid, c.id);
+          if (c != null) {
+            await LunchboxService().addBookmark(
+              LunchboxService.ownerUid(),
+              c.id,
+            );
+          }
         } catch (_) {}
         if (mounted) showLunchboxSheet(context);
         break;
@@ -998,6 +1060,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     // 상세 패널은 라우트가 아니라 notifier 렌더 → popUntil 로 안 닫힌다(_closeOverlays 주석).
     detailPanel.value = null;
+    _setTopPanel(null);
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     await _hold(0.6);
   }
@@ -1358,7 +1421,7 @@ class _MapScreenState extends State<MapScreen> {
       }
       await _load();
     }
-    if (!await _hold(3.5, 'rm_strip')) return; // 검색창 아래 '여기 자리 있어요? · n곳'
+    if (!await _hold(3.5, 'rm_strip')) return; // 위쪽 한 줄 아래 자리 띠
     _openRoom();
     if (!await _hold(3.5, 'rm_sheet')) return; // 종류·날짜 칩 + 날짜별 목록
     // 종류 하나만 켠다 — 방금 올린 게스트 급구가 있으면 그것, 없으면 맛보기.
@@ -1571,6 +1634,10 @@ class _MapScreenState extends State<MapScreen> {
     await _formStepDone('area_only');
     if (!await _hold(4.5, 'ar_checked')) return; // 동네 범위·시군구까지·세부 위치 비공개
     _formStep('submit');
+    // 주소 검색으로 찾은 위치는 저장 전에 '여기가 맞나요?' 로 확인받는다(웹과 같음).
+    // 확인 지도가 뜰 시간을 두고 '네, 여기예요' 를 누른다.
+    if (!await _hold(2.5, 'ar_confirm')) return;
+    mapPickerDemoConfirm.value++;
     final created = await saved;
     if (!mounted) return;
     if (created == true) await _load();
@@ -1861,12 +1928,10 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _openRegister() async {
-    // 클럽 등록은 로그인 필수(웹과 동일). 픽업은 무로그인(익명) 허용.
-    // 측정 파리티(웹 registration_login_gate): 미로그인 상태로 등록 시도한 신호
-    if (_tab != 'pickup' && _repo.currentUid == null) {
-      Track.event('registration_login_gate');
-    }
-    if (_tab != 'pickup' && (!await _ensureLogin() || !mounted)) return;
+    // 팀 등록은 웹과 같이 폼부터 연다. 로그인은 제출할 때 폼이 요구하고,
+    // 로그인하면 쓴 내용 그대로 이어서 등록한다(club_form_screen _submit).
+    // 픽업은 무로그인(익명) 허용.
+    final wasLoggedIn = _repo.currentUid != null;
     // 현재 지도 중심을 피커 초기 위치로 (없으면 폼 기본값 사용)
     final cam = await _controller?.getCameraPosition();
     if (!mounted) return;
@@ -1875,6 +1940,15 @@ class _MapScreenState extends State<MapScreen> {
     final created = await (_tab == 'pickup'
         ? showPickupFormSheet(context, initialCenter: center)
         : showClubFormSheet(context, initialCenter: center));
+    // 폼 안에서 로그인했으면 관리자 상태를 갱신(_ensureLogin 과 같은 처리)
+    if (!wasLoggedIn && _repo.currentUid != null) {
+      _repo
+          .isAdmin()
+          .then((v) {
+            if (mounted && v != _isAdmin) setState(() => _isAdmin = v);
+          })
+          .catchError((_) {});
+    }
     if (created == true) await _load();
   }
 
@@ -1895,7 +1969,8 @@ class _MapScreenState extends State<MapScreen> {
       });
       setState(() {
         _filter = result;
-        _search.text = result.keyword; // 시트의 키워드 ↔ 상단 검색바 동기화
+        _search.text = result.keyword; // 시트의 키워드 ↔ 위쪽 검색 칸 동기화
+        _topPanel = null; // 걸러진 지도를 보여 준다
       });
       await _refreshMarkers();
       _fitToFilter();
@@ -1946,7 +2021,10 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final roomItems = _roomItems; // 🍚 여기 자리 있어요? — 입구 띠·아래 칸 자리 계산
+    final roomItems = _roomItems; // 🍚 여기 자리 있어요? — 자리 띠·아래 칸 자리 계산
+    final below =
+        topBarBottom(strip: _stripOn && roomItems.isNotEmpty) +
+        12; // 위쪽 줄 바로 아래 칸
     // 시스템 뒤로가기: 인앱 오버레이(릴스 피크 → 상세 패널 → 픽업 상세)를 먼저 닫고, 없을 때만 앱 종료.
     // (상세 패널·피크는 route가 아닌 Stack 오버레이라 처리 없인 back이 곧장 앱을 종료함)
     return PopScope(
@@ -1958,6 +2036,8 @@ class _MapScreenState extends State<MapScreen> {
         } else if (detailPanel.value != null) {
           // 내려가는 모션으로 닫는다(M01). 패널 상태가 없으면 바로 걷는다
           if (!closeDetailPanelAnimated()) detailPanel.value = null;
+        } else if (_topPanel != null) {
+          setState(() => _topPanel = null);
         } else if (_selectedSpot != null) {
           _closeSpot(); // 픽업 상세 → 목록으로(웹 '← 목록으로'와 같음)
         } else {
@@ -2014,66 +2094,52 @@ class _MapScreenState extends State<MapScreen> {
                 // 마커 꾹 누르기 → 배경 블러 + 릴스 미리보기(인스타 피드 느낌)
                 onMapLongTapped: _onMapLongTapped,
               ),
-              // 검색바 (design §2.1)
-              Positioned(top: 12, left: 15, right: 15, child: _searchBar()),
-              // 🍚 여기 자리 있어요? 입구 띠(두 탭 모두, 7일 안에 갈 곳이 있을 때만) —
-              // 검색바 바로 아래(우선 노출). 예전 급구 티커 자리.
-              if (roomItems.isNotEmpty)
-                Positioned(
-                  top: _roomTop,
-                  left: 15,
-                  right: 15,
-                  child: RoomStrip(items: roomItems, onTap: _openRoom),
-                ),
-              // 픽업 탭: 지역·레벨·공유 바
-              if (_tab == 'pickup')
-                Positioned(
-                  top: _pickupBarTop(roomItems),
-                  left: 0,
-                  right: 0,
-                  child: Center(child: _pickupToggle()),
-                ),
-              // 동호회/픽업 탭 — 위 띠·바 아래로 차례대로.
-              Positioned(
-                top: _tabPillTop(roomItems),
-                left: 0,
-                right: 0,
-                child: Center(child: _tabPill()),
-              ),
               // 검색·필터 결과 0 — 지도가 왜 비었는지 + '필터 지우기'(웹 #emptyResult, U13)
               if (_noFilterResult)
                 Positioned(
-                  top: _tabPillTop(roomItems) + 52,
+                  top: below,
                   left: 16,
                   right: 16,
                   child: Center(child: _emptyResult()),
                 ),
               // 플로팅 FAB (design §2.4): 좌(도시락/프로필) · 우(등록/내위치)
               // 픽업 탭: 도시락/프로필(로그인 기능)은 숨기고(웹 parity),
-              // 등록/내위치는 항상 노출하되 목록 시트 peek(42%) 위로 올린다.
+              // 등록/내위치는 항상 노출하되 목록 시트 peek 위로 올린다.
               if (_tab != 'pickup') ...[
                 Positioned(
                   left: 15,
                   bottom: 95,
-                  child: _fab('🍱', t('fab_lunchbox'), _openLunchbox),
+                  child: _fab(
+                    '🍱',
+                    t('fab_lunchbox'),
+                    _openLunchbox,
+                    emojiSize: 26,
+                  ),
                 ),
-                Positioned(left: 15, bottom: 30, child: _profileFab()),
+                Positioned(
+                  key: const ValueKey('profile_fab'),
+                  left: 15,
+                  bottom: 30,
+                  child: _profileFab(),
+                ),
               ] else
                 // 안치기: 픽업(번개) 탭에서만 여는 로컬 배치 도구. 로그인 불필요.
                 // 오른쪽 FAB과 같은 높이로 올려 목록 시트에 덮이지 않게 한다.
                 Positioned(
                   left: 15,
                   bottom: _pkFabBottom(context),
-                  child: _fab('🏐', t('ag_title'), _openAnchigi),
+                  child: _fab('🏐', t('ag_title'), _openAnchigi, emojiSize: 26),
                 ),
               Positioned(
                 right: 15,
-                bottom: _tab == 'pickup' ? _pkFabBottom(context) + 62 : 95,
+                bottom: _tab == 'pickup' ? _pkFabBottom(context) + 62 : 92,
                 child: _fab(
                   '📝',
                   t('fab_register'),
                   _openRegister,
                   bg: const Color(0xF2FAC710),
+                  emojiSize: 24,
+                  glow: true,
                 ),
               ), // 등록 = 브랜드 옐로
               Positioned(
@@ -2081,15 +2147,18 @@ class _MapScreenState extends State<MapScreen> {
                 bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
                 child: _fab('📍', t('fab_my_location'), _moveToMe),
               ),
+              // 위쪽 한 줄. 창이 펴져 있을 때만 픽업 목록 시트보다 위에 온다
+              if (_topPanel == null) _topBar(roomItems),
               // 픽업 목록: 지도·마커와 공존하는 드래그 시트. Align 기반이라 시트 위쪽
               // 터치는 지도로 통과되고, 드래그 상태는 위젯이 자체 관리(부드러움).
-              // FAB(먼저 그림)는 시트가 42% 위로 확장되면 단색 시트에 덮인다.
+              // FAB(먼저 그림)는 시트가 peek 위로 확장되면 단색 시트에 덮인다.
               if (_tab == 'pickup')
                 Positioned.fill(
                   child: PickupListSheet(
                     spots: _visibleSpots(),
                     onTap: _focusAndShowSpot,
                     onInstaTap: _openSpotInsta,
+                    header: _pickupHeader(),
                     detailId: _selectedSpot?.id,
                     detail: _selectedSpot == null
                         ? null
@@ -2104,8 +2173,9 @@ class _MapScreenState extends State<MapScreen> {
                     onBack: _closeSpot,
                   ),
                 ),
+              if (_topPanel != null) _topBar(roomItems),
               if (_error != null)
-                Positioned(bottom: 20, left: 90, right: 90, child: _errorBox()),
+                Positioned(bottom: 90, left: 90, right: 90, child: _errorBox()),
               // 상세 패널(비모달) — Stack의 일부라 상세에서 띄우는 모달(공유 등)이 그 위에 뜸.
               ValueListenableBuilder<Widget?>(
                 valueListenable: detailPanel,
@@ -2165,7 +2235,7 @@ class _MapScreenState extends State<MapScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: NurungjiColors.today,
+                    color: NurungjiColors.urgentInk,
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: const [
                       BoxShadow(
@@ -2213,6 +2283,8 @@ class _MapScreenState extends State<MapScreen> {
     Color? bg,
     double size = 50,
     double radius = NurungjiRadius.fab,
+    double emojiSize = 20,
+    bool glow = false, // 등록 버튼만: 옐로 그림자(웹 .fab-register)
     Widget? icon,
   }) {
     return Semantics(
@@ -2224,12 +2296,19 @@ class _MapScreenState extends State<MapScreen> {
           // 원이 아니라 웹 .fab-btn 과 같은 둥근 사각형(50/20).
           radius: BorderRadius.circular(radius),
           color: bg ?? const Color(0xD9FFFFFF),
+          shadowOverride: glow
+              ? const BoxShadow(
+                  color: Color(0x66FAC710),
+                  blurRadius: 20,
+                  offset: Offset(0, 6),
+                )
+              : null,
+          // 유리 테두리 1px 이 양쪽에 붙으니 안쪽을 그만큼 줄여 바깥이 딱 [size] 가 되게
           child: SizedBox(
-            width: size,
-            height: size,
+            width: size - 2,
+            height: size - 2,
             child: Center(
-              child:
-                  icon ?? Text(emoji, style: TextStyle(fontSize: size * 0.46)),
+              child: icon ?? Text(emoji, style: TextStyle(fontSize: emojiSize)),
             ),
           ),
         ),
@@ -2237,120 +2316,163 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  // 상단 검색바: 🔎 + 입력 + EN토글 + (동호회)필터 / (픽업)English-OK.
-  Widget _searchBar() {
+  // ── 위쪽 한 줄(웹 #topBar) ──
+  TopPanel? _topPanel; // 펴진 창
+  bool _stripOn = true; // 자리 띠 — 갈 곳이 있으면 처음부터 켜져 있다
+
+  Widget _topBar(List<ThisWeekItem> roomItems) => Positioned.fill(
+    key: const ValueKey('map_top_bar'), // 그리는 순서가 바뀌어도 움직임이 이어지게
+    child: MapTopBar(
+      open: _topPanel,
+      onOpen: _setTopPanel,
+      stripOn: _stripOn,
+      onStrip: (v) => setState(() => _stripOn = v),
+      places: thisWeekPlaceCount(roomItems),
+      strip: RoomStrip(items: roomItems, onTap: _openRoom),
+      tabs: MapTabPill(tab: _tab, onTab: _onTab),
+      searchDot:
+          _search.text.trim().isNotEmpty ||
+          (_tab == 'pickup' ? _pkEnglishOnly : !_filter.isEmpty),
+      loading: _loading,
+      panelBottom: _tab == 'pickup' ? 30 : 165,
+      panelBuilder: (_, p) => switch (p) {
+        TopPanel.help => const Padding(
+          padding: EdgeInsets.only(top: 18),
+          child: SupportSheet(),
+        ),
+        TopPanel.guide => GuidePanel(onGuide: _openGuide, onInsta: _openInsta),
+        TopPanel.room => RoomSheet(
+          items: roomItems,
+          onOpen: _openRoomItem,
+          onContact: _contactRoomItem,
+        ),
+        TopPanel.search => _searchPanel(),
+      },
+    ),
+  );
+
+  void _setTopPanel(TopPanel? p) {
+    if (_topPanel == p) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _topPanel = p);
+    if (p != null) Track.event('top_panel_open', {'panel': p.name});
+  }
+
+  // 검색 창: 입력 + (동호회) 필터 / (픽업) English OK + 언어.
+  Widget _searchPanel() {
     final isClubs = _tab == 'clubs';
-    return GlassSurface(
-      radius: BorderRadius.circular(20),
-      padding: const EdgeInsets.only(left: 12, right: 4),
-      child: Row(
+    OutlineInputBorder border(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NurungjiRadius.input),
+      borderSide: BorderSide(color: c, width: 2),
+    );
+    final style = FilledButton.styleFrom(
+      backgroundColor: NurungjiColors.chipBg,
+      foregroundColor: NurungjiColors.dark,
+      minimumSize: const Size(52, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NurungjiRadius.button),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: 'Pretendard',
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.search, size: 20, color: NurungjiColors.brown),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              controller: _search,
-              onChanged: _onSearch,
-              textInputAction: TextInputAction.search,
-              // 바깥(지도·마커·버튼) 탭 시 포커스 해제 → 키보드 내려가고,
-              // 다른 기능 다녀와도 키보드가 다시 올라오지 않음.
-              onTapOutside: (_) =>
-                  FocusManager.instance.primaryFocus?.unfocus(),
-              // 키보드 검색(돋보기) 버튼 → 키보드 닫기(검색은 입력 즉시 반영됨)
-              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false, // 전역 테마의 흰색 fill 제거 — 글래스 톤과 색 얼룩 방지
-                border: InputBorder.none,
-                hintText: t(_tab == 'pickup' ? 'pk_search_ph' : 'search_ph'),
-              ),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: NurungjiColors.dark,
-              ),
+          TextField(
+            controller: _search,
+            autofocus: true,
+            onChanged: _onSearch,
+            textInputAction: TextInputAction.search,
+            // 검색은 치는 대로 반영된다 — 키보드의 검색 버튼은 창을 닫고 지도를 보여 준다
+            onSubmitted: (_) => _setTopPanel(null),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.all(14),
+              enabledBorder: border(const Color(0xFFEADFCE)),
+              focusedBorder: border(NurungjiColors.yellow),
+              hintText: t(isClubs ? 'search_ph' : 'pk_search_ph'),
+            ),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: NurungjiColors.dark,
             ),
           ),
-          TextButton(
-            onPressed: toggleLang,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(34, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-            ),
-            child: Text(
-              isKo ? 'EN' : '한',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.brown,
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: isClubs
+                    ? FilledButton(
+                        onPressed: _openFilter,
+                        style: style,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(child: Text(t('tb_filter'), maxLines: 1)),
+                            if (!_filter.copyWith(keyword: '').isEmpty) ...[
+                              const SizedBox(width: 8),
+                              const CircleAvatar(
+                                radius: 4,
+                                backgroundColor: NurungjiColors.urgent,
+                              ),
+                            ],
+                          ],
+                        ),
+                      )
+                    : Semantics(
+                        selected: _pkEnglishOnly,
+                        child: FilledButton(
+                          onPressed: _toggleEnglishOnly,
+                          style: style.copyWith(
+                            backgroundColor: WidgetStatePropertyAll(
+                              _pkEnglishOnly
+                                  ? NurungjiColors.yellow
+                                  : NurungjiColors.chipBg,
+                            ),
+                          ),
+                          child: Text('🌐 ${t('english_only')}', maxLines: 1),
+                        ),
+                      ),
               ),
-            ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: toggleLang,
+                style: style,
+                child: Text(isKo ? 'EN' : '한'),
+              ),
+            ],
           ),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else if (isClubs)
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  onPressed: _openFilter,
-                  icon: Icon(
-                    Icons.tune,
-                    color: _filter.isEmpty
-                        ? NurungjiColors.brown
-                        : NurungjiColors.urgent,
-                  ),
-                  tooltip: t('search_filter'),
-                ),
-                if (!_filter.isEmpty)
-                  const Positioned(
-                    top: 8,
-                    right: 8,
-                    child: CircleAvatar(
-                      radius: 4,
-                      backgroundColor: NurungjiColors.urgent,
-                    ),
-                  ),
-              ],
-            )
-          else
-            IconButton(
-              onPressed: () {
-                setState(() => _pkEnglishOnly = !_pkEnglishOnly);
-                _refreshMarkers();
-                _trackPickupFilter();
-              },
-              icon: Icon(
-                Icons.language,
-                color: _pkEnglishOnly
-                    ? NurungjiColors.teal
-                    : NurungjiColors.brown,
-              ),
-              tooltip: t('english_only'),
-            ),
         ],
       ),
     );
   }
 
+  Future<void> _openGuide(Guide g) async {
+    Track.event('guide_open', {'no': g.no});
+    await launchUrl(
+      Uri.parse('https://www.instagram.com/reel/${g.reel}/'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  Future<void> _openInsta() async {
+    Track.event('insta_click', {'from': 'guide'});
+    await launchUrl(
+      Uri.parse('https://www.instagram.com/null_oongzi_do/'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
   // ── 🍚 여기 자리 있어요? ──
-  // 지도 위 칸들의 세로 자리: 검색바(12) → 자리 있어요 띠(48) → 픽업 바 → 탭 알약.
-  static const double _roomTop = 70;
-  static const double _roomStripStep = 56; // 띠 높이 48 + 간격 8
-  static const double _barStep = 52; // 픽업 바·탭 알약 한 칸
-
-  double _pickupBarTop(List<ThisWeekItem> room) =>
-      _roomTop + (room.isNotEmpty ? _roomStripStep : 0);
-
-  double _tabPillTop(List<ThisWeekItem> room) =>
-      _pickupBarTop(room) + (_tab == 'pickup' ? _barStep : 0);
-
   // 항목은 데이터가 바뀌거나 분이 바뀔 때만 다시 만든다(검색 글자마다 build 가 돈다).
   List<ThisWeekItem> _roomCache = const [];
   List<Club>? _roomClubs;
@@ -2379,17 +2501,11 @@ class _MapScreenState extends State<MapScreen> {
     if (!sameThisWeekItems(before, after)) setState(() {});
   }
 
-  void _openRoom() {
-    showRoomSheet(
-      context,
-      items: _roomItems,
-      onOpen: _openRoomItem,
-      onContact: _contactRoomItem,
-    );
-  }
+  void _openRoom() => _setTopPanel(TopPanel.room);
 
   // 줄 → 그 팀·크루 상세. 크루 상세는 픽업 목록 시트 안의 모드라 탭을 먼저 옮긴다.
   Future<void> _openRoomItem(ThisWeekItem e) async {
+    _setTopPanel(null);
     if (e.refType == 'club') {
       final c = _clubs.where((x) => x.id == e.refId).firstOrNull;
       if (c == null) return;
@@ -2412,54 +2528,6 @@ class _MapScreenState extends State<MapScreen> {
       final s = _spots.where((x) => x.id == e.refId).firstOrNull;
       if (s != null) openSpotPrimaryContact(s, via: kViaThisWeek);
     }
-  }
-
-  // 탭 pill (동호회 | 픽업) — 글래스.
-
-  // 동호회/픽업 — 큰 알약 안에 작은 알약 둘(숫자 없음).
-  Widget _tabPill() {
-    // 위아래 4 는 각 탭의 누르는 곳에 넣었다 — 보이는 모양은 같고 누르는 곳은 44(웹 .tab-btn::before 와 같음, U5)
-    return GlassSurface(
-      radius: BorderRadius.circular(22),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _tabBtn('🏐 ${t('clubs')}', 'clubs'),
-          const SizedBox(width: 4),
-          _tabBtn('📍 ${t('pickup')}', 'pickup'),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabBtn(String label, String key) {
-    final on = _tab == key;
-    return Semantics(
-      button: true,
-      selected: on,
-      child: BounceTap(
-        onTap: () => _onTab(key),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-              borderRadius: BorderRadius.circular(18), // 작은 알약
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                color: NurungjiColors.dark,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   // 글자를 칠 때마다 다시 그려지므로 스낵바 대신 떠 있는 안내(웹과 같은 방식)
@@ -2526,32 +2594,101 @@ class _MapScreenState extends State<MapScreen> {
     await _refreshMarkers();
   }
 
-  // 픽업 탭: 지역·레벨·공유 필터 바(목록은 상시 드래그 시트라 지도/목록 토글은 없앴다).
-  Widget _pickupToggle() {
-    return GlassSurface(
-      radius: BorderRadius.circular(22),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _regionMenu(),
-          _levelMenu(),
-          // 현재 필터 목록을 링크 하나로 — 외국인 DM 대응의 핵심 동선.
-          BounceTap(
-            onTap: _sharePickupList,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Icon(
-                Icons.ios_share,
-                size: 18,
-                color: NurungjiColors.brown,
+  // 픽업 목록 시트 머리(웹 .pl-header): 제목 + 공유 / 지역 · 레벨 · English OK.
+  Widget _pickupHeader() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t('pk_list_title'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: NurungjiColors.dark,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
+            // 현재 필터 목록을 링크 하나로 — 외국인 DM 대응의 핵심 동선.
+            BounceTap(
+              onTap: _sharePickupList,
+              child: _headerPill(t('pk_list_share')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // 좁은 화면·큰 글씨에서는 옆으로 흘린다(줄이 늘면 목록이 줄어든다)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _regionMenu(),
+              const SizedBox(width: 8),
+              _levelMenu(),
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                selected: _pkEnglishOnly,
+                child: BounceTap(
+                  onTap: _toggleEnglishOnly,
+                  child: _headerPill(
+                    t('english_ok'),
+                    bg: _pkEnglishOnly ? _englishBlue : Colors.white,
+                    fg: _pkEnglishOnly ? Colors.white : _englishBlue,
+                    border: _pkEnglishOnly
+                        ? _englishBlue
+                        : const Color(0xFFCDD8F0),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
+
+  static const _englishBlue = Color(0xFF2B50AA);
+
+  void _toggleEnglishOnly() {
+    setState(() => _pkEnglishOnly = !_pkEnglishOnly);
+    _refreshMarkers();
+    _trackPickupFilter();
   }
+
+  Widget _headerPill(
+    String label, {
+    Color bg = Colors.white,
+    Color fg = NurungjiColors.brown,
+    Color border = const Color(0xFFE6DDD2),
+    bool menu = false, // 고르는 칸이면 ▾
+  }) => Container(
+    padding: EdgeInsets.fromLTRB(10, 6, menu ? 4 : 10, 6),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(11),
+      border: Border.all(color: border),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.35,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
+        ),
+        if (menu) Icon(Icons.arrow_drop_down, size: 16, color: fg),
+      ],
+    ),
+  );
 
   // 지역 선택 — 칩 8개를 상단 바에 다 못 넣어 팝업 메뉴로.
   Widget _regionMenu() {
@@ -2568,24 +2705,9 @@ class _MapScreenState extends State<MapScreen> {
           (r) => PopupMenuItem(value: r, child: Text(i18nRegion(r))),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _pkRegion.isEmpty ? t('pk_region_all') : i18nRegion(_pkRegion),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: _pkRegion.isEmpty
-                    ? NurungjiColors.brown
-                    : NurungjiColors.teal,
-              ),
-            ),
-            Icon(Icons.arrow_drop_down, size: 18, color: NurungjiColors.brown),
-          ],
-        ),
+      child: _headerPill(
+        _pkRegion.isEmpty ? t('pk_region_all') : i18nRegion(_pkRegion),
+        menu: true,
       ),
     );
   }
@@ -2645,29 +2767,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label(_pkLevel),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: _pkLevel.isEmpty
-                    ? NurungjiColors.brown
-                    : NurungjiColors.teal,
-              ),
-            ),
-            const Icon(
-              Icons.arrow_drop_down,
-              size: 18,
-              color: NurungjiColors.brown,
-            ),
-          ],
-        ),
-      ),
+      child: _headerPill(label(_pkLevel), menu: true),
     );
   }
 

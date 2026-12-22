@@ -3,6 +3,7 @@
 // 진행 중에는 제공자별 반투명 테마 레이어(AuthLoadingLayer)로 상태를 보여준다 —
 // 카카오/네이버는 즉시, 구글/이메일은 800ms 이상 걸릴 때만(빠른 로그인 번쩍임 방지).
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -12,9 +13,28 @@ import '../services/profile_service.dart';
 import '../services/social_auth_service.dart';
 import '../theme.dart';
 import '../widgets/auth_loading_layer.dart';
+import '../widgets/center_popup.dart';
+import '../widgets/form_parts.dart';
+import '../widgets/google_g.dart';
+
+/// 로그인 팝업을 띄운다. 로그인했으면 true.
+/// 화면을 갈아끼우지 않고 웹처럼 지금 화면 위에 카드로 뜬다 — 등록 폼에서 열어도 쓰던 내용이 뒤에 남는다.
+Future<bool?> openLogin(BuildContext context, {String? hint}) =>
+    Navigator.of(context).push<bool>(
+      PageRouteBuilder<bool>(
+        opaque: false,
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, _, _) => LoginScreen(hint: hint),
+        transitionsBuilder: (_, anim, _, child) =>
+            FadeTransition(opacity: anim, child: child),
+      ),
+    );
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// 로그인 화면을 연 이유(예: 팀 등록 마무리). 있으면 부제 아래에 띄운다.
+  final String? hint;
+  const LoginScreen({super.key, this.hint});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -193,192 +213,176 @@ class _LoginScreenState extends State<LoginScreen> {
     required Color bg,
     required Color fg,
     required VoidCallback onTap,
-  }) {
-    final isLast = _lastProvider == providerKey;
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: _busy ? null : onTap,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-        child: Row(
-          children: [
-            icon,
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+  }) => _LoginButton(
+    bg: bg,
+    fg: fg,
+    fontSize: 15,
+    border: bg == Colors.white ? const Color(0x14000000) : bg,
+    onPressed: _busy ? null : onTap,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        icon,
+        const SizedBox(width: 12),
+        Flexible(child: Text(label)),
+        if (_lastProvider == providerKey)
+          Container(
+            margin: const EdgeInsets.only(left: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0x1F000000),
+              borderRadius: BorderRadius.circular(10),
             ),
-            if (isLast)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0x1F000000),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  t('login_last_used'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+            child: Text(
+              t('login_last_used'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  // 웹 .auth-input
+  InputDecoration _inputDeco(String hint) {
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NurungjiRadius.button),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return InputDecoration(
+      hintText: hint,
+      fillColor: const Color(0xCCFFFFFF),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      enabledBorder: border(const Color(0x338D6E63)),
+      focusedBorder: border(NurungjiColors.yellow, 2),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    const inputStyle = TextStyle(fontSize: 15, color: NurungjiColors.dark);
+    final size = MediaQuery.sizeOf(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8E1),
+      backgroundColor: Colors.transparent, // 뒤에 있던 화면(지도·폼)이 비친다
       body: Stack(
         children: [
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 로고(그림 둘레에 여백이 있어 크게 잡는다)
-                    Image.asset(
-                      'assets/logo-512.png',
-                      width: 120,
-                      height: 120,
-                      cacheWidth: (120 * MediaQuery.devicePixelRatioOf(context))
-                          .round(),
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t('brand'),
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF4E342E),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      t('login_subtitle'),
-                      style: const TextStyle(color: NurungjiColors.brown),
-                    ),
-                    const SizedBox(height: 28),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _error!,
-                          style: fieldErrorStyle, // 웹 .field-error 와 같은 색·크기
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    _providerBtn(
-                      providerKey: 'google',
-                      icon: const Icon(Icons.account_circle, size: 20),
-                      label: t('login_google'),
-                      bg: Colors.white,
-                      fg: const Color(0xFF4E342E),
-                      onTap: _googleSignIn,
-                    ),
-                    const SizedBox(height: 8),
-                    _providerBtn(
-                      providerKey: 'kakao',
-                      icon: const Text('💬', style: TextStyle(fontSize: 16)),
-                      label: t('login_kakao'),
-                      bg: const Color(0xFFFEE500),
-                      fg: const Color(0xFF191600),
-                      onTap: _kakaoSignIn,
-                    ),
-                    // 네이버: client secret 설정 전엔 버튼 숨김 (웹 hideUnconfigured 대응)
-                    if (kNaverLoginConfigured) ...[
-                      const SizedBox(height: 8),
-                      _providerBtn(
-                        providerKey: 'naver',
-                        icon: const Text(
-                          'N',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        label: t('login_naver'),
-                        bg: const Color(0xFF03C75A),
-                        fg: Colors.white,
-                        onTap: _naverSignIn,
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    TextField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        labelText: t('email'),
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _pw,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: t('password'),
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
+          CenterPopup(
+            onBarrierTap: _busy ? () {} : null,
+            child: SizedBox(
+              width: math.min(size.width * 0.85, 340),
+              child: GlassCard(
+                padding: EdgeInsets.zero,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 30,
+                  ),
+                  child: AutofillGroup(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _emailAuth(signUp: false),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFAC710),
-                              foregroundColor: const Color(0xFF4E342E),
+                        // 웹 .reg-login-hint: 왜 로그인하는지·쓴 내용이 남는다는 안내
+                        if (widget.hint != null) ...[
+                          FormTip(widget.hint!),
+                          const SizedBox(height: 14),
+                        ],
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              _error!,
+                              style:
+                                  fieldErrorStyle, // 웹 .field-error 와 같은 색·크기
+                              textAlign: TextAlign.center,
                             ),
-                            child: Text(t('sign_in')),
                           ),
+                        _providerBtn(
+                          providerKey: 'google',
+                          icon: const GoogleG(),
+                          label: t('login_google'),
+                          bg: Colors.white,
+                          fg: NurungjiColors.dark,
+                          onTap: _googleSignIn,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _emailAuth(signUp: true),
-                            child: Text(t('sign_up')),
+                        const SizedBox(height: 12),
+                        _providerBtn(
+                          providerKey: 'kakao',
+                          icon: const Text(
+                            '💬',
+                            style: TextStyle(fontSize: 17, height: 1),
                           ),
+                          label: t('login_kakao'),
+                          bg: const Color(0xFFFEE500),
+                          fg: const Color(0xFF191600),
+                          onTap: _kakaoSignIn,
+                        ),
+                        // 네이버: client secret 설정 전엔 버튼 숨김 (웹 hideUnconfigured 대응)
+                        if (kNaverLoginConfigured) ...[
+                          const SizedBox(height: 12),
+                          _providerBtn(
+                            providerKey: 'naver',
+                            icon: const Text(
+                              'N',
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 1,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            label: t('login_naver'),
+                            bg: const Color(0xFF03C75A),
+                            fg: Colors.white,
+                            onTap: _naverSignIn,
+                          ),
+                        ],
+                        const _OrDivider(),
+                        TextField(
+                          controller: _email,
+                          style: inputStyle,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: _inputDeco(t('email')),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _pw,
+                          style: inputStyle,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          decoration: _inputDeco(t('password')),
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LoginButton(
+                                bg: NurungjiColors.yellow,
+                                fg: NurungjiColors.dark,
+                                border: NurungjiColors.yellow,
+                                shadow: const Color(0x4DFAC710),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _emailAuth(signUp: false),
+                                child: Text(t('sign_in')),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _LoginButton(
+                                bg: const Color(0xE6FFFFFF),
+                                fg: NurungjiColors.dark,
+                                border: Colors.white,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _emailAuth(signUp: true),
+                                child: Text(t('sign_up')),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    // 게스트 모드: 로그인 없이 계속 둘러보기(push로 열렸을 때만)
-                    if (Navigator.of(context).canPop())
-                      Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => Navigator.of(context).pop(false),
-                          child: Text(
-                            t('login_later'),
-                            style: const TextStyle(color: NurungjiColors.brown),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -386,6 +390,82 @@ class _LoginScreenState extends State<LoginScreen> {
           // 진행 안내: 반투명 테마 레이어 (지도/로그인 화면이 비쳐 보임)
           if (_overlayVisible && _busyTheme != null)
             AuthLoadingLayer(theme: _busyTheme!, onCancel: _endBusy),
+        ],
+      ),
+    );
+  }
+}
+
+// 웹 .btn-google-login · .btn-auth 가 함께 쓰는 모양(모서리 14 · 안쪽 14 · 700).
+class _LoginButton extends StatelessWidget {
+  final Color bg;
+  final Color fg;
+  final Color border;
+  final Color shadow;
+  final double fontSize;
+  final VoidCallback? onPressed;
+  final Widget child;
+  const _LoginButton({
+    required this.bg,
+    required this.fg,
+    required this.border,
+    required this.onPressed,
+    required this.child,
+    this.shadow = const Color(0x0D5D4037),
+    this.fontSize = 14,
+  });
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(NurungjiRadius.button),
+      boxShadow: [
+        BoxShadow(color: shadow, blurRadius: 13, offset: const Offset(0, 4)),
+      ],
+    ),
+    child: ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        side: BorderSide(color: border),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: TextStyle(
+          fontFamily: 'Pretendard',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child: child,
+    ),
+  );
+}
+
+// '또는' 구분선(웹 .divider)
+class _OrDivider extends StatelessWidget {
+  const _OrDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    const line = Expanded(child: Divider(height: 1, color: Color(0x3384675D)));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Row(
+        children: [
+          line,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              t('login_or'),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: NurungjiColors.brown,
+              ),
+            ),
+          ),
+          line,
         ],
       ),
     );
