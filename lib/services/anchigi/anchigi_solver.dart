@@ -46,8 +46,11 @@ class SolveRequest {
   /// 경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜. 자유 편성에서만 쓴다.
   final List<String> gameKinds;
 
-  /// 소속 한 팀 묶기 '' · 'm' · 'all'. 자유 편성에서만 쓴다.
-  final String groupBind;
+  /// 9인제 자유 편성의 팀별 인원 [A, B]. 9 면 포메이션 그대로.
+  final List<int> teamSizes;
+
+  /// 자리에 없던 경기 수(id → 횟수). 늦게 왔거나 빠진 경기. 없으면 0.
+  final Map<String, int> missed;
 
   /// 확정한 경기까지 이어서 몇 경기째 쉬는 중인지(id → 횟수). 없으면 0.
   final Map<String, int> benchStreak;
@@ -67,7 +70,8 @@ class SolveRequest {
     required this.schedule,
     this.benchStreak = const {},
     this.gameKinds = const [],
-    this.groupBind = '',
+    this.teamSizes = const [kTeamSizeMax, kTeamSizeMax],
+    this.missed = const {},
   });
 }
 
@@ -79,6 +83,13 @@ RoundResult? solveRoundIsolate(SolveRequest req) =>
 class _Snap {
   int play;
   int bench;
+
+  /// 자리에 없던 경기 수.
+  int missed;
+
+  /// 출전 · 대기 몫 — 없던 경기를 남들 평균만큼 뛰고 쉰 것으로 친 값(_refreshAvg).
+  double load = 0;
+  double benchLoad = 0;
 
   /// 연달아 대기한 횟수. 앞 라운드에서 이어받고, 뛰면 0으로 돌아간다.
   int bstreak;
@@ -108,15 +119,16 @@ class _Snap {
     this.pin,
     this.restFirst = false,
     this.bstreak = 0,
+    this.missed = 0,
   });
 }
 
 /// 스냅샷 전체(원본 sc + sc.__avgPlay).
 class _Sc {
   final Map<String, _Snap> byId;
-  double avgPlay;
+  double avgPlay = 0;
 
-  _Sc(this.byId, this.avgPlay);
+  _Sc(this.byId);
 }
 
 /// 채워야 할 자리 하나.
@@ -159,7 +171,7 @@ class _Assign {
   });
 }
 
-/// 이번 경기의 성별 · 소속 규칙(자유 편성 전용).
+/// 이번 경기의 성별 규칙(자유 편성 전용).
 class _Rule {
   /// 먼저 채울 성별 'm' | 'f'. 없으면 빈 문자열.
   final String kind;
@@ -170,22 +182,9 @@ class _Rule {
   /// 먼저 채울 성별의 팀당 최대 인원(양 팀 같은 수). null 이면 맞추지 않는다.
   final int? cap;
 
-  /// 같은 소속은 같은 팀.
-  final bool bind;
-
-  const _Rule({
-    this.kind = '',
-    this.must = const {},
-    this.cap,
-    this.bind = false,
-  });
+  const _Rule({this.kind = '', this.must = const {}, this.cap});
 
   bool isKind(AnchigiPlayer p) => kind.isNotEmpty && p.gender == kind;
-
-  /// 남자겜 · 여자겜에서는 먼저 채우는 성별만 묶는다 — 다른 성별 소속원은
-  /// 꽉 찬 소속 팀 대신 상대 팀 빈자리를 채울 수 있어야 계속 쉬지 않는다.
-  bool binds(AnchigiPlayer p) =>
-      bind && p.group != null && (kind.isEmpty || p.gender == kind);
 }
 
 class AnchigiSolver {
@@ -203,7 +202,8 @@ class AnchigiSolver {
   final AnchigiSchedule schedule;
   final Map<String, int> benchStreak;
   final List<String> gameKinds;
-  final String groupBind;
+  final List<int> teamSizes;
+  final Map<String, int> missed;
   final Random _rnd = Random();
 
   /// 이번 뽑기에서 실제로 쓴 비주 예산(완화 여부 판단용).
@@ -216,7 +216,7 @@ class AnchigiSolver {
   bool pinsRelaxed = false;
   bool abcFellBack = false;
 
-  /// 지금 푸는 경기의 성별 · 소속 규칙. 없으면 null.
+  /// 지금 푸는 경기의 성별 규칙. 없으면 null.
   _Rule? _rule;
 
   /// ABC 모드 코어 배정 결과(원본의 p.core 대체).
@@ -237,7 +237,8 @@ class AnchigiSolver {
       schedule = req.schedule,
       benchStreak = req.benchStreak,
       gameKinds = req.gameKinds,
-      groupBind = req.groupBind {
+      teamSizes = req.teamSizes,
+      missed = req.missed {
     // 자리 판정이 종목을 따라가도록 맞춰 둔다(스토어가 이미 맞췄어도 안전하게).
     for (final p in present) {
       p.sport = sport;
@@ -271,6 +272,26 @@ class AnchigiSolver {
     return s;
   }
 
+  /// 이 팀(0 · 1)이 쓸 구성. 9인제 자유 편성에서 인원을 줄였을 때만 두 팀이 달라진다.
+  /// 속공은 고른 포메이션의 속공 수를 넘기지 않는다.
+  List<AnchigiTemplate> _tplsFor(int team) {
+    final n = teamSizes[team];
+    if (sport != 'v9' || mode != 'free' || n >= kTeamSizeMax) return _tpls();
+    int quicks(AnchigiTemplate t) =>
+        t.slots.where((s) => s.role == 'QK').length;
+    final maxQ = _tpls().map(quicks).reduce(max);
+    return [
+      for (final t in kSmallTemplates)
+        if (t.size == n && quicks(t) <= maxQ) t,
+    ];
+  }
+
+  /// 이 팀의 가장 적은 · 많은 인원.
+  (int, int) _teamSpan(int team) {
+    final z = _tplsFor(team).map((t) => t.size);
+    return (z.reduce(min), z.reduce(max));
+  }
+
   List<AnchigiTemplate> _tplsOfSize(int sz) =>
       _tpls().where((t) => t.size == sz).toList();
 
@@ -295,7 +316,6 @@ class AnchigiSolver {
 
   _Sc _snapshot(List<AnchigiPlayer> pool) {
     final by = <String, _Snap>{};
-    var sum = 0.0;
     for (final p in pool) {
       final s = _st(p.id);
       by[p.id] = _Snap(
@@ -308,10 +328,12 @@ class AnchigiSolver {
         pin: _pinsOn ? p.pinned : null,
         restFirst: p.restFirst,
         bstreak: benchStreak[p.id] ?? 0,
+        missed: missed[p.id] ?? 0,
       );
-      sum += s.play;
     }
-    return _Sc(by, pool.isEmpty ? 0 : sum / pool.length);
+    final sc = _Sc(by);
+    _refreshAvg(sc);
+    return sc;
   }
 
   /// 이 경기에서 ☕ 쉬기를 바라는 사람 표시 — 라운드의 첫 경기만.
@@ -335,15 +357,26 @@ class AnchigiSolver {
     return c * _f.mateW;
   }
 
-  /// 라운드 안에서 경기가 끝날 때마다 평균 출전을 다시 계산.
+  /// 경기가 끝날 때마다 출전 몫(load)과 그 평균을 다시 잰다.
+  /// 출전은 총 경기 수가 아니라 '있었던 경기 중 뛴 비율'로 맞춘다. 없던 경기는 남들이
+  /// 평균 뛴 만큼 이미 뛴 것으로 쳐서, 늦게 온 사람이 남은 경기에 몰려 들어가지 않게
+  /// 한다. (웹과 같음)
   void _refreshAvg(_Sc sc) {
     if (sc.byId.isEmpty) {
       sc.avgPlay = 0;
       return;
     }
+    var play = 0, seen = 0;
+    for (final s in sc.byId.values) {
+      play += s.play;
+      seen += s.play + s.bench;
+    }
+    final rate = seen == 0 ? 0.0 : play / seen;
     var sum = 0.0;
     for (final s in sc.byId.values) {
-      sum += s.play;
+      s.load = s.play + s.missed * rate;
+      s.benchLoad = s.bench + s.missed * (1 - rate);
+      sum += s.load;
     }
     sc.avgPlay = sum / sc.byId.length;
   }
@@ -380,7 +413,7 @@ class AnchigiSolver {
   ]) {
     final s = sc.byId[id]!;
     final f = _f;
-    var c = s.play * f.playW;
+    var c = s.load * f.playW;
     // 적합도: 주 자리면 0, 가능이면 fitW, 도전이면 2×fitW.
     c += (2 - (s.fit[pos] ?? 0)) * f.fitW;
     // 포지션 선택지가 적은 사람일수록 비용이 낮아 먼저 자리를 잡는다.
@@ -402,17 +435,17 @@ class AnchigiSolver {
     }
     if (pos == _setterKey &&
         nOpt == 1 &&
-        s.play >= sc.avgPlay + kSetterOveruseN) {
+        s.load >= sc.avgPlay + kSetterOveruseN) {
       // 세터 전용인데 많이 뛰었으면 다른 사람이 세터를 볼 여지를 준다.
-      c += (s.play - sc.avgPlay) * 3.0;
+      c += (s.load - sc.avgPlay) * 3.0;
     }
     return c;
   }
 
   double _benchCost(String id, _Sc sc, double avgPlay) {
     final s = sc.byId[id]!;
-    return (avgPlay - s.play) * 3.5 +
-        s.bench * 4.0 +
+    return (avgPlay - s.load) * 3.5 +
+        s.benchLoad * 4.0 +
         s.bstreak * kBenchStreakPenalty +
         (s.early ? kEarlyBenchPenalty : 0.0) +
         (s.pin != null ? kPinSlotBonus : 0.0) -
@@ -474,7 +507,7 @@ class AnchigiSolver {
     // slotCost의 sc.avgPlay(라운드 단위)와는 다른 값이며 원본도 그렇다.
     var avg = 0.0;
     for (final q in pool) {
-      avg += sc.byId[q.id]!.play;
+      avg += sc.byId[q.id]!.load;
     }
     if (pool.isNotEmpty) avg /= pool.length;
     for (final b in bench) {
@@ -603,19 +636,27 @@ class AnchigiSolver {
       }
     }
 
-    // 성별 · 소속 규칙의 진행 상황.
+    // 자유 편성의 팀 고정 — A · B 만 있다. C 로 지정한 사람은 여기서는 자동이다
+    // (A · B · C 고정에서는 코어를 나눌 때 이미 지켰다).
+    final teamPin = <String, int>{};
+    if (slots.first.allow == null) {
+      for (final p in pool) {
+        final tm = _pinTeamOf(p);
+        if (tm == 0 || tm == 1) teamPin[p.id] = tm!;
+      }
+    }
+
+    // 성별 규칙의 진행 상황.
     final rule = _rule;
     final kindCnt = [0, 0]; // 팀별로 넣은 먼저 채울 성별 인원
     var mustLeft = 0; // 아직 못 넣은 '반드시 출전' 인원
-    final groupMust = <String, int>{}; // 그중 소속별로 남은 인원
-    final groupAt = <String, ({int team, int n})>{}; // 소속이 자리 잡은 팀
+    final teamMust = [0, 0]; // 그중 팀을 고정해 둔 인원
     if (rule != null) {
       for (final p in pool) {
         if (!rule.must.contains(p.id)) continue;
         mustLeft++;
-        if (rule.binds(p)) {
-          groupMust[p.group!] = (groupMust[p.group!] ?? 0) + 1;
-        }
+        final tm = teamPin[p.id];
+        if (tm != null) teamMust[tm]++;
       }
     }
 
@@ -623,17 +664,9 @@ class AnchigiSolver {
     void onAssign(AnchigiPlayer p, int tm, int d) {
       if (rule == null) return;
       if (rule.isKind(p)) kindCnt[tm] += d;
-      final must = rule.must.contains(p.id);
-      if (must) mustLeft -= d;
-      final group = p.group;
-      if (group == null || !rule.binds(p)) return;
-      if (must) groupMust[group] = (groupMust[group] ?? 0) - d;
-      final n = (groupAt[group]?.n ?? 0) + d;
-      if (n == 0) {
-        groupAt.remove(group);
-      } else {
-        groupAt[group] = (team: tm, n: n);
-      }
+      if (!rule.must.contains(p.id)) return;
+      mustLeft -= d;
+      if (teamPin.containsKey(p.id)) teamMust[tm] -= d;
     }
 
     /// 남은 자리로는 규칙을 지킬 수 없는지(가지치기).
@@ -644,9 +677,7 @@ class AnchigiSolver {
       if (cap != null && mustLeft > 2 * cap - kindCnt[0] - kindCnt[1]) {
         return true;
       }
-      return groupAt.entries.any(
-        (e) => (groupMust[e.key] ?? 0) > left[e.value.team],
-      );
+      return teamMust[0] > left[0] || teamMust[1] > left[1];
     }
 
     bool ok(AnchigiPlayer p, _Slot sl) {
@@ -655,17 +686,13 @@ class AnchigiSolver {
       if (sl.allow != null && !sl.allow!.contains(_coreOf[p.id])) return false;
       if (must != null && must[1 - sl.team].contains(p.id)) return false;
       if (gate != null && !gate(p, sl, size[sl.team])) return false;
-      // 먼저 채울 성별은 양 팀 같은 수 · 같은 소속은 같은 팀.
-      if (rule != null) {
-        final cap = rule.cap;
-        if (cap != null && rule.isKind(p) && kindCnt[sl.team] >= cap) {
-          return false;
-        }
-        if (rule.binds(p)) {
-          final at = groupAt[p.group!];
-          if (at != null && at.team != sl.team) return false;
-        }
+      // 먼저 채울 성별은 양 팀 같은 수 · 팀을 고정한 사람은 그 팀에만.
+      final cap = rule?.cap;
+      if (cap != null && rule!.isKind(p) && kindCnt[sl.team] >= cap) {
+        return false;
       }
+      final tp = teamPin[p.id];
+      if (tp != null && tp != sl.team) return false;
       // 고정(📌)한 사람은 고정한 자리에만 선다.
       final pn = sc.byId[p.id]?.pin;
       if (pn != null && pn != sl.pos) return false;
@@ -847,17 +874,13 @@ class AnchigiSolver {
     int t, {
     bool restC = true,
   }) {
-    var avgP = 0.0;
-    for (final p in pool) {
-      avgP += _st(p.id).play;
-    }
-    if (pool.isNotEmpty) avgP /= pool.length;
+    final sc0 = _snapshot(pool);
 
     bool overusedSetter(AnchigiPlayer p) {
       final ps = p.pos;
       return ps.length == 1 &&
           ps[0] == _setterKey &&
-          _st(p.id).play >= avgP + kSetterOveruseN;
+          sc0.byId[p.id]!.load >= sc0.avgPlay + kSetterOveruseN;
     }
 
     // 유연성이 낮은 사람부터 배정해야 자리가 막히지 않는다.
@@ -1050,38 +1073,41 @@ class AnchigiSolver {
     };
   }
 
-  /// 성별 · 소속 규칙을 걸고 푼다. 안 되면 묶기 → 성별 순으로 풀고 그 사실을 남긴다.
+  /// 성별 규칙을 걸고 푼다. 안 되면 양 팀 같은 수 → 성별 순으로 푼다.
   GameResult? _solveGameRules(List<AnchigiPlayer> pool, _Sc sc, int gi) {
     final k = gi < gameKinds.length ? gameKinds[gi] : '';
     final kind = k == 'm' || k == 'f' ? k : '';
-    final bind =
-        (groupBind == 'all' || (groupBind == 'm' && kind == 'm')) &&
-        pool.any((p) => p.group != null);
-    if (kind.isEmpty && !bind) return _solveGameFree(pool, sc, 0);
+    if (kind.isEmpty) return _solveGameFree(pool, sc, 0);
 
-    final seats = _tpls().map((t) => 2 * t.size).reduce(max);
+    final (_, bigA) = _teamSpan(0);
+    final (_, bigB) = _teamSpan(1);
+    final seats = bigA + bigB;
     final first = pool.where((p) => p.gender == kind).toList();
-
-    _Rule ruleFor(bool useGender, bool useBind) {
-      if (!useGender || kind.isEmpty) return _Rule(bind: useBind);
-      return _Rule(
-        kind: kind,
-        bind: useBind,
-        // 양 팀 같은 수(홀수면 1명 차이). 묶기를 켠 경기는 묶기가 먼저다.
-        cap: useBind ? null : (min(first.length, seats) + 1) ~/ 2,
-        must: first.length <= seats ? {for (final p in first) p.id} : const {},
-      );
-    }
+    final on = min(first.length, seats);
+    // 양 팀 같은 수(홀수면 1명 차이). 한 팀이 작아 다 못 받으면 나머지는 큰 팀으로.
+    final int cap = max((on + 1) ~/ 2, on - min(bigA, bigB));
+    final pinned = [
+      for (final tm in const [0, 1])
+        first.where((p) => _pinTeamOf(p) == tm).length,
+    ];
 
     final steps = [
-      (gender: true, bind: bind, relaxed: ''),
-      if (bind) (gender: true, bind: false, relaxed: 'bind'),
-      if (kind.isNotEmpty) (gender: false, bind: false, relaxed: 'gender'),
+      // 팀을 고정한 사람이 많으면 같은 수로는 못 나눈다(9명을 한 팀에 묶어 둔 날 등).
+      // 진행하는 사람이 지정한 팀이 먼저라 수 맞추기만 조용히 푼다.
+      if (pinned.reduce(max) <= cap) (gender: true, even: true, relaxed: ''),
+      if (pinned.any((n) => n > 0)) (gender: true, even: false, relaxed: ''),
+      (gender: false, even: false, relaxed: 'gender'),
     ];
     for (final st in steps) {
       // 먼저 채울 성별이 자리보다 많으면 다른 성별은 이 경기에 서지 않는다.
-      final only = st.gender && kind.isNotEmpty && first.length > seats;
-      _rule = ruleFor(st.gender, st.bind);
+      final only = st.gender && first.length > seats;
+      _rule = st.gender
+          ? _Rule(
+              kind: kind,
+              cap: st.even ? cap : null,
+              must: only ? const {} : {for (final p in first) p.id},
+            )
+          : null;
       final GameResult? g;
       try {
         g = _solveGameFree(only ? first : pool, sc, 0);
@@ -1108,7 +1134,13 @@ class AnchigiSolver {
   }
 
   GameResult? _solveGameFree(List<AnchigiPlayer> pool, _Sc sc, int tries) {
-    final opts = _tpls();
+    final optsA = _tplsFor(0), optsB = _tplsFor(1);
+    // 이 두 구성을 붙이면 비는 자리 수. 채울 수 없는 조합은 탐색하지 않는다 —
+    // 끝까지 뒤져야 안 된다는 걸 알게 되어 여기서 시간을 다 쓴다.
+    final gapOf = [
+      for (final a in optsA)
+        [for (final b in optsB) _emptyAllowance(pool, _mkSlots(a, b))],
+    ];
     GameResult? probe;
     var bud = _budStart;
     var allow = 0;
@@ -1116,13 +1148,11 @@ class AnchigiSolver {
     // 2차에서 모자란 자리를 비워 둔 배치를 허용한다.
     for (var pass = 0; pass < 2 && probe == null; pass++) {
       for (bud = _budStart; bud <= kMaxBudget && probe == null; bud++) {
-        for (var i = 0; i < opts.length && probe == null; i++) {
-          for (var j = 0; j < opts.length && probe == null; j++) {
-            if (pass == 0 && opts[i].size + opts[j].size > pool.length) {
-              continue;
-            }
-            final sl = _mkSlots(opts[i], opts[j]);
-            allow = pass == 0 ? 0 : _emptyAllowance(pool, sl);
+        for (var i = 0; i < optsA.length && probe == null; i++) {
+          for (var j = 0; j < optsB.length && probe == null; j++) {
+            if (pass == 0 && gapOf[i][j] > 0) continue;
+            final sl = _mkSlots(optsA[i], optsB[j]);
+            allow = gapOf[i][j];
             final as = _search(pool, sc, sl, null, 20000, bud, allow);
             if (as != null) {
               probe = _finish(
@@ -1130,7 +1160,7 @@ class AnchigiSolver {
                 sc,
                 as,
                 ['A', 'B'],
-                [opts[i].id, opts[j].id],
+                [optsA[i].id, optsB[j].id],
               );
               usedBudget = bud;
             }
@@ -1144,19 +1174,11 @@ class AnchigiSolver {
     var best = probe;
     final n = tries == 0 ? 60 : tries;
     for (var i = 0; i < n; i++) {
-      final a = opts[_rnd.nextInt(opts.length)];
-      final b = opts[_rnd.nextInt(opts.length)];
+      final ai = _rnd.nextInt(optsA.length), bi = _rnd.nextInt(optsB.length);
+      if (allow == 0 && gapOf[ai][bi] > 0) continue;
+      final a = optsA[ai], b = optsB[bi];
       final sl = _mkSlots(a, b);
-      if (allow == 0 && a.size + b.size > pool.length) continue;
-      final as = _search(
-        pool,
-        sc,
-        sl,
-        null,
-        3000,
-        bud,
-        allow == 0 ? 0 : _emptyAllowance(pool, sl),
-      );
+      final as = _search(pool, sc, sl, null, 3000, bud, gapOf[ai][bi]);
       if (as == null) continue;
       final r = _finish(pool, sc, as, ['A', 'B'], [a.id, b.id]);
       if (r.cost < best.cost) best = r;
@@ -1190,6 +1212,9 @@ class AnchigiSolver {
       final snap = sc.byId[b.id]!;
       snap.bench++;
       snap.bstreak++;
+    }
+    for (final x in g.left) {
+      sc.byId[x.id]?.missed++;
     }
     _refreshAvg(sc);
   }
@@ -1246,7 +1271,7 @@ class AnchigiSolver {
         ),
       );
 
-      _applyGame(sc, g);
+      _applyGame(sc, games.last);
     }
     return games;
   }
@@ -1334,7 +1359,7 @@ class AnchigiSolver {
         ),
       );
 
-      _applyGame(sc, g);
+      _applyGame(sc, games.last);
     }
 
     usedBudget = maxBud;
@@ -1397,10 +1422,9 @@ class AnchigiSolver {
   /// 자리가 빌 것 같은 상황인지 — 막는 판단이 아니라 미리 알려주는 판단이다.
   bool shortHanded() {
     if (present.isEmpty) return false;
-    final ts = _tpls();
     // 한 조합이라도 자리를 다 채울 수 있으면 부족하지 않다.
-    for (final a in ts) {
-      for (final b in ts) {
+    for (final a in _tplsFor(0)) {
+      for (final b in _tplsFor(1)) {
         if (_emptyAllowance(present, _mkSlots(a, b)) == 0) return false;
       }
     }
@@ -1409,32 +1433,31 @@ class AnchigiSolver {
 
   // ── 사전 진단 ─────────────────────────────────────────────────────────────
 
-  int _maxSlotFor(String p) {
-    var m = 0;
-    for (final t in _tpls()) {
-      final c = t.slots.where((s) => s.role == p).length * 2;
-      if (c > m) m = c;
+  /// 이 자리가 한 경기에 두 팀 합쳐 가장 적게 · 많게 몇 개인지.
+  (int, int) _slotSpan(String p) {
+    var lo = 0, hi = 0;
+    for (final team in const [0, 1]) {
+      final c = _tplsFor(
+        team,
+      ).map((t) => t.slots.where((s) => s.role == p).length);
+      lo += c.reduce(min);
+      hi += c.reduce(max);
     }
-    return m;
+    return (lo, hi);
   }
 
-  int _minSlotFor(String p) {
-    int? m;
-    for (final t in _tpls()) {
-      final c = t.slots.where((s) => s.role == p).length * 2;
-      if (m == null || c < m) m = c;
-    }
-    return m ?? 0;
+  /// 한 경기에 서는 가장 적은 · 많은 인원(두 팀 합).
+  (int, int) get courtSpan {
+    final a = _teamSpan(0), b = _teamSpan(1);
+    return (a.$1 + b.$1, a.$2 + b.$2);
   }
-
-  int minCourt() => _sizes().first * 2;
 
   /// 인원·자리가 모자란 이유를 모두. 넉넉하면 빈 목록.
   /// 이제 뽑기를 막지 않고 '이런 자리가 빈다'는 안내로만 쓴다.
   List<InfeasibleReason> diagnose() {
     final out = <InfeasibleReason>[];
     final n = present.length;
-    final mc = minCourt();
+    final mc = courtSpan.$1;
 
     if (n < mc) {
       return [
@@ -1447,7 +1470,7 @@ class AnchigiSolver {
       final onlyList = present
           .where((q) => q.pos.length == 1 && q.pos[0] == p)
           .toList();
-      final maxs = _maxSlotFor(p);
+      final maxs = _slotSpan(p).$2;
       if (onlyList.length > maxs + bench) {
         out.add(
           InfeasibleReason('only', {
@@ -1462,7 +1485,7 @@ class AnchigiSolver {
     }
 
     for (final p in _seats) {
-      final mins = _minSlotFor(p);
+      final mins = _slotSpan(p).$1;
       if (mins == 0) continue;
       final able = present.where((q) => q.pos.contains(p)).length;
       if (able < mins) {

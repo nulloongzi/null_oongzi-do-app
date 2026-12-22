@@ -65,6 +65,12 @@ class AnchigiCourt extends StatelessWidget {
   final String? picked;
   final ValueChanged<String>? onPick;
 
+  /// 사람 바꾸는 중이면 자리를 눌렀을 때 부른다(빈자리 포함). 아니면 null.
+  final ValueChanged<SeatRef>? onSeat;
+
+  /// 바꾸려고 먼저 고른 자리.
+  final SeatRef? seat;
+
   /// 이 경기를 뽑았을 때의 종목.
   final String sport;
 
@@ -74,6 +80,8 @@ class AnchigiCourt extends StatelessWidget {
     this.teamCores,
     this.picked,
     this.onPick,
+    this.onSeat,
+    this.seat,
     this.sport = 'v6',
   });
 
@@ -259,53 +267,67 @@ class AnchigiCourt extends StatelessWidget {
       );
     }
     final color = agPosColor(pl.pos);
+    final ref = (team: teamIdx, index: game.teams[teamIdx].indexOf(pl));
+    final sel = onSeat != null && seat == ref;
 
     // 사람이 없어 비운 자리 — 어떤 자리를 구해야 하는지 여기서 읽힌다.
     if (pl.empty) {
-      return Container(
-        height: 58,
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-        decoration: BoxDecoration(
-          color: NurungjiColors.urgent.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: NurungjiColors.urgent.withValues(alpha: .55),
+      return GestureDetector(
+        onTap: onSeat == null ? null : () => onSeat!(ref),
+        child: Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          decoration: BoxDecoration(
+            color: sel
+                ? NurungjiColors.yellow.withValues(alpha: .55)
+                : NurungjiColors.urgent.withValues(alpha: .06),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: sel
+                  ? NurungjiColors.yellow
+                  : NurungjiColors.urgent.withValues(alpha: .55),
+              width: sel ? 2 : 1,
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 10,
-                height: 1.1, // 10 으로 키운 만큼 줄 간격을 줄여 칸 높이를 지킨다
-                fontWeight: FontWeight.w700,
-                color: NurungjiColors.brown,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 10,
+                  height: 1.1, // 10 으로 키운 만큼 줄 간격을 줄여 칸 높이를 지킨다
+                  fontWeight: FontWeight.w700,
+                  color: NurungjiColors.brown,
+                ),
               ),
-            ),
-            Text(
-              '(${t('ag_need_label')})',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
+              Text(
+                '(${t('ag_need_label')})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
+                ),
               ),
-            ),
-            _posBadge(pl.pos, color),
-          ],
+              _posBadge(pl.pos, color),
+            ],
+          ),
         ),
       );
     }
 
-    final hl = picked != null && picked == pl.id;
+    final hl = onSeat == null ? picked != null && picked == pl.id : sel;
     final borrowed = _isBorrowed(teamIdx, pl.id);
 
     return GestureDetector(
-      onTap: onPick == null ? null : () => onPick!(pl.id),
+      onTap: onSeat != null
+          ? () => onSeat!(ref)
+          : onPick == null
+          ? null
+          : () => onPick!(pl.id),
       child: Container(
         height: 58,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
@@ -395,12 +417,20 @@ class AnchigiLineupList extends StatelessWidget {
   final String? picked;
   final ValueChanged<String>? onPick;
 
+  /// 사람 바꾸는 중이면 자리를 눌렀을 때 부른다(빈자리 포함). 아니면 null.
+  final ValueChanged<SeatRef>? onSeat;
+
+  /// 바꾸려고 먼저 고른 자리.
+  final SeatRef? seat;
+
   const AnchigiLineupList({
     super.key,
     required this.game,
     this.teamCores,
     this.picked,
     this.onPick,
+    this.onSeat,
+    this.seat,
   });
 
   @override
@@ -440,7 +470,8 @@ class AnchigiLineupList extends StatelessWidget {
                     ),
                   ),
                 ),
-                for (final pl in game.teams[ti]) _slot(ti, pl),
+                for (var i = 0; i < game.teams[ti].length; i++)
+                  _slot((team: ti, index: i), game.teams[ti][i]),
               ],
             ),
           ),
@@ -448,23 +479,43 @@ class AnchigiLineupList extends StatelessWidget {
     ],
   );
 
-  Widget _slot(int ti, SlotAssign pl) {
+  Widget _slot(SeatRef ref, SlotAssign pl) {
+    final ti = ref.team;
+    final sel = onSeat != null && seat == ref;
     final label = pl.label.isNotEmpty ? t(pl.label) : t('ag_posx_${pl.pos}');
     if (pl.empty) {
-      return Text(
-        '$label (${t('ag_need_label')})',
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: NurungjiColors.urgentInk, // 흰 바탕 글자는 urgent-ink(대비)
+      return GestureDetector(
+        onTap: onSeat == null ? null : () => onSeat!(ref),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: onSeat == null ? 0 : 6,
+            vertical: onSeat == null ? 0 : 2,
+          ),
+          decoration: BoxDecoration(
+            color: sel ? NurungjiColors.yellow : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Text(
+            '$label (${t('ag_need_label')})',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              // 흰 바탕 글자는 urgent-ink(대비)
+              color: sel ? NurungjiColors.dark : NurungjiColors.urgentInk,
+            ),
+          ),
         ),
       );
     }
     final borrowed =
         teamCores != null && !teamCores![ti].any((x) => x.id == pl.id);
-    final hl = picked != null && picked == pl.id;
+    final hl = onSeat == null ? picked != null && picked == pl.id : sel;
     return GestureDetector(
-      onTap: onPick == null ? null : () => onPick!(pl.id),
+      onTap: onSeat != null
+          ? () => onSeat!(ref)
+          : onPick == null
+          ? null
+          : () => onPick!(pl.id),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(

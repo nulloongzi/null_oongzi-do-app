@@ -101,18 +101,6 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     s.renamePlayer(p.id, v);
   }
 
-  Future<void> _editGroup(AnchigiPlayer p) async {
-    final v = await showDialog<String>(
-      context: context,
-      builder: (_) => _TextDialog(
-        title: t('ag_grp_none'),
-        hint: t('ag_grp_hint'),
-        value: p.group ?? '',
-      ),
-    );
-    if (v != null) s.setGroup(p.id, v);
-  }
-
   Future<void> _pickLeave(AnchigiPlayer p) async {
     final parts = (p.leave ?? '').split(':');
     final initial = parts.length == 2
@@ -362,7 +350,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 ),
               ),
-              if (s.mode == 'abc') _pinTeamPicker(p),
+              _pinTeamPicker(p),
               // ☕ 라운드마다 첫 경기는 쉬기(담타 등) — 되도록 첫 경기 대기로 둔다.
               Tooltip(
                 message: t('ag_rest_first_hint'),
@@ -391,17 +379,12 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 ),
               ),
-              // 성별(남자겜 · 여자겜) · 소속(한 팀 묶기)
+              // 성별(남자겜 · 여자겜)
               if (s.useTags) ...[
                 _tagButton(
                   p.gender == null ? t('ag_g_none') : t('ag_g_${p.gender}'),
                   on: p.gender != null,
                   onTap: () => s.cycleGender(p.id),
-                ),
-                _tagButton(
-                  p.group ?? t('ag_grp_none'),
-                  on: p.group != null,
-                  onTap: () => _editGroup(p),
                 ),
               ],
             ],
@@ -447,33 +430,38 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     return (w - (per - 1) * 5) / per;
   }
 
-  /// A · B · C 코어 지정(A · B · C 고정 모드에서만 보인다).
-  Widget _pinTeamPicker(AnchigiPlayer p) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    decoration: BoxDecoration(
-      color: p.pinTeam == null ? NurungjiColors.chipBg : NurungjiColors.yellow,
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: const Color(0x18000000)),
-    ),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<int?>(
-        value: p.pinTeam,
-        isDense: true,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: NurungjiColors.dark,
-          fontFamily: 'Pretendard',
-        ),
-        items: [
-          DropdownMenuItem(value: null, child: Text(t('ag_pin_team_any'))),
-          for (var i = 0; i < 3; i++)
-            DropdownMenuItem(value: i, child: Text(kTeamName[i])),
-        ],
-        onChanged: (v) => s.setPinTeam(p.id, v),
+  /// 팀 고정 — A · B · C 고정이면 코어, 자유 편성이면 A · B 팀. 자유 편성에는 C 가
+  /// 없으니 C 로 지정해 둔 사람은 자동으로 보인다(모드를 되돌리면 살아난다).
+  Widget _pinTeamPicker(AnchigiPlayer p) {
+    final teams = s.mode == 'abc' ? 3 : 2;
+    final pin = (p.pinTeam ?? teams) < teams ? p.pinTeam : null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: pin == null ? NurungjiColors.chipBg : NurungjiColors.yellow,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0x18000000)),
       ),
-    ),
-  );
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int?>(
+          value: pin,
+          isDense: true,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: NurungjiColors.dark,
+            fontFamily: 'Pretendard',
+          ),
+          items: [
+            DropdownMenuItem(value: null, child: Text(t('ag_pin_team_any'))),
+            for (var i = 0; i < teams; i++)
+              DropdownMenuItem(value: i, child: Text(kTeamName[i])),
+          ],
+          onChanged: (v) => s.setPinTeam(p.id, v),
+        ),
+      ),
+    );
+  }
 
   Widget _tierChip(AnchigiPlayer p, String pos) {
     // '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다.
@@ -809,7 +797,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   );
 }
 
-/// 한 줄 적는 팝업(이름 바꾸기 · 소속). 입력 칸 컨트롤러를 팝업이 닫힐 때(애니메이션 뒤) 정리하려고 따로 둔다.
+/// 한 줄 적는 팝업(이름 바꾸기). 입력 칸 컨트롤러를 팝업이 닫힐 때(애니메이션 뒤) 정리하려고 따로 둔다.
 class _TextDialog extends StatefulWidget {
   final String title;
   final String hint;

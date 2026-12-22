@@ -7,6 +7,7 @@ import 'package:nulloongzido/screens/anchigi_screen.dart';
 import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/theme.dart';
 import 'package:nulloongzido/widgets/anchigi/anchigi_court.dart';
+import 'package:nulloongzido/widgets/anchigi/anchigi_help_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget app() => MaterialApp(theme: AppTheme.light, home: const AnchigiScreen());
@@ -353,7 +354,7 @@ void main() {
     expect(find.text('선수0'), findsNothing);
   });
 
-  testWidgets('성별 · 소속은 추가 기능에서 켜야 보인다', (tester) async {
+  testWidgets('성별은 추가 기능에서 켜야 보인다', (tester) async {
     seedRoster(12);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
@@ -379,12 +380,57 @@ void main() {
     await tester.tap(find.text(t('ag_g_none')).first);
     await tester.pumpAndSettle();
     expect(find.text(t('ag_g_m')), findsOneWidget);
-    await tester.tap(find.text(t('ag_grp_none')).first);
+  });
+
+  testWidgets('뽑은 배치에서 두 사람을 눌러 바꾸고 되돌린다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    seedRoster(15);
+    await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'GVT');
-    await tester.tap(find.text(t('ag_day_save')));
+    await drawAndWait(tester);
+
+    List<String> names() {
+      final g = tester.widget<AnchigiCourt>(find.byType(AnchigiCourt)).game;
+      return [for (final tm in g.teams) ...tm.map((x) => x.name)];
+    }
+
+    final before = names();
+    await tester.tap(find.text('✎ ${t('ag_edit_btn')}'));
     await tester.pumpAndSettle();
-    expect(find.text('GVT'), findsOneWidget);
+    expect(find.text(t('ag_edit_hint')), findsOneWidget);
+    Finder seat(String n) =>
+        find.descendant(of: find.byType(AnchigiCourt), matching: find.text(n));
+    await tester.tap(seat(before.first));
+    await tester.pumpAndSettle();
+    await tester.tap(seat(before.last));
+    await tester.pumpAndSettle();
+    expect((names().first, names().last), (before.last, before.first));
+    expect(find.text('✎ ${t('ag_edit_tag')}'), findsOneWidget);
+
+    await tester.tap(find.text('↩ ${t('ag_edit_undo')}'));
+    await tester.pumpAndSettle();
+    expect(names(), before);
+    await tester.tap(find.text('✓ ${t('ag_edit_done')}'));
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_edit_hint')), findsNothing);
+  });
+
+  testWidgets('9인제 자유 편성에서만 팀 인원을 고른다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    seedRoster(12);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_tsize_title')), findsNothing);
+    await tester.tap(find.text(t('ag_sport_v9')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('ag_mode_free')).first);
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_tsize_title')), findsOneWidget);
+    await tester.tap(find.text('7').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('7:9'), findsOneWidget);
   });
 
   testWidgets('예전 명단은 날짜 미정으로 열리고 날짜 막대에 인원이 보인다', (tester) async {
@@ -414,6 +460,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(t('ag_help_h1')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(t('ag_help_h3')),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(AnchigiHelpTab),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text(t('ag_help_h3')), findsOneWidget);
   });
 

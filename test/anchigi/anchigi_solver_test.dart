@@ -36,10 +36,12 @@ SolveRequest req(
   int round = 1,
   Map<String, int> benchStreak = const {},
   List<String> gameKinds = const [],
-  String groupBind = '',
+  List<int> teamSizes = const [9, 9],
+  Map<String, int> missed = const {},
 }) => SolveRequest(
   gameKinds: gameKinds,
-  groupBind: groupBind,
+  teamSizes: teamSizes,
+  missed: missed,
   benchStreak: benchStreak,
   present: present,
   stat: stat ?? {},
@@ -1057,8 +1059,8 @@ void main() {
     });
   });
 
-  group('경기 종류(남자겜 · 여자겜)와 소속 묶기', () {
-    // 12/19 픽업 같은 명단: 남 15(그중 한 소속 9) · 여 7(그중 같은 소속 2). 웹 테스트와 같음.
+  group('경기 종류(남자겜 · 여자겜)와 팀 고정', () {
+    // 12/19 픽업 같은 명단: 남 15 · 여 7. [club] 이면 앞의 남자 9명을 A 팀으로 고정한다. 웹 테스트와 같음.
     const v9 = [
       {'S9': 'main', 'BK': 'sub'},
       {'QK': 'main', 'CH': 'sub'},
@@ -1070,15 +1072,13 @@ void main() {
       {'CH': 'main', 'BK': 'sub'},
       {'BK': 'main', 'QK': 'sub'},
     ];
-    List<AnchigiPlayer> day() => [
+    List<AnchigiPlayer> day({bool club = false}) => [
       for (var i = 0; i < 15; i++)
         p('M$i', Map.of(v9[i % 9]))
           ..gender = 'm'
-          ..group = i < 9 ? '삼육대' : null,
+          ..pinTeam = club && i < 9 ? 0 : null,
       for (var i = 0; i < 7; i++)
-        p('W$i', Map.of(v9[(i + 3) % 9]))
-          ..gender = 'f'
-          ..group = i < 2 ? '삼육대' : null,
+        p('W$i', Map.of(v9[(i + 3) % 9]))..gender = 'f',
     ];
 
     /// 양 팀에서 조건에 맞는 사람 수.
@@ -1094,20 +1094,16 @@ void main() {
       ];
     }
 
-    List<GameResult> draw(
-      List<AnchigiPlayer> ps,
-      List<String> kinds, [
-      String bind = '',
-    ]) => AnchigiSolver(
-      req(
-        ps,
-        mode: 'free',
-        sport: 'v9',
-        allowed: [for (final t in kTemplates) t.id],
-        gameKinds: kinds,
-        groupBind: bind,
-      ),
-    ).solveRound()!.games;
+    List<GameResult> draw(List<AnchigiPlayer> ps, List<String> kinds) =>
+        AnchigiSolver(
+          req(
+            ps,
+            mode: 'free',
+            sport: 'v9',
+            allowed: [for (final t in kTemplates) t.id],
+            gameKinds: kinds,
+          ),
+        ).solveRound()!.games;
 
     test('남자겜은 남자 전원 출전, 양 팀 남자 수 차이 1 이하', () {
       for (var r = 0; r < 5; r++) {
@@ -1135,21 +1131,16 @@ void main() {
       }
     });
 
-    test('남자겜 + 소속 묶기: 같은 소속 남자는 한 팀, 남자는 전원 출전', () {
+    test('남자겜 + 팀 고정: 고정한 아홉은 A 팀, 남자는 전원 출전', () {
       for (var r = 0; r < 5; r++) {
-        final ps = day();
-        for (final g in draw(ps, ['m', 'f', 'm'], 'm')) {
-          if (g.kind == 'm') {
-            final s = count(g, ps, (q) => q.group == '삼육대' && q.gender == 'm');
-            expect(s..sort(), [0, 9]);
-            final m = count(g, ps, (q) => q.gender == 'm');
-            expect(m[0] + m[1], 15);
-            expect(g.relaxed, '');
-          } else {
-            final f = count(g, ps, (q) => q.gender == 'f');
-            expect(f[0] + f[1], 7);
-            expect((f[0] - f[1]).abs(), lessThanOrEqualTo(1));
-          }
+        final ps = day(club: true);
+        for (final g in draw(ps, ['m', '', 'm'])) {
+          final pinned = count(g, ps, (q) => q.pinTeam == 0);
+          expect(pinned[1], 0, reason: '고정한 사람이 B 로 갔다');
+          if (g.kind != 'm') continue;
+          expect(pinned[0], 9);
+          expect(count(g, ps, (q) => q.gender == 'm')[1], 6);
+          expect(g.relaxed, '');
         }
       }
     });
@@ -1163,21 +1154,6 @@ void main() {
         expect(count(g, ps, (q) => q.gender == 'f'), [0, 0]);
         expect(count(g, ps, (q) => q.gender == 'm'), [9, 9]);
         expect(g.bench.length, 6);
-      }
-    });
-
-    test('못 묶으면 묶기를 풀고 알린다', () {
-      final ps = [
-        for (var i = 0; i < 18; i++)
-          p('M$i', {})
-            ..gender = 'm'
-            ..group = '한팀',
-      ];
-      for (final g in draw(ps, ['m', '', ''], 'm').take(1)) {
-        expect(g.relaxed, 'bind');
-        expect(count(g, ps, (_) => true), [9, 9]);
-        final back = GameResult.fromJson(g.toJson());
-        expect((back.kind, back.relaxed), ('m', 'bind'));
       }
     });
 
@@ -1201,6 +1177,142 @@ void main() {
           );
         }
       }
+    });
+  });
+
+  group('자유 편성 팀 고정', () {
+    test('A · B 로 고정한 사람은 그 팀에만 서고, C 로 지정한 사람은 자동이다', () {
+      final ps = roster(16);
+      ps[0].pinTeam = ps[1].pinTeam = 0;
+      ps[2].pinTeam = ps[3].pinTeam = 1;
+      ps[4].pinTeam = 2;
+      for (var r = 0; r < 5; r++) {
+        final res = AnchigiSolver(req(ps, mode: 'free')).solveRound()!;
+        expect(res.pinsRelaxed, isFalse);
+        for (final g in res.games) {
+          final a = g.teams[0].map((x) => x.id),
+              b = g.teams[1].map((x) => x.id);
+          expect(b.any((x) => x == ps[0].id || x == ps[1].id), isFalse);
+          expect(a.any((x) => x == ps[2].id || x == ps[3].id), isFalse);
+        }
+        expect(
+          res.games.any(
+            (g) => g.teams.any((tm) => tm.any((x) => x.id == ps[4].id)),
+          ),
+          isTrue,
+        );
+      }
+    });
+  });
+
+  group('있었던 경기 중 뛴 비율로 맞추기', () {
+    test('한 라운드 늦게 온 사람이 처음부터 있던 사람만큼 뛰지 않는다', () {
+      // 20명 · 12자리 · 12경기 — 몫은 약 7경기, 9경기만 있던 사람은 약 5.4경기.
+      var sum = 0;
+      for (var k = 0; k < 4; k++) {
+        final ps = roster(20);
+        final late = ps.last.id;
+        final st = {for (final q in ps) q.id: AnchigiStat()};
+        final streak = <String, int>{};
+        for (var r = 1; r <= 4; r++) {
+          final res = AnchigiSolver(
+            req(
+              r == 1 ? ps.take(19).toList() : ps,
+              mode: 'free',
+              allowed: ['mb1li'],
+              stat: st,
+              round: r,
+              benchStreak: Map.of(streak),
+              missed: {if (r > 1) late: 3},
+            ),
+          ).solveRound()!;
+          for (final g in res.games) {
+            for (final team in g.teams) {
+              for (final a in team) {
+                final s = st[a.id]!;
+                s.play++;
+                s.pos[a.pos] = (s.pos[a.pos] ?? 0) + 1;
+                for (final o in team) {
+                  if (o.id != a.id) s.mates[o.id] = (s.mates[o.id] ?? 0) + 1;
+                }
+                streak[a.id] = 0;
+              }
+            }
+            for (final b in g.bench) {
+              st[b.id]!.bench++;
+              streak[b.id] = (streak[b.id] ?? 0) + 1;
+            }
+          }
+        }
+        expect(st[late]!.play + st[late]!.bench, 9);
+        sum += st[late]!.play;
+        for (final q in ps.take(19)) {
+          expect(st[q.id]!.play, inInclusiveRange(6, 9));
+        }
+      }
+      expect(sum / 4, inInclusiveRange(4.5, 6));
+    });
+  });
+
+  group('9인제 자유 편성 팀 인원', () {
+    final roles = posOfSport('v9');
+    final all = [for (final t in templatesOfSport('v9')) t.id];
+    // 한 자리만 하는 사람들.
+    List<AnchigiPlayer> single(int n) => [
+      for (var i = 0; i < n; i++) p('P$i', {roles[i % 6]: 'main'}),
+    ];
+
+    test('2~9명, 두 팀이 달라도 그 인원대로 짜고 자리는 가능 자리 안이다', () {
+      final ps = single(18);
+      for (final sz in [
+        for (var n = 2; n <= 9; n++) [n, n],
+        [7, 8],
+        [2, 9],
+      ]) {
+        final res = AnchigiSolver(
+          req(ps, mode: 'free', sport: 'v9', allowed: all, teamSizes: sz),
+        ).solveRound()!;
+        expectPositionsValid(res, ps);
+        for (final g in res.games) {
+          expect([for (final t in g.teams) t.length], sz);
+          final on = g.teams.expand((t) => t).where((x) => !x.empty).length;
+          expect(on + g.bench.length, 18);
+          for (final id in g.tpls!) {
+            expect(templateById(id), isNotNull, reason: id);
+          }
+        }
+      }
+    });
+
+    test('적은 인원이어도 한 자리만 하는 사람이 하루 종일 쉬지 않는다', () {
+      final ps = single(12);
+      final res = AnchigiSolver(
+        req(
+          ps,
+          mode: 'free',
+          sport: 'v9',
+          allowed: all,
+          teamSizes: [4, 4],
+          nGames: 6,
+        ),
+      ).solveRound()!;
+      for (final q in ps) {
+        final n = res.games
+            .where((g) => g.teams.any((t) => t.any((x) => x.id == q.id)))
+            .length;
+        expect(n, greaterThanOrEqualTo(2), reason: q.name);
+      }
+    });
+
+    test('A · B · C 와 6인제에는 팀 인원을 쓰지 않는다', () {
+      final abc = AnchigiSolver(
+        req(single(24), sport: 'v9', allowed: all, teamSizes: [4, 4]),
+      ).solveRound()!;
+      expect(abc.games.first.teams.first.length, 9);
+      final six = AnchigiSolver(
+        req(roster(14), mode: 'free', teamSizes: [3, 3]),
+      ).solveRound()!;
+      expect(six.games.first.teams.first.length, greaterThanOrEqualTo(6));
     });
   });
 }

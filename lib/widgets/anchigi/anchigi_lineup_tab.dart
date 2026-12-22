@@ -415,6 +415,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           '${t('ag_sport_${s.sport}')}'
           '${s.sport == 'v6' ? ' ${s.tactic}' : ''} · '
           '${t(s.prio == 'variety' ? 'ag_prio_variety' : 'ag_prio_custom')}'
+          '${s.sport == 'v9' && s.mode == 'free' && s.teamCounts.any((n) => n < kTeamSizeMax) ? ' · ${s.teamCounts.join(':')}' : ''}'
           '${s.tryAll ? ' · ${t('ag_tryall_btn')}' : ''}'
           '${s.useTags ? ' · ${t('ag_tags_btn')}' : ''}',
       initiallyExpanded: open,
@@ -471,6 +472,36 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           selected: s.mode,
           onChanged: s.setMode,
         ),
+        if (s.sport == 'v9' && s.mode == 'free') ...[
+          const SizedBox(height: 14),
+          _label(t('ag_tsize_title')),
+          for (var k = 0; k < 2; k++) ...[
+            Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    kTeamName[k],
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: NurungjiColors.brown,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _pickRow(
+                    values: const [2, 3, 4, 5, 6, 7, 8, 9],
+                    selected: s.teamCounts[k],
+                    onTap: (n) => s.setTeamCount(k, n),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          _hint(t('ag_tsize_hint')),
+        ],
         const SizedBox(height: 14),
         _label(t('ag_prio_title')),
         AgSegmented(
@@ -560,22 +591,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               _gameKindChips(),
               const SizedBox(height: 6),
               _hint(t('ag_gk_hint')),
-              const SizedBox(height: 14),
-              _label(t('ag_gb_title')),
-              AgSegmented(
-                options: [
-                  for (final v in kGroupBinds)
-                    (
-                      value: v,
-                      label: t('ag_gb_${v.isEmpty ? 'off' : v}'),
-                      sub: null,
-                    ),
-                ],
-                selected: s.groupBind,
-                onChanged: s.setGroupBind,
-              ),
-              const SizedBox(height: 6),
-              _hint(t('ag_gb_hint')),
             ],
           ],
         ),
@@ -766,15 +781,18 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                 color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
               ),
             ),
-            const Spacer(),
-            Text(
-              t(tpl.descKey),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: on
-                    ? NurungjiColors.dark.withValues(alpha: .7)
-                    : NurungjiColors.brown,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                t(tpl.descKey),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: on
+                      ? NurungjiColors.dark.withValues(alpha: .7)
+                      : NurungjiColors.brown,
+                ),
               ),
             ),
           ],
@@ -937,10 +955,11 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
       if (noC) AgMessage(t('ag_no_c_core')),
       _timeline(cur.round, cur.games),
       _viewToggle(),
+      if (s.editing) AgMessage(t('ag_edit_hint')),
       // 간단히 보기는 한 경기가 두어 줄이라 세 경기를 한눈에 둔다.
       if (s.compact)
         for (var gi = 0; gi < cur.games.length; gi++)
-          _gameCard(cur.round, gi, cur.games[gi], cur.sport)
+          _gameCard(cur.round, gi, cur.games[gi], cur.sport, live: true)
       // 코트는 한 장이 길어서 한 경기씩 본다 — 현장에서 필요한 건 지금 뛰는 경기다.
       else ...[
         _gameSelector(cur),
@@ -949,6 +968,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           _gameTab.clamp(0, cur.games.length - 1),
           cur.games[_gameTab.clamp(0, cur.games.length - 1)],
           cur.sport,
+          live: true,
         ),
       ],
       Padding(
@@ -1066,20 +1086,63 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     );
   }
 
-  /// 코트로 볼지 목록으로 볼지 — 현장에서 자주 누르는 토글이라 결과 바로 위에 둔다.
+  /// 사람 바꾸기 · 코트로 볼지 목록으로 볼지 — 현장에서 자주 누르니 결과 바로 위에 둔다.
   Widget _viewToggle() => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: 190,
-        child: AgSegmented(
-          options: [
-            (value: 'court', label: t('ag_compact_court'), sub: null),
-            (value: 'list', label: t('ag_compact_list'), sub: null),
-          ],
-          selected: s.compact ? 'list' : 'court',
-          onChanged: (v) => s.setCompact(v == 'list'),
+    child: Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _editButton(
+                s.editing ? '✓ ${t('ag_edit_done')}' : '✎ ${t('ag_edit_btn')}',
+                on: s.editing,
+                onTap: () => s.setEditing(!s.editing),
+              ),
+              if (s.canUndoEdit)
+                _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 150,
+          child: AgSegmented(
+            options: [
+              (value: 'court', label: t('ag_compact_court'), sub: null),
+              (value: 'list', label: t('ag_compact_list'), sub: null),
+            ],
+            selected: s.compact ? 'list' : 'court',
+            onChanged: (v) => s.setCompact(v == 'list'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _editButton(
+    String label, {
+    bool on = false,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        decoration: BoxDecoration(
+          color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
+          ),
         ),
       ),
     ),
@@ -1214,7 +1277,20 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     return notes.join('\n');
   }
 
-  Widget _gameCard(int rnd, int gi, GameResult g, String sport) {
+  /// [live] 는 아직 확정하지 않은 배치 — 이때만 손으로 사람을 바꿀 수 있다.
+  Widget _gameCard(
+    int rnd,
+    int gi,
+    GameResult g,
+    String sport, {
+    bool live = false,
+  }) {
+    final edit = live && s.editing;
+    final onSeat = edit ? (SeatRef x) => s.tapSeat(gi, x) : null;
+    final seat = edit && s.editPick?.game == gi ? s.editPick!.seat : null;
+    final offs = g.edited && sport == s.sport
+        ? s.offSeats(g)
+        : const <SlotAssign>[];
     final restIds = {
       for (final p in s.players)
         if (p.restFirst) p.id,
@@ -1272,7 +1348,11 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               ),
               const Spacer(),
               Text(
-                g.fitGap < 0.35 ? t('ag_fitgap_even') : t('ag_fitgap_off'),
+                g.edited
+                    ? '✎ ${t('ag_edit_tag')}'
+                    : g.fitGap < 0.35
+                    ? t('ag_fitgap_even')
+                    : t('ag_fitgap_off'),
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
@@ -1288,6 +1368,8 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               teamCores: teamCores,
               picked: s.picked,
               onPick: s.pick,
+              onSeat: onSeat,
+              seat: seat,
             )
           else
             AnchigiCourt(
@@ -1295,8 +1377,22 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               teamCores: teamCores,
               picked: s.picked,
               onPick: s.pick,
+              onSeat: onSeat,
+              seat: seat,
               sport: sport,
             ),
+          if (offs.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${t('ag_edit_off')}${offs.map((x) => '${x.name} ${t('ag_posx_${x.pos}')}').join(' · ')}',
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.5,
+                fontWeight: FontWeight.w700,
+                color: NurungjiColors.urgentInk,
+              ),
+            ),
+          ],
           if (g.relaxed.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -1322,7 +1418,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                 ),
               ),
               Expanded(
-                child: g.bench.isEmpty
+                child: g.bench.isEmpty && !edit
                     ? Text(
                         t('ag_bench_none'),
                         style: const TextStyle(
@@ -1335,16 +1431,21 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          for (final b in g.bench)
+                          for (final (i, b) in g.bench.indexed)
                             GestureDetector(
-                              onTap: () => s.pick(b.id),
+                              onTap: edit
+                                  ? () => onSeat!((team: benchTeam, index: i))
+                                  : () => s.pick(b.id),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: edit ? 10 : 8,
+                                  vertical: edit ? 7 : 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: s.picked == b.id
+                                  color:
+                                      (edit
+                                          ? seat == (team: benchTeam, index: i)
+                                          : s.picked == b.id)
                                       ? NurungjiColors.yellow
                                       : NurungjiColors.chipBg,
                                   borderRadius: BorderRadius.circular(8),
@@ -1358,6 +1459,31 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: NurungjiColors.chipFg,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (edit)
+                            GestureDetector(
+                              onTap: () =>
+                                  onSeat!((team: benchTeam, index: -1)),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: NurungjiColors.brown,
+                                  ),
+                                ),
+                                child: Text(
+                                  '↓ ${t('ag_edit_out')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: NurungjiColors.brown,
                                   ),
                                 ),
                               ),
