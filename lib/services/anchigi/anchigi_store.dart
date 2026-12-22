@@ -2,6 +2,7 @@
 // 상태 조각이 서로 얽혀 있어(설정 변경 → 뽑기 결과 폐기 등) 하나의 ChangeNotifier로 묶는다.
 // 저장은 SharedPreferences + JSON, 키는 웹과 동일한 'anchigi.{name}.v1' 체계.
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,16 @@ class AnchigiStore extends ChangeNotifier {
 
   /// 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다.
   bool tryAll = false;
+
+  /// 추가 기능 '성별 · 소속'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
+  /// (적어 둔 값은 남아 있어 다시 켜면 돌아온다).
+  bool useTags = false;
+
+  /// 경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜(자유 편성 전용).
+  List<String> gameKinds = [];
+
+  /// 소속 한 팀 묶기 '' 끔 · 'm' 남자겜만 · 'all' 모든 경기(자유 편성 전용).
+  String groupBind = '';
 
   /// 종목: 'v6' | 'v9'.
   String sport = 'v6';
@@ -102,7 +113,15 @@ class AnchigiStore extends ChangeNotifier {
   AnchigiSolver _solver() => AnchigiSolver(_request());
 
   SolveRequest _request() => SolveRequest(
-    present: present.map((p) => p.copy()).toList(),
+    present: [
+      for (final p in present)
+        if (useTags)
+          p.copy()
+        else
+          p.copy()
+            ..gender = null
+            ..group = null,
+    ],
     stat: {for (final e in stat.entries) e.key: e.value.copy()},
     round: round,
     nGames: nGames,
@@ -114,6 +133,8 @@ class AnchigiStore extends ChangeNotifier {
     tryAll: tryAll,
     allowed: List<String>.from(allowed),
     schedule: schedule.copy(),
+    gameKinds: useTags ? List<String>.from(gameKinds) : const [],
+    groupBind: useTags ? groupBind : '',
     benchStreak: {for (final p in present) p.id: benchStreakOf(p.id)},
   );
 
@@ -191,6 +212,9 @@ class AnchigiStore extends ChangeNotifier {
     final rawPrio = read<String?>('prio', null, (v) => v as String?);
     flexSlots = read<int?>('flex', null, (v) => (v as num?)?.toInt());
     tryAll = read<bool>('tryall', false, (v) => v == true);
+    useTags = read<bool>('gtags', false, (v) => v == true);
+    gameKinds = read('gkinds', <String>[], _readKinds);
+    groupBind = read('grpbind', '', _readBind);
     if (rawPrio == null) {
       final oldFeel = read<String?>('feel', null, (v) => v as String?);
       final moved = kFeelToPrio[oldFeel];
@@ -277,6 +301,9 @@ class AnchigiStore extends ChangeNotifier {
     await sp.setString(_key('prio'), jsonEncode(prio));
     await sp.setString(_key('flex'), jsonEncode(flexSlots));
     await sp.setString(_key('tryall'), jsonEncode(tryAll));
+    await sp.setString(_key('gtags'), jsonEncode(useTags));
+    await sp.setString(_key('gkinds'), jsonEncode(gameKinds));
+    await sp.setString(_key('grpbind'), jsonEncode(groupBind));
     await sp.setString(_key('sport'), jsonEncode(sport));
     await sp.setString(_key('tactic'), jsonEncode(tactic));
     await sp.setString(_key('compact'), jsonEncode(compact));
@@ -457,6 +484,44 @@ class AnchigiStore extends ChangeNotifier {
     _commitChange();
   }
 
+  /// 저장본 · 백업의 경기 종류 읽기. 모르는 값은 혼성으로 본다
+  /// (웹 저장본에는 안 누른 순번이 null 로 남는다).
+  static List<String> _readKinds(dynamic v) => [
+    if (v is List)
+      for (final k in v) kGameKinds.contains(k) ? k as String : '',
+  ];
+
+  static String _readBind(dynamic v) =>
+      kGroupBinds.contains(v) ? v as String : '';
+
+  String kindOf(int gi) => gi < gameKinds.length ? gameKinds[gi] : '';
+
+  /// 경기 종류 순환: 혼성 → 남자겜 → 여자겜 → 혼성.
+  void cycleGameKind(int gi) {
+    final next =
+        kGameKinds[(kGameKinds.indexOf(kindOf(gi)) + 1) % kGameKinds.length];
+    gameKinds = [
+      for (var i = 0; i < max(gameKinds.length, gi + 1); i++)
+        i == gi ? next : kindOf(i),
+    ];
+    _invalidate();
+    _commitChange();
+  }
+
+  void setUseTags(bool v) {
+    if (useTags == v) return;
+    useTags = v;
+    _invalidate();
+    _commitChange();
+  }
+
+  void setGroupBind(String v) {
+    if (groupBind == v || !kGroupBinds.contains(v)) return;
+    groupBind = v;
+    _invalidate();
+    _commitChange();
+  }
+
   void setFlexSlots(int v) {
     if (flexSlots == v) return;
     flexSlots = v;
@@ -560,7 +625,8 @@ class AnchigiStore extends ChangeNotifier {
   }
 
   /// 여러 명 한 번에 — 줄바꿈 · 쉼표 · 가운뎃점으로 끊어 넣는다.
-  /// 자리는 안 고른 채('어디든') 들어가므로 이름만 붙여넣고 바로 뽑을 수 있다.
+  /// 이름만 적으면 자리는 안 고른 채('어디든') 들어가 바로 뽑을 수 있고,
+  /// '남/홍길동/삼육대 세터 차' 처럼 성별 · 소속 · 포지션을 같이 적어도 된다.
   int addPlayers(String raw) {
     final names = raw
         .split(RegExp(r'[\n,·]+'))
@@ -568,10 +634,10 @@ class AnchigiStore extends ChangeNotifier {
         .where((x) => x.isNotEmpty)
         .toList();
     if (names.isEmpty) return 0;
+    // 성별을 적어 넣었으면 쓰겠다는 뜻이니 추가 기능을 켠다.
+    if (names.any((n) => parseBulkLine(n).gender != null)) useTags = true;
     for (final n in names) {
-      players.add(
-        AnchigiPlayer(id: genPlayerId(), name: n, sport: sport)..normalize(),
-      );
+      players.add(parseBulkLine(n, sport: sport, tags: useTags));
     }
     _invalidate();
     _commitChange();
@@ -668,6 +734,27 @@ class AnchigiStore extends ChangeNotifier {
   void toggleRestFirst(String id) {
     final p = players.firstWhere((q) => q.id == id);
     p.restFirst = !p.restFirst;
+    _invalidate();
+    _commitChange();
+  }
+
+  /// 성별 순환: 없음 → 남 → 여 → 없음.
+  void cycleGender(String id) {
+    final p = players.firstWhere((q) => q.id == id);
+    p.gender = switch (p.gender) {
+      null => 'm',
+      'm' => 'f',
+      _ => null,
+    };
+    _invalidate();
+    _commitChange();
+  }
+
+  /// 소속 적기. 비우면 해제.
+  void setGroup(String id, String v) {
+    players.firstWhere((q) => q.id == id)
+      ..group = v
+      ..normalize();
     _invalidate();
     _commitChange();
   }
@@ -837,6 +924,9 @@ class AnchigiStore extends ChangeNotifier {
         'prio': prio,
         'flex': flexSlots,
         'tryAll': tryAll,
+        'gtags': useTags,
+        'gkinds': gameKinds,
+        'grpbind': groupBind,
         'tpl': allowed,
         'ngames': nGames,
         'compact': compact,
@@ -922,6 +1012,9 @@ class AnchigiStore extends ChangeNotifier {
     if (kPrios.contains(sg['prio'])) prio = sg['prio'] as String;
     flexSlots = (sg['flex'] as num?)?.toInt();
     tryAll = sg['tryAll'] == true;
+    useTags = sg['gtags'] == true;
+    gameKinds = _readKinds(sg['gkinds']);
+    groupBind = _readBind(sg['grpbind']);
     if (sg['compact'] is bool) compact = sg['compact'] as bool;
     final tpl = sg['tpl'];
     if (tpl is List && tpl.isNotEmpty) {
