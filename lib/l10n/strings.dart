@@ -1319,6 +1319,68 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'Everyone present has played every seat they signed up for (this round included).',
   },
+  // 추가 기능 — 성별 · 소속(기본 꺼짐)
+  'ag_extra_title': {'ko': '추가 기능', 'en': 'Extras'},
+  'ag_on': {'ko': '켬', 'en': 'on'},
+  'ag_off': {'ko': '끔', 'en': 'off'},
+  'ag_tags_btn': {'ko': '성별 · 소속', 'en': 'Gender · group'},
+  'ag_tags_sub': {'ko': '남자겜 · 여자겜 · 한 팀 묶기', 'en': 'men · women · one team'},
+  'ag_tags_hint': {
+    'ko':
+        '켜면 명단에 성별 · 소속 칸이 생기고, 경기마다 남자겜 · 여자겜을 고르거나 '
+        '같은 소속끼리 한 팀으로 묶을 수 있어요. 끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요.',
+    'en':
+        'When on, the roster gets gender and group fields, and you can pick men\'s or '
+        'women\'s games or keep a group on one team. When off, what you entered is kept '
+        'but not used for lineups.',
+  },
+  // 경기 종류(남자겜 · 여자겜)와 소속 묶기
+  'ag_gk_title': {'ko': '경기 종류', 'en': 'Game type'},
+  'ag_gk_hint': {
+    'ko':
+        '남자겜은 남자부터, 여자겜은 여자부터 코트에 세우고 남는 자리를 다른 성별로 채워요. '
+        '먼저 채우는 성별은 양 팀에 같은 수(홀수면 1명 차이)로 나눠요. '
+        '성별은 명단 탭에서 사람마다 성별 단추로 정해요. 자유 편성에서만 적용돼요.',
+    'en':
+        'A men\'s game puts men on court first and a women\'s game puts women first; '
+        'the other seats go to everyone else. The first-filled gender is split evenly '
+        'between the two teams (one apart if odd). Set gender with the gender button '
+        'on each player in the roster. Free draft only.',
+  },
+  'ag_gk_mix': {'ko': '혼성', 'en': 'Mixed'},
+  'ag_gk_m': {'ko': '남자겜', 'en': 'Men'},
+  'ag_gk_f': {'ko': '여자겜', 'en': 'Women'},
+  'ag_gb_title': {'ko': '소속 한 팀 묶기', 'en': 'Keep groups together'},
+  'ag_gb_off': {'ko': '끔', 'en': 'Off'},
+  'ag_gb_m': {'ko': '남자겜만', 'en': 'Men\'s games'},
+  'ag_gb_all': {'ko': '모든 경기', 'en': 'All games'},
+  'ag_gb_hint': {
+    'ko':
+        '명단에서 소속을 적어 둔 사람끼리는 코트에 서면 같은 팀이 돼요(예: 삼육대 대 나머지). '
+        '켠 경기에서는 성별 수 맞추기보다 묶기가 먼저예요. 자유 편성에서만 적용돼요.',
+    'en':
+        'Players with the same group on the roster end up on the same team when they play '
+        '(e.g. one club vs the rest). Where it is on, keeping groups together comes before '
+        'the even gender split. Free draft only.',
+  },
+  'ag_g_m': {'ko': '남', 'en': 'M'},
+  'ag_g_f': {'ko': '여', 'en': 'W'},
+  'ag_g_none': {'ko': '성별', 'en': 'Gender'},
+  'ag_grp_none': {'ko': '소속', 'en': 'Group'},
+  'ag_grp_hint': {
+    'ko': '같은 팀으로 묶을 이름. 비우면 해제',
+    'en': 'Players kept on one team. Leave empty to clear',
+  },
+  'ag_relaxed_bind': {
+    'ko': '소속 묶기를 지키면 배치가 안 나와서 이 경기는 묶기를 풀었어요.',
+    'en':
+        'Groups could not be kept together, so this game was drawn without that.',
+  },
+  'ag_relaxed_gender': {
+    'ko': '성별 조건을 지키면 배치가 안 나와서 이 경기는 성별 조건을 풀었어요.',
+    'en':
+        'The gender rule could not be kept, so this game was drawn without it.',
+  },
   'ag_adv_title': {'ko': '고급 설정', 'en': 'Advanced'},
   'ag_flex_title': {'ko': '실험 자리(팀당)', 'en': 'Open slots (per team)'},
   'ag_flex_hint': {
@@ -1378,6 +1440,22 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_bulk_ph': {
     'ko': '이름을 줄바꿈이나 쉼표로 구분해 붙여넣기',
     'en': 'Paste names separated by new lines or commas',
+  },
+  'ag_bulk_hint_pos': {
+    'ko':
+        '포지션을 같이 적어도 돼요. 예: 홍길동 세터 레프트\n'
+        '처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
+    'en':
+        'You can add seats too, e.g. Alex S OH\n'
+        'The first seat becomes Main and the rest Can.',
+  },
+  'ag_bulk_hint': {
+    'ko':
+        '성별 · 소속 · 포지션을 같이 적어도 돼요. 예: 남/홍길동/삼육대 세터 차\n'
+        '처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
+    'en':
+        'You can add gender, group and seats too, e.g. M/Alex/ClubA S OH\n'
+        'The first seat becomes Main and the rest Can.',
   },
   'ag_bulk_btn': {'ko': '한 번에 추가', 'en': 'Add all'},
   'ag_bulk_added': {'ko': '{n}명 추가했어요.', 'en': 'Added {n}.'},

@@ -515,6 +515,75 @@ void main() {
     expect(s.benchStreakOf('c'), 0, reason: '마지막 경기에 없던 사람은 쉰 게 아니다');
   });
 
+  group('추가 기능(성별 · 소속)', () {
+    test('기본은 꺼져 있고, 끄고 켜도 적어 둔 값은 남는다', () async {
+      final s = await freshStore();
+      expect(s.useTags, isFalse);
+      s.addPlayers('남/홍길동/삼육대 세터 차');
+      expect(s.useTags, isTrue, reason: '성별을 적어 넣으면 켠다');
+      s.setUseTags(false);
+      final p = s.players.single;
+      expect((p.gender, p.group), ('m', '삼육대'));
+    });
+
+    test('일괄 추가: 성별 · 이름 · 소속 · 포지션', () async {
+      final s = await freshStore();
+      s.addPlayers('남/홍길동/삼육대 세터 차\n여/김하나 레프트 백\n이둘');
+      final [a, b, c] = s.players;
+      expect((a.name, a.gender, a.group), ('홍길동', 'm', '삼육대'));
+      expect(a.tier, {'S9': 'main', 'S': 'main', 'CH': 'sub'});
+      expect((b.name, b.gender, b.group), ('김하나', 'f', null));
+      expect(b.tier, {'L9': 'main', 'OH': 'main', 'BK': 'sub'});
+      expect((c.name, c.isFlex), ('이둘', true));
+    });
+
+    test('꺼져 있으면 띄어 쓴 이름을 소속으로 가르지 않는다', () async {
+      final s = await freshStore();
+      s.addPlayers('Austin Chan S\n홍 길동');
+      expect(s.players.map((p) => p.name), ['Austin Chan', '홍 길동']);
+      expect(s.players.every((p) => p.group == null), isTrue);
+      expect(s.useTags, isFalse);
+    });
+
+    test('경기 종류 · 묶기 · 성별 · 소속이 저장과 백업에 남는다', () async {
+      final s = await freshStore();
+      s.setUseTags(true);
+      s.addPlayer('가', {});
+      final id = s.players.single.id;
+      s.cycleGender(id);
+      s.cycleGender(id);
+      s.setGroup(id, '  GVT ');
+      s.cycleGameKind(2);
+      s.setGroupBind('all');
+      await s.persist();
+      final back = AnchigiStore();
+      await back.load();
+      final other = await freshStore();
+      expect(other.importJson(s.exportJson()), isTrue);
+      for (final x in [back, other]) {
+        expect(x.useTags, isTrue);
+        expect([for (var i = 0; i < 3; i++) x.kindOf(i)], ['', '', 'm']);
+        expect(x.groupBind, 'all');
+        final p = x.players.single;
+        expect((p.gender, p.group), ('f', 'GVT'));
+      }
+      s.setGroup(id, ' ');
+      s.cycleGender(id);
+      expect((s.players.single.gender, s.players.single.group), (null, null));
+    });
+
+    test('웹 저장본의 빈 순번(null)도 읽는다', () async {
+      SharedPreferences.setMockInitialValues({
+        'anchigi.gkinds.v1': '[null,"m","엉뚱"]',
+        'anchigi.grpbind.v1': '"엉뚱"',
+      });
+      final s = AnchigiStore();
+      await s.load();
+      expect(s.gameKinds, ['', 'm', '']);
+      expect(s.groupBind, '');
+    });
+  });
+
   group('뽑아 둔 배치 · 같이 뛴 기록', () {
     Future<AnchigiStore> withRoster(int n) async {
       final s = await freshStore();

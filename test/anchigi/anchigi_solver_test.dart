@@ -35,7 +35,11 @@ SolveRequest req(
   AnchigiSchedule? schedule,
   int round = 1,
   Map<String, int> benchStreak = const {},
+  List<String> gameKinds = const [],
+  String groupBind = '',
 }) => SolveRequest(
+  gameKinds: gameKinds,
+  groupBind: groupBind,
   benchStreak: benchStreak,
   present: present,
   stat: stat ?? {},
@@ -1050,6 +1054,153 @@ void main() {
       // 솔버가 난수를 쓴다. 고치기 전에는 한 번에 5~7명이 나왔다.
       final twice = seq.values.where((v) => v.contains('--')).length;
       expect(twice, lessThanOrEqualTo(1), reason: seq.values.join(' '));
+    });
+  });
+
+  group('경기 종류(남자겜 · 여자겜)와 소속 묶기', () {
+    // 12/19 픽업 같은 명단: 남 15(그중 한 소속 9) · 여 7(그중 같은 소속 2). 웹 테스트와 같음.
+    const v9 = [
+      {'S9': 'main', 'BK': 'sub'},
+      {'QK': 'main', 'CH': 'sub'},
+      {'L9': 'main', 'BK': 'sub'},
+      {'CH': 'main', 'R9': 'sub'},
+      {'BK': 'main', 'L9': 'sub'},
+      {'R9': 'main', 'CH': 'sub'},
+      {'BK': 'main', 'CH': 'sub'},
+      {'CH': 'main', 'BK': 'sub'},
+      {'BK': 'main', 'QK': 'sub'},
+    ];
+    List<AnchigiPlayer> day() => [
+      for (var i = 0; i < 15; i++)
+        p('M$i', Map.of(v9[i % 9]))
+          ..gender = 'm'
+          ..group = i < 9 ? '삼육대' : null,
+      for (var i = 0; i < 7; i++)
+        p('W$i', Map.of(v9[(i + 3) % 9]))
+          ..gender = 'f'
+          ..group = i < 2 ? '삼육대' : null,
+    ];
+
+    /// 양 팀에서 조건에 맞는 사람 수.
+    List<int> count(
+      GameResult g,
+      List<AnchigiPlayer> ps,
+      bool Function(AnchigiPlayer) f,
+    ) {
+      final byId = {for (final q in ps) q.id: q};
+      return [
+        for (final team in g.teams)
+          team.where((a) => !a.empty && f(byId[a.id]!)).length,
+      ];
+    }
+
+    List<GameResult> draw(
+      List<AnchigiPlayer> ps,
+      List<String> kinds, [
+      String bind = '',
+    ]) => AnchigiSolver(
+      req(
+        ps,
+        mode: 'free',
+        sport: 'v9',
+        allowed: [for (final t in kTemplates) t.id],
+        gameKinds: kinds,
+        groupBind: bind,
+      ),
+    ).solveRound()!.games;
+
+    test('남자겜은 남자 전원 출전, 양 팀 남자 수 차이 1 이하', () {
+      for (var r = 0; r < 5; r++) {
+        final ps = day();
+        for (final g in draw(ps, ['m', 'm', 'm'])) {
+          final m = count(g, ps, (q) => q.gender == 'm');
+          expect(m[0] + m[1], 15);
+          expect((m[0] - m[1]).abs(), lessThanOrEqualTo(1));
+          expect(g.relaxed, '');
+          expect(g.kind, 'm');
+        }
+      }
+    });
+
+    test('여자겜은 여자 전원 출전, 양 팀 여자 수 차이 1 이하', () {
+      for (var r = 0; r < 5; r++) {
+        final ps = day();
+        for (final g in draw(ps, ['f', 'f', 'f'])) {
+          final f = count(g, ps, (q) => q.gender == 'f');
+          expect(f[0] + f[1], 7);
+          expect((f[0] - f[1]).abs(), lessThanOrEqualTo(1));
+          expect(g.bench.length, 4);
+          expect(g.relaxed, '');
+        }
+      }
+    });
+
+    test('남자겜 + 소속 묶기: 같은 소속 남자는 한 팀, 남자는 전원 출전', () {
+      for (var r = 0; r < 5; r++) {
+        final ps = day();
+        for (final g in draw(ps, ['m', 'f', 'm'], 'm')) {
+          if (g.kind == 'm') {
+            final s = count(g, ps, (q) => q.group == '삼육대' && q.gender == 'm');
+            expect(s..sort(), [0, 9]);
+            final m = count(g, ps, (q) => q.gender == 'm');
+            expect(m[0] + m[1], 15);
+            expect(g.relaxed, '');
+          } else {
+            final f = count(g, ps, (q) => q.gender == 'f');
+            expect(f[0] + f[1], 7);
+            expect((f[0] - f[1]).abs(), lessThanOrEqualTo(1));
+          }
+        }
+      }
+    });
+
+    test('남자가 자리보다 많으면 남자만 서고 여자는 대기에 남는다', () {
+      final ps = [
+        for (var i = 0; i < 20; i++) p('M$i', {})..gender = 'm',
+        for (var i = 0; i < 4; i++) p('W$i', {})..gender = 'f',
+      ];
+      for (final g in draw(ps, ['m', 'm', 'm'])) {
+        expect(count(g, ps, (q) => q.gender == 'f'), [0, 0]);
+        expect(count(g, ps, (q) => q.gender == 'm'), [9, 9]);
+        expect(g.bench.length, 6);
+      }
+    });
+
+    test('못 묶으면 묶기를 풀고 알린다', () {
+      final ps = [
+        for (var i = 0; i < 18; i++)
+          p('M$i', {})
+            ..gender = 'm'
+            ..group = '한팀',
+      ];
+      for (final g in draw(ps, ['m', '', ''], 'm').take(1)) {
+        expect(g.relaxed, 'bind');
+        expect(count(g, ps, (_) => true), [9, 9]);
+        final back = GameResult.fromJson(g.toJson());
+        expect((back.kind, back.relaxed), ('m', 'bind'));
+      }
+    });
+
+    test('A · B · C 코어: 남 19 · 여 8 이면 코어마다 남 6~7', () {
+      for (var r = 0; r < 5; r++) {
+        final ps = [
+          for (var i = 0; i < 19; i++) p('M$i', {})..gender = 'm',
+          for (var i = 0; i < 8; i++) p('W$i', {})..gender = 'f',
+        ];
+        final men = {
+          for (final q in ps)
+            if (q.gender == 'm') q.id,
+        };
+        final res = AnchigiSolver(
+          req(ps, sport: 'v9', allowed: [for (final t in kTemplates) t.id]),
+        ).solveRound()!;
+        for (final c in res.games.first.cores!) {
+          expect(
+            c.where((x) => men.contains(x.id)).length,
+            inInclusiveRange(6, 7),
+          );
+        }
+      }
     });
   });
 }

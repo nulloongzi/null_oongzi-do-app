@@ -103,6 +103,12 @@ class GameResult {
   /// 팀별로 어떤 구성으로 짰는지(코트를 그리려면 필요하다).
   final List<String>? tpls;
 
+  /// 경기 종류 'm'(남자겜) | 'f'(여자겜). 혼성은 빈 문자열.
+  final String kind;
+
+  /// 배치가 안 나와서 푼 조건 'bind'(소속 묶기) | 'gender'(성별). 없으면 빈 문자열.
+  final String relaxed;
+
   const GameResult({
     required this.teams,
     required this.names,
@@ -114,24 +120,33 @@ class GameResult {
     this.cores,
     this.need = const [[], []],
     this.tpls,
+    this.kind = '',
+    this.relaxed = '',
   });
 
   /// 이 경기에 비는 자리가 있는지.
   bool get hasNeed => need.any((n) => n.isNotEmpty);
 
-  GameResult copyWith({List<PlayerRef>? left, List<List<PlayerRef>>? cores}) =>
-      GameResult(
-        teams: teams,
-        names: names,
-        bench: bench,
-        cost: cost,
-        fitGap: fitGap,
-        nonMain: nonMain,
-        left: left ?? this.left,
-        cores: cores ?? this.cores,
-        need: need,
-        tpls: tpls,
-      );
+  GameResult copyWith({
+    List<PlayerRef>? left,
+    List<List<PlayerRef>>? cores,
+    List<PlayerRef>? bench,
+    String? kind,
+    String? relaxed,
+  }) => GameResult(
+    teams: teams,
+    names: names,
+    bench: bench ?? this.bench,
+    cost: cost,
+    fitGap: fitGap,
+    nonMain: nonMain,
+    left: left ?? this.left,
+    cores: cores ?? this.cores,
+    need: need,
+    tpls: tpls,
+    kind: kind ?? this.kind,
+    relaxed: relaxed ?? this.relaxed,
+  );
 
   Map<String, dynamic> toJson() => {
     'teams': teams.map((t) => t.map((a) => a.toJson()).toList()).toList(),
@@ -143,6 +158,8 @@ class GameResult {
     'left': left.map((l) => l.toJson()).toList(),
     if (hasNeed) 'need': need,
     if (tpls != null) 'tpls': tpls,
+    if (kind.isNotEmpty) 'kind': kind,
+    if (relaxed.isNotEmpty) 'relaxed': relaxed,
     if (cores != null)
       'cores': cores!.map((c) => c.map((p) => p.toJson()).toList()).toList(),
   };
@@ -170,6 +187,8 @@ class GameResult {
           .map((e) => (e as num).toInt())
           .toList(),
       left: refs(j['left']),
+      kind: j['kind'] as String? ?? '',
+      relaxed: j['relaxed'] as String? ?? '',
       tpls: j['tpls'] == null
           ? null
           : (j['tpls'] as List).map((e) => e as String).toList(),

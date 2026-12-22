@@ -353,6 +353,40 @@ void main() {
     expect(find.text('선수0'), findsNothing);
   });
 
+  testWidgets('성별 · 소속은 추가 기능에서 켜야 보인다', (tester) async {
+    seedRoster(12);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('ag_tab_roster')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_g_none')), findsNothing);
+
+    await tester.tap(find.text(t('ag_tab_lineup')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_gk_title')), findsNothing);
+    await tester.tap(find.text(t('ag_extra_title')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('ag_tags_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_gk_title')), findsOneWidget);
+    final first = '1${t('ag_game_word')} · ';
+    await tester.tap(find.text('$first${t('ag_gk_mix')}'));
+    await tester.pumpAndSettle();
+    expect(find.text('$first${t('ag_gk_m')}'), findsOneWidget);
+
+    await tester.tap(find.text(t('ag_tab_roster')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('ag_g_none')).first);
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_g_m')), findsOneWidget);
+    await tester.tap(find.text(t('ag_grp_none')).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'GVT');
+    await tester.tap(find.text(t('ag_day_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('GVT'), findsOneWidget);
+  });
+
   testWidgets('예전 명단은 날짜 미정으로 열리고 날짜 막대에 인원이 보인다', (tester) async {
     seedRoster(3);
     await tester.pumpWidget(app());
