@@ -1728,9 +1728,9 @@ const Map<String, Map<String, String>> kStrings = {
   'sp_title': {'ko': '고객센터', 'en': 'Help center'},
   'sp_new_reply': {'ko': '보낸 글에 답이 왔어요', 'en': 'We replied to your message'},
   'sp_new_reply_body': {
-    'ko': '답글은 내 네임카드나 필터 맨 아래의 고객센터에서 언제든 다시 볼 수 있어요.',
+    'ko': '답글은 지도 맨 위의 고객센터에서 언제든 다시 볼 수 있어요.',
     'en':
-        'You can always find our reply in the Help center, from your name card or the bottom of Filters.',
+        'You can always find our reply in the Help center at the top of the map.',
   },
   'sp_new_reply_open': {'ko': '답글 보기', 'en': 'See reply'},
   'sp_new_reply_close': {'ko': '닫기', 'en': 'Close'},

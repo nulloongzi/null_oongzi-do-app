@@ -1,8 +1,6 @@
 // filter_sheet.dart — 동호회 필터 탑시트(위에서 내려옴) (급구·모집 토글 / 지역/요일/대상 + 검색). 웹 filterSheet 포팅.
 // 적용 시 ClubFilter 반환(null=취소). 검색어도 함께 담아 반환.
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../screens/support_sheet.dart';
 import '../services/club_filter.dart';
 import '../services/i18n.dart';
 import '../theme.dart';
@@ -142,8 +140,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                   ),
                   _section(t('filter_target'), _targetOpts(), _targets),
                   if (!isKo) _enHint(),
-                  const SizedBox(height: 10),
-                  _footer(),
                 ],
               ),
             ),
@@ -164,31 +160,6 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
         ],
       ),
-    );
-  }
-
-  // 정책·고객센터 링크 — 웹 필터 시트 맨 아래 줄과 같은 자리.
-  Widget _footer() {
-    Widget link(String key, VoidCallback onTap) => TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: NurungjiColors.brown,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: const TextStyle(fontFamily: 'Pretendard', fontSize: 12.5),
-      ),
-      child: Text(t(key)),
-    );
-    void page(String name) => launchUrl(
-      Uri.parse('https://do.nulloongzi.com/$name'),
-      mode: LaunchMode.externalApplication,
-    );
-    return Wrap(
-      children: [
-        link('sp_title', () => showSupportSheet(context)),
-        link('policy_terms', () => page('terms.html')),
-        link('policy_guidelines', () => page('guidelines.html')),
-        link('policy_privacy', () => page('privacy.html')),
-      ],
     );
   }
 

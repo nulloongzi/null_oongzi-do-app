@@ -1,5 +1,6 @@
 // support_sheet.dart — 고객센터: 내가 보낸 신고·문의의 상태와 답글 (웹 support.html · js/support.js 포팅).
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/data_repository.dart';
 import '../services/i18n.dart';
@@ -182,11 +183,41 @@ class _SupportSheetState extends State<SupportSheet> {
               const SizedBox(height: 8),
               Text(t('sp_guest_note'), style: _sub),
             ],
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: Color(0xFFEFE8DC)),
+            _policies(),
           ],
         ),
       ),
     );
   }
+
+  // 이용약관 · 운영 기준 · 개인정보처리방침(웹 .hp-policy 와 같은 자리)
+  Widget _policies() => Wrap(
+    alignment: WrapAlignment.center,
+    children: [
+      for (final (key, page) in const [
+        ('policy_terms', 'terms.html'),
+        ('policy_guidelines', 'guidelines.html'),
+        ('policy_privacy', 'privacy.html'),
+      ])
+        TextButton(
+          onPressed: () => launchUrl(
+            Uri.parse('https://do.nulloongzi.com/$page'),
+            mode: LaunchMode.externalApplication,
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: NurungjiColors.brown,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            textStyle: const TextStyle(
+              fontFamily: 'Pretendard',
+              fontSize: 12.5,
+            ),
+          ),
+          child: Text(t(key)),
+        ),
+    ],
+  );
 
   String _date(DateTime? d) =>
       d == null ? '' : ' · ${d.year}.${d.month}.${d.day}';
