@@ -329,6 +329,10 @@ const double kPinSlotBonus = 9.0;
 /// 직전 경기에 대기한 사람을 또 대기시키는 벌점(연속 대기 방지).
 const double kBenchStreakPenalty = 9.0;
 
+/// 직전 경기를 쉰 사람을 자리 후보 앞쪽으로 당기는 값. 끝난 배치를 비교만 해선
+/// 뽑아 본 후보 안에 연속 대기 없는 배치가 없을 때가 많아, 고를 때부터 민다. (웹과 같음)
+const double kBenchStreakSlotBonus = 9.0;
+
 /// 사람이 없어 비워 둔 자리 하나당 비용. 채울 수 있으면 반드시 채우게 한다.
 const double kEmptySlotCost = 40.0;
 

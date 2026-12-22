@@ -474,6 +474,47 @@ void main() {
     });
   });
 
+  test('쉬는 중인 경기 수는 확정한 라운드를 넘어 이어지고, 자리에 없던 경기에서 끊긴다', () async {
+    final s = await freshStore();
+    PastRound past(int round, List<(List<String>, List<String>)> games) =>
+        PastRound(
+          round: round,
+          mode: 'free',
+          games: [
+            for (final (on, bench) in games)
+              GameResult(
+                teams: [
+                  [for (final n in on) SlotAssign(id: n, name: n, pos: 'OH')],
+                  const [],
+                ],
+                names: const ['A', 'B'],
+                bench: [for (final n in bench) PlayerRef(id: n, name: n)],
+                cost: 0,
+                fitGap: 0,
+                nonMain: const [0, 0],
+              ),
+          ],
+        );
+    s.pastRounds = [
+      past(1, [
+        (['a'], ['b', 'c']),
+      ]),
+      past(2, [
+        (['a'], ['b', 'c']),
+      ]),
+    ];
+    expect(s.benchStreakOf('a'), 0);
+    expect(s.benchStreakOf('b'), 2, reason: '라운드가 바뀌어도 이어 센다');
+    s.pastRounds.add(
+      past(3, [
+        (['b'], ['a']),
+      ]),
+    );
+    expect(s.benchStreakOf('a'), 1);
+    expect(s.benchStreakOf('b'), 0);
+    expect(s.benchStreakOf('c'), 0, reason: '마지막 경기에 없던 사람은 쉰 게 아니다');
+  });
+
   group('뽑아 둔 배치 · 같이 뛴 기록', () {
     Future<AnchigiStore> withRoster(int n) async {
       final s = await freshStore();
