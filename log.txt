@@ -1,0 +1,26 @@
+12-23 01:52:38.800  3531  3733 D FlutterJNI: Beginning load of flutter...
+12-23 01:52:38.846  3531  3733 D FlutterJNI: flutter (null) was loaded normally!
+12-23 01:52:39.986  3531  3748 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/kernel_blob.bin
+12-23 01:52:40.009  3531  3748 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/vm_snapshot_data
+12-23 01:52:40.272  3531  3748 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/isolate_snapshot_data
+12-23 01:52:40.815  3531  3882 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-23 01:52:41.206  3531  3930 I flutter : The Dart VM service is listening on http://127.0.0.1:42459/aaMe-2C_0sM=/
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: Error registering plugin flutter_naver_login, com.example.flutter_naver_login.FlutterNaverLoginPlugin
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: java.lang.ClassCastException: com.nulloongzi.nulloongzido.MainActivity cannot be cast to io.flutter.embedding.android.FlutterFragmentActivity
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at com.example.flutter_naver_login.FlutterNaverLoginPlugin.onAttachedToActivity(FlutterNaverLoginPlugin.kt:151)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.engine.FlutterEngineConnectionRegistry.add(FlutterEngineConnectionRegistry.java:159)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.plugins.GeneratedPluginRegistrant.registerWith(GeneratedPluginRegistrant.java:64)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.engine.plugins.util.GeneratedPluginRegister.registerGeneratedPlugins(GeneratedPluginRegister.java:80)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivity.configureFlutterEngine(FlutterActivity.java:1355)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivityAndFragmentDelegate.onAttach(FlutterActivityAndFragmentDelegate.java:228)
+12-23 01:52:41.580  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivity.onCreate(FlutterActivity.java:645)
+12-23 01:52:42.163  3531  4014 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: Error registering plugin flutter_naver_login, com.example.flutter_naver_login.FlutterNaverLoginPlugin
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: java.lang.ClassCastException: com.nulloongzi.nulloongzido.MainActivity cannot be cast to io.flutter.embedding.android.FlutterFragmentActivity
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at com.example.flutter_naver_login.FlutterNaverLoginPlugin.onAttachedToActivity(FlutterNaverLoginPlugin.kt:151)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.engine.FlutterEngineConnectionRegistry.add(FlutterEngineConnectionRegistry.java:159)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.plugins.GeneratedPluginRegistrant.registerWith(GeneratedPluginRegistrant.java:64)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.engine.plugins.util.GeneratedPluginRegister.registerGeneratedPlugins(GeneratedPluginRegister.java:80)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivity.configureFlutterEngine(FlutterActivity.java:1355)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivityAndFragmentDelegate.onAttach(FlutterActivityAndFragmentDelegate.java:228)
+12-23 01:52:42.704  3531  3531 E GeneratedPluginRegistrant: 	at io.flutter.embedding.android.FlutterActivity.onCreate(FlutterActivity.java:645)
