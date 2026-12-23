@@ -1,4 +1,4 @@
-// places_map.dart — 내 장소 지도에 그리기: 경로선 · 들를 곳 보라 핀 · 출발/도착 이름표.
+// places_map.dart — 내 장소 지도에 그리기: 경로선 · 들를 곳 핀(고른 곳만 진하게) · 출발/도착 이름표.
 // 무엇을 보일지는 screens/places_map_screen.dart 가 정하고, 여기는 그리기만 한다(웹 js/places-map.js).
 import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
@@ -41,8 +41,12 @@ class PlacesMap extends StatefulWidget {
 }
 
 class _PlacesMapState extends State<PlacesMap> {
-  static const _pinAsset = AssetImage('assets/markers/marker_purple.png');
-  static const _pinSize = Size(84, 78);
+  static const _pinAsset = AssetImage('assets/markers/marker_brown.png');
+  static final _paleIcon = NOverlayImage.fromAssetImage(
+    'assets/markers/marker_brown_light.png',
+  );
+  static const _pinSize = Size(32, 42);
+  static const _timeSize = Size(66, 74); // 시간표 + 아래로 핀 자리
   static const _tagSize = Size(180, 90);
 
   NaverMapController? _map;
@@ -85,28 +89,36 @@ class _PlacesMapState extends State<PlacesMap> {
         _tagSize,
       );
 
-  /// 이름표를 얹은 배구공 핀. 같은 글은 한 번만 그린다('+15분'은 여러 팀이 함께 쓴다).
-  Future<NOverlayImage> _pin(String text, {required bool on}) async {
-    final key = '${on ? 'o' : 'p'}$text';
-    if (_tags[key] case final hit?) return hit;
+  /// 고른 곳: 이름표를 얹은 진한 핀.
+  Future<NOverlayImage> _chosenPin(String name) async {
+    if (_tags['o$name'] case final hit?) return hit;
     // 그림이 덜 읽힌 채 찍히면 핀이 빈칸이 된다
     await precacheImage(_pinAsset, context);
-    return _tags[key] = await _image(
+    return _tags['o$name'] = await _image(
       Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          _Tag(
-            text,
-            Colors.white,
-            on ? NurungjiColors.route : const Color(0x1F5D4037),
-          ),
+          _Tag(name, Colors.white, NurungjiColors.dark),
           const SizedBox(height: 2),
-          Image(image: _pinAsset, width: on ? 43 : 32, height: on ? 57 : 42),
+          const Image(image: _pinAsset, width: 43, height: 57),
         ],
       ),
-      on ? _tagSize : _pinSize,
+      _tagSize,
     );
   }
+
+  /// 연한 핀 위의 시간표. 아래 핀 자리는 비워 둔다. 같은 글은 한 번만 그린다.
+  Future<NOverlayImage> _time(String text) async =>
+      _tags['p$text'] ??= await _image(
+        Align(
+          alignment: Alignment.topCenter,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _Tag(text, Colors.white, const Color(0x1F5D4037)),
+          ),
+        ),
+        _timeSize,
+      );
 
   static NLatLng _at(LatLng p) => NLatLng(p.lat, p.lng);
 
@@ -115,18 +127,37 @@ class _PlacesMapState extends State<PlacesMap> {
     if (map == null) return;
     final overlays = <NAddableOverlay>{};
 
-    for (final p in s.pins) {
+    // 핀은 늘 보이고, 시간표는 겹치면 숨는다: 고른 곳 → 출발·도착 → 가까운 곳 순서로 자리를 갖는다.
+    // 지도를 당겨 자리가 나면 네이버 지도가 알아서 다시 보인다.
+    for (final (i, p) in s.pins.indexed) {
       if (!mounted) return;
       final on = p.id == s.chosen;
-      final marker = NMarker(
-        id: 'pl_pin_${p.id}',
-        position: _at(p.at),
-        icon: await _pin(on ? p.name : p.text, on: on),
-        size: on ? _tagSize : _pinSize,
-        anchor: const NPoint(0.5, 0.95), // 그림에서 핀 끝
-      )..setZIndex(on ? 30 : 10);
-      marker.setOnTapListener((_) => widget.onPick(p.id));
-      overlays.add(marker);
+      overlays.add(
+        NMarker(
+            id: 'pl_pin_${p.id}',
+            position: _at(p.at),
+            icon: on ? await _chosenPin(p.name) : _paleIcon,
+            size: on ? _tagSize : _pinSize,
+            anchor: const NPoint(0.5, 0.95), // 그림에서 핀 끝
+            isForceShowIcon: true,
+            isHideCollidedMarkers: on,
+          )
+          ..setZIndex(on ? 3000 : 0)
+          ..setOnTapListener((_) => widget.onPick(p.id)),
+      );
+      if (on || !mounted) continue;
+      overlays.add(
+        NMarker(
+            id: 'pl_time_${p.id}',
+            position: _at(p.at),
+            icon: await _time(p.text),
+            size: _timeSize,
+            anchor: const NPoint(0.5, 0.97),
+            isHideCollidedMarkers: true,
+          )
+          ..setZIndex(1000 - i)
+          ..setOnTapListener((_) => widget.onPick(p.id)),
+      );
     }
     for (final (i, p) in s.ends.indexed) {
       if (!mounted) return;
@@ -137,7 +168,8 @@ class _PlacesMapState extends State<PlacesMap> {
           icon: await _endTag(p.name),
           size: _tagSize,
           anchor: const NPoint(0.5, 0.5),
-        )..setZIndex(20),
+          isForceShowIcon: true,
+        )..setZIndex(2000),
       );
     }
     if (s.route case final route?) {
@@ -152,7 +184,7 @@ class _PlacesMapState extends State<PlacesMap> {
               ? NPolylineOverlay(
                   id: 'pl_line_$i',
                   coords: coords,
-                  color: NurungjiColors.route,
+                  color: NurungjiColors.dark,
                   width: 5,
                   lineCap: NLineCap.round,
                   pattern: const [1, 9],
@@ -160,7 +192,7 @@ class _PlacesMapState extends State<PlacesMap> {
               : NPathOverlay(
                   id: 'pl_line_$i',
                   coords: coords,
-                  color: NurungjiColors.route,
+                  color: NurungjiColors.dark,
                   width: 7,
                   outlineColor: Colors.white,
                   outlineWidth: 2,
