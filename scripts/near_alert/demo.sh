@@ -2,11 +2,14 @@
 # 새 동네 알림 확인 + 구글 심사용 시연 영상 (에뮬레이터, .github/workflows/near-alert-demo.yml).
 #
 # 산에서 알림을 켜고 앱을 닫은 뒤 강남으로 옮겨 머물면 알림이 오는지 본다. 알림이 안 오면 실패한다.
+# PLACE=many 이면 강남(한 곳) 대신 동대문(여러 곳)으로 옮겨, 알림을 누르면 목록이 뜨는지 본다.
 # 앱은 NEAR_DWELL_MIN=1 로 빌드한 것(스토어 빌드는 30분). 화면은 에뮬레이터 언어대로 영어.
 set -euo pipefail
 
 APK="${APK_PATH:?APK_PATH env 필요}"
 OUT="${OUT_DIR:-near-alert-demo}"
+PLACE="${PLACE:-one}"
+if [ "$PLACE" = many ]; then TO="127.0142 37.5735"; else TO="127.0276 37.4979"; fi
 APP=com.nulloongzi.nulloongzido
 HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$OUT"
@@ -73,7 +76,7 @@ adb shell input keyevent KEYCODE_HOME
 sleep 2
 stop_record a
 
-log "앱을 닫고 강남으로 이동"
+log "앱을 닫고 새 동네로 이동"
 # 방금 나온 앱은 바로 안 닫힐 때가 있어 닫힐 때까지 되풀이한다
 for _ in $(seq 30); do
   adb shell am kill "$APP"; sleep 2
@@ -83,7 +86,7 @@ if adb shell pidof "$APP" >/dev/null; then echo "::error::앱이 닫히지 않�
 echo "앱이 닫혔음"
 state "앱을 닫은 뒤"
 START=$(date +%s)
-echo "127.0276 37.4979" > "$OUT/.geo"
+echo "$TO" > "$OUT/.geo"
 
 # 에뮬레이터에는 와이파이·기지국 위치가 없어, 아무 앱도 위치를 안 쓰면 플레이 서비스가 옮긴 줄 모른다.
 # 새 동네에서 구글 지도를 보는 사람처럼 지도를 켜 둔다. 누룽지도는 계속 닫혀 있다.
@@ -114,7 +117,7 @@ until adb shell dumpsys notification --noredact | grep -q "volleyball near here"
     adb shell cmd location providers set-test-provider-enabled network true || true
   fi
   if [ -n "$MOCK" ]; then
-    adb shell cmd location providers set-test-provider-location network --location 37.4979,127.0276 --accuracy 30 || true
+    adb shell cmd location providers set-test-provider-location network --location "${TO#* },${TO% *}" --accuracy 30 || true
   fi
   # screenrecord 는 3분까지라 다시 시작한다
   if [ $((NOW - SINCE)) -gt 150 ]; then stop_record b; sed -i '/^b /d' "$OUT/marks.txt"; record b; SINCE=$NOW; fi
@@ -130,6 +133,13 @@ tap 20 "There's volleyball near here"; mark b 1
 sleep 14
 mark b
 shot 6-opened
+if [ "$PLACE" = many ]; then
+  # 알림 제목과 목록 제목이 같다. 목록은 앱 안(알림창이 닫힌 뒤)에서 보여야 한다
+  tap 30 --see "There's volleyball near here"
+  tap 10 "RYZE*"
+  sleep 6
+  shot 7-picked
+fi
 stop_record b
 
 log "확인 끝"

@@ -13,6 +13,7 @@ import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/services/near_alert.dart';
 import 'package:nulloongzido/theme.dart';
 import 'package:nulloongzido/widgets/near_alert_row.dart';
+import 'package:nulloongzido/widgets/near_list_sheet.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 final clubs = [
@@ -231,14 +232,49 @@ void main() {
     expect(uses, ['lib/services/near_alert.dart']);
   });
 
-  test('알림의 지도 링크', () {
+  test('여러 곳 알림의 링크는 알린 곳의 이름표를 차례로 담는다', () {
+    // NearAlert.kt 는 값을 Uri.encode 로 감싼다
     final d = parseDeepLink(
-      Uri.parse('https://do.nulloongzi.com/?near=37.5,127.0'),
+      Uri.parse(
+        'https://do.nulloongzi.com/?near=spot%3As1%2Cclub%3Aa%2Cclub%3Ab',
+      ),
     );
     expect(d?.kind, 'near');
-    expect(parseLatLng(d!.id), (lat: 37.5, lng: 127.0));
-    for (final bad in ['', '37.5', 'a,b', '91,0', 'NaN,0', '1,2,3']) {
-      expect(parseLatLng(bad), isNull, reason: bad);
+    expect(parseNearKeys(d!.id), [
+      (pickup: true, id: 's1'),
+      (pickup: false, id: 'a'),
+      (pickup: false, id: 'b'),
+    ]);
+    for (final bad in ['', '37.5,127.0', 'team:a', 'club:']) {
+      expect(parseNearKeys(bad), isEmpty, reason: bad);
     }
+  });
+
+  testWidgets('알린 곳 목록: 받은 순서대로 모두 보이고, 누르면 그곳을 돌려준다', (tester) async {
+    final places = [spots.first, clubs[0], clubs[1]];
+    Object? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async =>
+                picked = await showNearListSheet(context, places),
+            child: const Text('열기'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    final tops = [
+      for (final n in ['번개배구', '강남배구', '수원배구'])
+        tester.getTopLeft(find.text(n)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    await tester.tap(find.text('번개배구'));
+    await tester.pumpAndSettle();
+    expect(picked, spots.first);
+    expect(find.byType(NearListSheet), findsNothing);
   });
 }

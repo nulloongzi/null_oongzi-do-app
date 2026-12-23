@@ -12,6 +12,8 @@ on:
       - "android/app/src/main/kotlin/**/NearAlert.kt"
       - "lib/screens/near_alert_sheet.dart"
       - "lib/services/near_alert.dart"
+      - "lib/services/deep_link_service.dart"
+      - "lib/widgets/near_list_sheet.dart"
       - "scripts/near_alert/**"
       - ".github/workflows/near-alert-demo.yml"
 
@@ -26,6 +28,10 @@ jobs:
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [one, many] # 한 곳만 알리는 동네(심사 영상) / 여러 곳을 알리는 동네
     steps:
       - uses: actions/checkout@v4
 
@@ -84,24 +90,27 @@ jobs:
         env:
           APK_PATH: build/app/outputs/flutter-apk/app-debug.apk
           OUT_DIR: ${{ github.workspace }}/near-alert-demo
+          PLACE: ${{ matrix.place }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: near-alert-demo
+          name: near-alert-demo-${{ matrix.place }}
           path: near-alert-demo
           if-no-files-found: ignore
           retention-days: 30
 
       - name: Push results branch
         if: always()
+        env:
+          BRANCH: ${{ matrix.place == 'one' && 'near-alert-demo' || 'near-alert-demo-many' }}
         run: |
           cd near-alert-demo || exit 0
           # 공개 저장소라 전체 로그는 올리지 않는다(아티팩트에만)
           grep -E "Geofenc|NearAlert|FATAL|AndroidRuntime" logcat.txt | tail -200 > geofence.txt || true
           rm -f .geo logcat.txt
-          git init -q -b near-alert-demo
+          git init -q -b "$BRANCH"
           git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
             commit -qm "demo: run ${{ github.run_id }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" near-alert-demo
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$BRANCH"

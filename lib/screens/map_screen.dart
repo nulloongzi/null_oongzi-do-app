@@ -42,6 +42,7 @@ import 'support_sheet.dart';
 import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
 import '../widgets/near_alert_row.dart';
+import '../widgets/near_list_sheet.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -276,7 +277,7 @@ class _MapScreenState extends State<MapScreen> {
       if (kCaptureMode) _runCapture(d.id, d.lang);
       return;
     }
-    // 새 동네 알림을 켠 채로 홈에 나갔다가 알림을 누르면, 켜는 시트가 팀 상세를 가린다
+    // 켜는 시트나 목록을 띄운 채 홈에 나갔다가 알림을 누르면, 그 시트가 팀 상세를 가린다
     if (_nearSheetOpen) Navigator.of(context).pop();
     // 밥친구 초대 링크 → 로그인 뒤 🍚 팝업 둘째 장의 추가 화면에서 코드를 바로 찾는다
     if (d.kind == 'invite') {
@@ -285,12 +286,9 @@ class _MapScreenState extends State<MapScreen> {
       showProfileSheet(context, initialPage: 1, inviteCode: d.id);
       return;
     }
-    // 새 동네 알림: 알린 팀들이 보이는 동네 지도
     if (d.kind == 'near') {
       Track.event('deep_link_open', {'near': 1});
-      _nearTarget = parseLatLng(d.id);
-      _onTab('clubs');
-      _showNearTarget();
+      await _openNearList(parseNearKeys(d.id));
       return;
     }
     Track.event(
@@ -298,14 +296,7 @@ class _MapScreenState extends State<MapScreen> {
       d.kind == 'club' ? {'club_id': d.id} : {'spot_id': d.id},
     );
     if (d.kind == 'club') {
-      Club? c;
-      for (final x in _clubs) {
-        if (x.id == d.id) {
-          c = x;
-          break;
-        }
-      }
-      c ??= await _repo.getClub(d.id);
+      final c = await _findClub(d.id);
       if (c != null && mounted) {
         setState(() => _tab = 'clubs');
         _refreshMarkers();
@@ -318,19 +309,58 @@ class _MapScreenState extends State<MapScreen> {
         );
       }
     } else {
-      PickupSpot? s;
-      for (final x in _spots) {
-        if (x.id == d.id) {
-          s = x;
-          break;
-        }
-      }
-      s ??= await _repo.getSpot(d.id);
+      final s = await _findSpot(d.id);
       if (s != null && mounted) {
         setState(() => _tab = 'pickup');
         _refreshMarkers();
         _selectSpot(s);
       }
+    }
+  }
+
+  Future<Club?> _findClub(String id) async =>
+      _clubs.where((c) => c.id == id).firstOrNull ?? await _repo.getClub(id);
+
+  Future<PickupSpot?> _findSpot(String id) async =>
+      _spots.where((s) => s.id == id).firstOrNull ?? await _repo.getSpot(id);
+
+  // 새 동네 알림(여러 곳): 알린 곳의 목록을 그 동네 지도 위에 띄우고, 고르면 상세로 간다.
+  Future<void> _openNearList(List<({bool pickup, String id})> keys) async {
+    final found = await Future.wait([
+      for (final k in keys)
+        (k.pickup ? _findSpot(k.id) : _findClub(k.id)).then<Object?>(
+          (p) => p,
+          onError: (Object e) {
+            debugPrint('새 동네 알림의 팀을 못 읽음: $e');
+            return null;
+          },
+        ),
+    ]);
+    final places = found.nonNulls.toList();
+    if (!mounted) return;
+    if (places.isEmpty) {
+      _snack(t('na_list_error'));
+      return;
+    }
+    // 뒤의 지도. 동호회와 픽업은 핀이 다른 탭에 있어, 동호회가 있으면 그쪽을 보여 준다
+    final club = places.whereType<Club>().firstOrNull;
+    final spot = places.whereType<PickupSpot>().firstOrNull;
+    final lat = club?.lat ?? spot?.lat, lng = club?.lng ?? spot?.lng;
+    _nearTarget = lat == null || lng == null ? null : (lat: lat, lng: lng);
+    _setTopPanel(null);
+    _onTab(club != null ? 'clubs' : 'pickup');
+    _showNearTarget();
+
+    _nearSheetOpen = true;
+    final picked = await showNearListSheet(context, places);
+    _nearSheetOpen = false;
+    if (!mounted) return;
+    if (picked is Club) {
+      _onTab('clubs');
+      await _focusAndShowClub(picked);
+    } else if (picked is PickupSpot) {
+      _onTab('pickup');
+      await _focusAndShowSpot(picked);
     }
   }
 
@@ -350,7 +380,7 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  bool _nearSheetOpen = false;
+  bool _nearSheetOpen = false; // 켜는 시트나 알린 곳의 목록
 
   Future<void> _openNearAlert() async {
     _setTopPanel(null);

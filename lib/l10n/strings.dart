@@ -2007,8 +2007,12 @@ const Map<String, Map<String, String>> kStrings = {
     'en': '{name}. See when and where they play.',
   },
   'na_notice_many': {
-    'ko': '{name} 외 {n}곳 — 지도에서 볼까요?',
-    'en': '{name} and {n} more. See them on the map.',
+    'ko': '{name} 외 {n}곳 — 어디인지 볼까요?',
+    'en': '{name} and {n} more. See where they play.',
+  },
+  'na_list_error': {
+    'ko': '팀 정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
+    'en': "Couldn't load the teams. Check your internet connection.",
   },
   'policy_terms': {'ko': '이용약관', 'en': 'Terms'},
   'policy_privacy': {'ko': '개인정보처리방침', 'en': 'Privacy'},

@@ -278,11 +278,9 @@ object NearAlert {
         } else {
             texts.getString("many").replace("{name}", first.name).replace("{n}", "${near.size - 1}")
         }
-        // 한 곳이면 그 팀, 여러 곳이면 가장 가까운 동호회 둘레의 지도(내 위치가 아니라 팀의 좌표).
-        // 픽업만 여러 곳이면 동호회 지도에는 핀이 없으니 가장 가까운 픽업을 연다.
-        val club = near.firstOrNull { it.key.startsWith("club:") }
-        val link = if (near.size == 1 || club == null) first.link() else {
-            Uri.parse("https://do.nulloongzi.com/?near=${club.lat},${club.lng}")
+        // 한 곳이면 그 팀, 여러 곳이면 알린 곳의 목록(가까운 순)
+        val link = if (near.size == 1) first.link() else {
+            Uri.parse("https://do.nulloongzi.com/?near=${Uri.encode(near.joinToString(",") { it.key })}")
         }
         val immutable = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val open = PendingIntent.getActivity(
