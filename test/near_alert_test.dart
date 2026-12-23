@@ -1,0 +1,180 @@
+// 새 동네 알림: 사전 안내 → 권한 → 켜기. 구역 감지(NearAlert.kt)는 가짜 채널로 대신한다.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nulloongzido/models/club.dart';
+import 'package:nulloongzido/models/pickup_spot.dart';
+import 'package:nulloongzido/screens/near_alert_sheet.dart';
+import 'package:nulloongzido/services/deep_link_service.dart';
+import 'package:nulloongzido/services/i18n.dart';
+import 'package:nulloongzido/services/near_alert.dart';
+import 'package:nulloongzido/theme.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+final clubs = [
+  Club(id: 'b', name: '강남배구', lat: 37.5, lng: 127.0),
+  Club(id: 'a', name: '수원배구', lat: 37.26, lng: 127.02),
+  Club(id: 'c', name: '쉬는팀', lat: 37.1, lng: 127.1, dataStatus: 'dormant'),
+  Club(id: 'd', name: '좌표없는팀'),
+];
+final spots = [PickupSpot(id: 's', title: '번개배구', lat: 35.1, lng: 129.0)];
+
+void main() {
+  late List<MethodCall> calls;
+  late bool on;
+  late bool location;
+  late bool enableOk;
+  late List<Permission> asked;
+  late Set<Permission> denied;
+  late NearAlertService service;
+
+  setUp(() {
+    appLang.value = 'ko';
+    calls = [];
+    on = false;
+    location = true;
+    enableOk = true;
+    asked = [];
+    denied = {};
+    service = NearAlertService(
+      ask: (p) async {
+        asked.add(p);
+        return !denied.contains(p);
+      },
+    );
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+        .setMockMethodCallHandler(NearAlertService.channel, (call) async {
+          calls.add(call);
+          switch (call.method) {
+            case 'state':
+              return {'on': on, 'location': location, 'notify': true};
+            case 'enable':
+              return on = enableOk;
+            case 'disable':
+              on = false;
+          }
+          return null;
+        });
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: NearAlertSheet(clubs: clubs, spots: spots, service: service),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  test('쉬는 팀과 좌표 없는 팀은 빼고, 순서가 바뀌어도 같은 설정이 나온다', () {
+    final s = nearAlertConfig(clubs, spots);
+    final keys = [
+      for (final p in (jsonDecode(s) as Map)['places'] as List) p['key'],
+    ];
+    expect(keys, ['club:a', 'club:b', 'spot:s']);
+    expect(nearAlertConfig(clubs.reversed.toList(), spots), s);
+  });
+
+  test('스토어 빌드는 5km · 30분', () {
+    final m = jsonDecode(nearAlertConfig(clubs, spots)) as Map;
+    expect(m['radius'], 5000);
+    expect(m['dwellMs'], 30 * 60 * 1000);
+  });
+
+  testWidgets('동의하기 전에는 권한을 묻지 않고, 동의하면 차례로 묻는다', (tester) async {
+    await open(tester);
+    expect(find.text(t('na_disclosure')), findsOneWidget);
+    expect(asked, isEmpty);
+
+    await tester.tap(find.text(t('na_agree')));
+    await tester.pumpAndSettle();
+    expect(asked, [
+      Permission.location,
+      Permission.locationAlways,
+      Permission.notification,
+    ]);
+    expect(find.text(t('na_on')), findsOneWidget);
+
+    await tester.tap(find.text(t('na_turn_off')));
+    await tester.pumpAndSettle();
+    expect(calls.last.method, 'disable');
+    expect(find.text(t('na_agree')), findsOneWidget);
+  });
+
+  testWidgets("'항상 허용'을 거절하면 켜지 않고 설정으로 안내한다", (tester) async {
+    denied = {Permission.locationAlways};
+    await open(tester);
+    await tester.tap(find.text(t('na_agree')));
+    await tester.pumpAndSettle();
+    expect(calls.map((c) => c.method), isNot(contains('enable')));
+    expect(find.text(t('na_blocked')), findsOneWidget);
+    expect(find.text(t('na_settings')), findsOneWidget);
+  });
+
+  testWidgets("'대략적인 위치'만 허용하면 켜지 않는다", (tester) async {
+    location = false;
+    await open(tester);
+    await tester.tap(find.text(t('na_agree')));
+    await tester.pumpAndSettle();
+    expect(calls.map((c) => c.method), isNot(contains('enable')));
+    expect(find.text(t('na_blocked')), findsOneWidget);
+  });
+
+  testWidgets('구역을 걸지 못하면 켜졌다고 하지 않는다', (tester) async {
+    enableOk = false;
+    await open(tester);
+    await tester.tap(find.text(t('na_agree')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('na_error')), findsOneWidget);
+    expect(find.text(t('na_on')), findsNothing);
+  });
+
+  testWidgets('켜 둔 뒤 설정에서 막으면 막혔다고 보여 준다', (tester) async {
+    on = true;
+    location = false;
+    await open(tester);
+    expect(find.text(t('na_blocked')), findsOneWidget);
+    expect(find.text(t('na_on')), findsNothing);
+  });
+
+  test('사전 안내에 구글이 요구하는 말이 들어 있다', () {
+    appLang.value = 'ko';
+    expect(t('na_disclosure'), contains('위치'));
+    expect(t('na_disclosure'), contains('앱을 닫았거나 쓰지 않을 때도'));
+    appLang.value = 'en';
+    expect(t('na_disclosure'), contains('location'));
+    expect(
+      t('na_disclosure'),
+      contains('even when the app is closed or not in use'),
+    );
+  });
+
+  test('백그라운드 위치는 새 동네 알림에서만 쓴다', () {
+    // Play 에 이 기능 하나만 신고한다. 다른 곳에서 쓰면 신고가 거짓이 된다.
+    final uses = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.readAsStringSync().contains('locationAlways'))
+          f.path,
+    ];
+    expect(uses, ['lib/services/near_alert.dart']);
+  });
+
+  test('알림의 지도 링크', () {
+    final d = parseDeepLink(
+      Uri.parse('https://do.nulloongzi.com/?near=37.5,127.0'),
+    );
+    expect(d?.kind, 'near');
+    expect(parseLatLng(d!.id), (lat: 37.5, lng: 127.0));
+    for (final bad in ['', '37.5', 'a,b', '91,0', 'NaN,0', '1,2,3']) {
+      expect(parseLatLng(bad), isNull, reason: bad);
+    }
+  });
+}

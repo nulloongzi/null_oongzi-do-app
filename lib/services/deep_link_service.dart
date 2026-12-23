@@ -5,8 +5,8 @@ import 'package:app_links/app_links.dart';
 import 'friends_service.dart' show normalizeInviteCode;
 
 class DeepLink {
-  final String kind; // 'club' | 'spot' | 'invite' | 'capture'
-  final String id; //   club/spot id, 또는 capture 명령(map/filter/…)
+  final String kind; // 'club' | 'spot' | 'invite' | 'near' | 'capture'
+  final String id; //   club/spot id, near 는 '위도,경도', capture 는 명령(map/filter/…)
   final String? lang; // capture 시 강제 언어(ko/en)
   const DeepLink(this.kind, this.id, {this.lang});
 }
@@ -30,10 +30,24 @@ DeepLink? parseDeepLink(Uri uri) {
   if (spot != null && spot.trim().isNotEmpty) {
     return DeepLink('spot', spot.trim());
   }
+  // 새 동네 알림(NearAlert.kt)을 눌렀을 때: 여러 팀이면 그 둘레의 지도
+  final near = uri.queryParameters['near'];
+  if (near != null && parseLatLng(near) != null) return DeepLink('near', near);
   // 밥친구 초대 링크: 형식이 맞는 코드만(웹 friends.js normalizeCode 와 같은 규칙)
   final invite = normalizeInviteCode(uri.queryParameters['invite']);
   if (invite.isNotEmpty) return DeepLink('invite', invite);
   return null;
+}
+
+/// '위도,경도' → 좌표. 모양이 다르거나 범위를 벗어나면 null.
+({double lat, double lng})? parseLatLng(String s) {
+  final p = s.split(',').map(double.tryParse).toList();
+  if (p.length != 2) return null;
+  final (lat, lng) = (p[0], p[1]);
+  if (lat == null || lng == null || !(lat.abs() <= 90 && lng.abs() <= 180)) {
+    return null;
+  }
+  return (lat: lat, lng: lng);
 }
 
 class DeepLinkService {

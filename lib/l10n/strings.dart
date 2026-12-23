@@ -1947,6 +1947,58 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '신고를 받았어요. 결과는 고객센터에서 볼 수 있어요. 고마워요!',
     'en': 'Report received. Check the Help center for the result. Thanks!',
   },
+  // 새 동네 알림(NearAlert.kt). na_disclosure 는 구글 심사용 사전 안내 — '위치 데이터'와
+  // '앱을 닫았거나 쓰지 않을 때도'를 빼면 안 된다.
+  'na_title': {'ko': '새 동네 알림', 'en': 'New area alerts'},
+  'na_intro': {
+    'ko': '이사하거나 낯선 동네에 머물 때, 근처에 배구팀이 있으면 먼저 알려 드려요.',
+    'en':
+        "When you move or stay somewhere new, we'll tell you if there's a volleyball team nearby.",
+  },
+  'na_disclosure': {
+    'ko':
+        '누룽지도는 새 동네에 갔을 때 근처 배구팀을 알려 드리려고, 앱을 닫았거나 쓰지 않을 때도 위치 데이터를 사용해요. 위치는 이 휴대폰 안에서만 쓰고 누룽지도 서버로 보내지 않아요.',
+    'en':
+        'Nulloongzi-do uses location data to alert you to volleyball teams near a new area, even when the app is closed or not in use. Your location stays on this phone and is never sent to our servers.',
+  },
+  'na_how': {
+    'ko':
+        '팀에서 5km 안에 30분 넘게 머물 때, 하루 한 번까지 알려요. 같은 팀은 한 번만 알려요. 지금 있는 동네의 팀은 지도에서 볼 수 있어서 알리지 않아요.',
+    'en':
+        "You'll get at most one alert a day, after staying within 5 km of a team for 30 minutes. Each team is mentioned once. Teams near you right now are already on the map, so we skip them.",
+  },
+  'na_always': {
+    'ko': "다음 화면에서 위치를 '항상 허용'과 '정확한 위치'로 골라 주세요.",
+    'en':
+        "On the next screens, choose 'Allow all the time' and 'Precise' for location.",
+  },
+  'na_agree': {'ko': '동의하고 켜기', 'en': 'Agree and turn on'},
+  'na_later': {'ko': '나중에', 'en': 'Not now'},
+  'na_turn_off': {'ko': '알림 끄기', 'en': 'Turn off'},
+  'na_on': {'ko': '켜져 있어요', 'en': 'Alerts are on'},
+  'na_blocked': {
+    'ko': "휴대폰 설정에서 위치를 '항상 허용'과 '정확한 위치'로, 알림을 '허용'으로 바꾸면 알려 드릴 수 있어요.",
+    'en':
+        "To get alerts, set location to 'Allow all the time' and 'Precise', and allow notifications in your phone settings.",
+  },
+  'na_settings': {'ko': '휴대폰 설정 열기', 'en': 'Open phone settings'},
+  'na_error': {
+    'ko': '알림을 켜지 못했어요. 휴대폰의 위치가 켜져 있는지 보고 다시 해 주세요.',
+    'en':
+        "Couldn't turn on alerts. Check that your phone's location is on and try again.",
+  },
+  'na_notice_title': {
+    'ko': '이 근처에 배구팀이 있어요',
+    'en': "There's volleyball near here",
+  },
+  'na_notice_one': {
+    'ko': '{name} — 언제 어디서 하는지 볼까요?',
+    'en': '{name}. See when and where they play.',
+  },
+  'na_notice_many': {
+    'ko': '{name} 외 {n}곳 — 지도에서 볼까요?',
+    'en': '{name} and {n} more. See them on the map.',
+  },
   'policy_terms': {'ko': '이용약관', 'en': 'Terms'},
   'policy_privacy': {'ko': '개인정보처리방침', 'en': 'Privacy'},
   'policy_guidelines': {'ko': '운영 기준', 'en': 'Guidelines'},

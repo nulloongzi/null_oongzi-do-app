@@ -34,8 +34,10 @@ import '../services/urgent.dart';
 import '../services/urgent_service.dart';
 import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
+import '../services/near_alert.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
+import 'near_alert_sheet.dart';
 import 'support_sheet.dart';
 import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
@@ -280,6 +282,14 @@ class _MapScreenState extends State<MapScreen> {
       showProfileSheet(context, initialPage: 1, inviteCode: d.id);
       return;
     }
+    // 새 동네 알림: 알린 팀들이 보이는 동네 지도
+    if (d.kind == 'near') {
+      Track.event('deep_link_open', {'near': 1});
+      _nearTarget = parseLatLng(d.id);
+      _onTab('clubs');
+      _showNearTarget();
+      return;
+    }
     Track.event(
       'deep_link_open',
       d.kind == 'club' ? {'club_id': d.id} : {'spot_id': d.id},
@@ -321,6 +331,25 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  // 새 동네 알림으로 열었을 때 보여 줄 곳. 지도가 아직 없으면 onMapReady 에서 옮긴다.
+  ({double lat, double lng})? _nearTarget;
+  static const _nearZoom = 11.5; // 알림 반경(5km)이 화면에 들어오는 축척
+
+  void _showNearTarget() {
+    final at = _nearTarget;
+    if (at == null || _controller == null) return;
+    _nearTarget = null;
+    _controller!.updateCamera(
+      NCameraUpdate.scrollAndZoomTo(
+        target: NLatLng(at.lat, at.lng),
+        zoom: _nearZoom,
+      ),
+    );
+  }
+
+  Future<void> _openNearAlert() =>
+      showNearAlertSheet(context, clubs: _clubs, spots: _spots);
+
   Future<void> _load() async {
     try {
       final results = await Future.wait([
@@ -346,6 +375,7 @@ class _MapScreenState extends State<MapScreen> {
         _loading = false;
       });
       _refreshMarkers();
+      unawaited(NearAlertService().sync(_clubs, _spots));
       // 관리자 여부(픽업 모더레이션 삭제 권한) — 비동기, 실패 무시.
       _repo.isAdmin().then((v) {
         if (mounted && v != _isAdmin) setState(() => _isAdmin = v);
@@ -2088,6 +2118,7 @@ class _MapScreenState extends State<MapScreen> {
                   // 묶음 아이콘이 준비된 뒤에 붙인다. 붙기 전에 온 마지막 장면을 그때 그린다
                   _layers.attach(NaverMarkerSink(controller));
                   _refreshMarkers();
+                  _showNearTarget();
                 },
                 // 줌이 임계를 넘나들면 이름 알약 표시/숨김 전환(스테이지 2↔3)
                 onCameraIdle: _onCameraIdle,
@@ -2143,6 +2174,13 @@ class _MapScreenState extends State<MapScreen> {
                   glow: true,
                 ),
               ), // 등록 = 브랜드 옐로
+              // 새 동네 알림(안드로이드만) — 웹·아이폰은 앱을 닫은 동안 위치를 볼 수 없다
+              if (_tab != 'pickup' && NearAlertService.supported)
+                Positioned(
+                  right: 15,
+                  bottom: 154,
+                  child: _fab('🔔', t('na_title'), _openNearAlert),
+                ),
               Positioned(
                 right: 15,
                 bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,

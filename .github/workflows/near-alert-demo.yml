@@ -1,0 +1,92 @@
+name: Near alert demo (emulator)
+
+# 새 동네 알림이 앱을 닫은 상태에서 실제로 오는지 에뮬레이터로 확인하고, 구글 심사에 낼
+# 30초 영상을 찍는다. 결과(영상·화면)는 아티팩트와 near-alert-demo 브랜치에 올라간다.
+# 구역 감지는 Play 서비스가 하므로 google_apis 이미지가 필요하다.
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: ["claude/near-alert*"]
+    paths:
+      - "android/app/src/main/kotlin/**/NearAlert.kt"
+      - "lib/screens/near_alert_sheet.dart"
+      - "lib/services/near_alert.dart"
+      - "scripts/near_alert/**"
+      - ".github/workflows/near-alert-demo.yml"
+
+permissions:
+  contents: write # 결과 브랜치(near-alert-demo)에 올린다
+
+concurrency:
+  group: near-alert-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9 # 다른 워크플로와 같은 버전
+
+      - run: flutter pub get
+
+      - name: Build APK (머무는 시간 1분)
+        run: flutter build apk --debug --target-platform android-x64 --dart-define=NEAR_DWELL_MIN=1
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 3072M
+          emulator-options: >-
+            -no-window -no-snapshot -noaudio -no-boot-anim
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/near_alert/demo.sh
+        env:
+          APK_PATH: build/app/outputs/flutter-apk/app-debug.apk
+          OUT_DIR: ${{ github.workspace }}/near-alert-demo
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: near-alert-demo
+          path: near-alert-demo
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Push results branch
+        if: always()
+        run: |
+          cd near-alert-demo || exit 0
+          # 공개 저장소라 전체 로그는 올리지 않는다(아티팩트에만)
+          grep -E "Geofenc|NearAlert|FATAL|AndroidRuntime" logcat.txt | tail -200 > geofence.txt || true
+          rm -f a.mp4 b.mp4 joined.mp4 .geo logcat.txt
+          git init -q -b near-alert-demo
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -qm "demo: run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" near-alert-demo

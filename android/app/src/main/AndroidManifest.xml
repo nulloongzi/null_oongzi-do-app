@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 새 동네 알림(NearAlert.kt) 전용. Play 심사에 이 기능 하나만 신고한다 — 다른 기능에서 쓰지 말 것. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- 새 동네 알림: 폰을 껐다 켜면 지워지는 구역을 다시 건다 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- gal: 릴스 프레임 갤러리 저장. Android 10(API 29) 이하만 필요 — 그 위는 권한 없이 저장된다 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
@@ -79,6 +83,14 @@
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification" />
+
+        <!-- 새 동네 알림(NearAlert.kt) -->
+        <receiver android:name=".NearAlertReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 네이버 로그인 SDK (flutter_naver_login). 값은 strings.xml에서 관리. -->
         <meta-data android:name="com.naver.sdk.clientId" android:value="@string/naver_client_id" />
