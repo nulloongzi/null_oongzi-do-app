@@ -56,7 +56,7 @@ import '../widgets/glass_surface.dart';
 import '../widgets/reel_card.dart';
 import '../widgets/map_detail_panel.dart';
 import '../widgets/map_marker_layers.dart';
-import '../widgets/map_picker.dart' show MapPickerScreen, mapPickerDemoConfirm;
+import '../widgets/map_picker.dart' show mapPickerDemoConfirm;
 import '../widgets/pickup_list_sheet.dart';
 import '../widgets/recruit_sheet.dart';
 import '../widgets/room_sheet.dart';
@@ -2509,6 +2509,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _openPlaces() async {
     _setTopPanel(null);
     final data = await MyPlaces.load();
+    final cam = (await _controller?.getCameraPosition())?.target;
     if (!mounted) return;
     final hit = await Navigator.push<PlaceHit>(
       context,
@@ -2517,7 +2518,10 @@ class _MapScreenState extends State<MapScreen> {
           data: data,
           clubs: _clubs,
           spots: _spots,
-          pickOnMap: _pickPlaceOnMap,
+          center: (
+            lat: cam?.latitude ?? 37.5559,
+            lng: cam?.longitude ?? 127.0838,
+          ),
         ),
       ),
     );
@@ -2529,21 +2533,6 @@ class _MapScreenState extends State<MapScreen> {
       _onTab('pickup');
       await _focusAndShowSpot(hit.spot!);
     }
-  }
-
-  // 지금 보고 있던 지도 자리에서 시작한다
-  Future<LatLng?> _pickPlaceOnMap(BuildContext context) async {
-    final cam = await _controller?.getCameraPosition();
-    if (!context.mounted) return null;
-    final at = await Navigator.push<(double, double)>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MapPickerScreen(
-          initial: cam?.target ?? const NLatLng(37.5559, 127.0838),
-        ),
-      ),
-    );
-    return at == null ? null : (lat: at.$1, lng: at.$2);
   }
 
   Future<void> _openGuide(Guide g) async {

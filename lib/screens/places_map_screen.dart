@@ -1,9 +1,9 @@
 // places_map_screen.dart — 내 장소에서 찾기: 지도 위에서 출발·도착과 들를 곳을 고른다.
-//   · 지도(widgets/places_map.dart): 경로선과 보라 핀. 핀이나 카드를 고르면 그곳을 들러 가는 길로 바뀐다
+//   · 지도(widgets/places_map.dart): 경로선과 핀(고른 곳만 진하게). 핀이나 카드를 고르면 그곳을 들러 가는 길로 바뀐다
 //   · 위쪽 줄: 출발 ⇄ 도착, 장소 고치기. 지도 첫 화면(MapTopBar)과 같은 자리·크기
 //   · 아래 시트: 이동수단, 시간·요일, 갈 수 있는 곳 카드. 팀 상세 시트처럼 손잡이를 쓸어내려 닫는다
-// 강조는 노랑, 보라는 지도의 핀과 경로선에만(웹 docs/design-system.md).
-//   · 장소 더하기·지우기는 places_sheet.dart
+// 핀과 경로선은 갈색, 강조는 노랑(웹 docs/design-system.md).
+//   · 장소 더하기·고치기·지우기는 places_sheet.dart
 // 검색 창의 '내 장소에서 찾기'로 연다. '팀 보기'를 누르면 그 PlaceHit 을 돌려주며 닫힌다.
 // 웹 js/places-ui.js 와 같은 구성, 계산과 저장은 services/my_places.dart. 위치 권한은 쓰지 않는다.
 import 'package:flutter/material.dart';
@@ -20,10 +20,15 @@ import '../theme.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/map_detail_panel.dart' show kSheetCloseRatio;
+import '../widgets/map_round_button.dart';
 import '../widgets/places_map.dart';
 import 'places_sheet.dart';
 
 const _days = ['월', '화', '수', '목', '금', '토', '일'];
+
+// 자주 쓰는 것만 펼치고 나머지는 더보기(2026-12-23 결정, 웹과 같다)
+const _modes = [PlaceMode.transit, PlaceMode.car, PlaceMode.walk];
+const _more = [PlaceMode.bike, PlaceMode.pm];
 
 typedef RouteLoader =
     Future<PlaceRoute?> Function(
@@ -38,8 +43,8 @@ class PlacesMapScreen extends StatefulWidget {
   final List<Club> clubs;
   final List<PickupSpot> spots;
 
-  /// 지도에서 한 곳을 고른다. 취소하면 null.
-  final Future<LatLng?> Function(BuildContext) pickOnMap;
+  /// 보고 있던 지도 자리. '지도에서 고르기'가 여기서 시작한다.
+  final LatLng center;
   final RouteLoader loadRoute;
 
   /// 테스트에서 네이버 지도 대신 쓸 것.
@@ -50,7 +55,7 @@ class PlacesMapScreen extends StatefulWidget {
     required this.data,
     required this.clubs,
     required this.spots,
-    required this.pickOnMap,
+    required this.center,
     this.loadRoute = loadPlaceRoute,
     this.map,
   });
@@ -230,7 +235,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     final added = await showAppSheet<bool>(
       context,
       background: Colors.white,
-      child: PlacesSheet(data: _data, pickOnMap: widget.pickOnMap),
+      child: PlacesSheet(data: _data, center: widget.center),
     );
     if (!mounted) return;
     final n = _data.list.length;
@@ -238,12 +243,15 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       Navigator.pop(context);
       return;
     }
-    if (added != true && n == before) return;
+    if (added == null && n == before) return;
     setState(() {
       // 둘째부터는 새 장소를 도착으로 잡아 가는 길을 바로 보인다
-      if (added != true || _from >= n) _from = 0;
-      _to = n < 2 ? null : (added == true ? n - 1 : 1);
-      if (_to == _from) _from = 0;
+      // 고치기만 했으면(false) 출발과 도착은 그대로 둔다
+      if (added != false || n != before) {
+        if (added != true || _from >= n) _from = 0;
+        _to = n < 2 ? null : (added == true ? n - 1 : 1);
+        if (_to == _from) _from = 0;
+      }
       _route = null;
     });
     _refresh();
@@ -320,7 +328,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       height: 40,
       child: Row(
         children: [
-          _TopButton(
+          MapRoundButton(
             key: const ValueKey('pl_close'),
             icon: Icons.arrow_back_ios_new_rounded,
             label: MaterialLocalizations.of(context).backButtonTooltip,
@@ -329,7 +337,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
           const SizedBox(width: 6),
           Expanded(
             child: DecoratedBox(
-              decoration: _floating(BorderRadius.circular(999)),
+              decoration: mapFloating(BorderRadius.circular(999)),
               child: Row(
                 children: [
                   Expanded(
@@ -383,7 +391,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
             ),
           ),
           const SizedBox(width: 6),
-          _TopButton(
+          MapRoundButton(
             key: const ValueKey('pl_edit'),
             icon: Icons.add_home_outlined,
             label: t('pl_edit'),
@@ -489,7 +497,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
-            children: [for (final m in PlaceMode.values) _modeButton(m)],
+            children: [for (final m in _modes) _modeButton(m), _moreModes()],
           ),
         ),
         const SizedBox(height: 10),
@@ -572,40 +580,64 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     ),
   );
 
+  Widget _modePill(String text, bool on, {bool menu = false}) {
+    final color = on ? NurungjiColors.dark : NurungjiColors.chipFg;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Container(
+        height: 36,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: NurungjiColors.yellow.withValues(alpha: on ? 1 : 0),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: on ? FontWeight.w800 : FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              if (menu)
+                Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _modeButton(PlaceMode m) {
     final on = m == _data.mode;
     return Expanded(
-      flex: m == PlaceMode.transit ? 5 : 4, // 글자가 가장 길다
       child: Semantics(
         button: true,
         selected: on,
         child: BounceTap(
           key: ValueKey('pl_mode_${m.name}'),
           onTap: () => _change(() => _data.mode = m),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Container(
-              height: 36,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: NurungjiColors.yellow.withValues(alpha: on ? 1 : 0),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  t('pl_m_${m.name}'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w700,
-                    color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: _modePill(t('pl_m_${m.name}'), on),
         ),
+      ),
+    );
+  }
+
+  Widget _moreModes() {
+    final on = _more.contains(_data.mode);
+    return Expanded(
+      child: _Pick<PlaceMode>(
+        key: const ValueKey('pl_more'),
+        label: t('pl_more_label'),
+        value: _data.mode,
+        options: {for (final m in _more) m: t('pl_m_${m.name}')},
+        onChanged: (m) => _change(() => _data.mode = m),
+        child: (text) => _modePill(on ? text : t('pl_more'), on, menu: true),
       ),
     );
   }
@@ -804,43 +836,6 @@ final _soft = FilledButton.styleFrom(
   ),
 );
 
-BoxDecoration _floating(BorderRadius? radius) => BoxDecoration(
-  color: const Color(0xFFFFFEFA), // 웹 .tab-bar · MapTopBar 와 같은 종이색
-  shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
-  borderRadius: radius,
-  boxShadow: const [
-    BoxShadow(color: Color(0x2E5D4037), blurRadius: 14, offset: Offset(0, 5)),
-  ],
-);
-
-/// 위쪽 줄의 둥근 버튼(40).
-class _TopButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _TopButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    child: BounceTap(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: _floating(null),
-        child: Icon(icon, size: 21, color: NurungjiColors.dark),
-      ),
-    ),
-  );
-}
-
 /// 누르면 고를 것이 펼쳐진다(웹 select). 모양은 [child] 가 그린다.
 class _Pick<T> extends StatelessWidget {
   final String label; // 화면 읽기용
@@ -863,7 +858,7 @@ class _Pick<T> extends StatelessWidget {
     final keys = options.keys.toList();
     return PopupMenuButton<int>(
       tooltip: label,
-      initialValue: keys.indexOf(value),
+      initialValue: keys.contains(value) ? keys.indexOf(value) : null,
       position: PopupMenuPosition.under,
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -885,7 +880,7 @@ class _Pick<T> extends StatelessWidget {
             ),
           ),
       ],
-      child: child(options[value]!),
+      child: child(options[value] ?? ''),
     );
   }
 }

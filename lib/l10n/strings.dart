@@ -1829,23 +1829,41 @@ const Map<String, Map<String, String>> kStrings = {
   'pl_n_work': {'ko': '회사', 'en': 'Work'},
   'pl_n_school': {'ko': '학교', 'en': 'School'},
   'pl_n_family': {'ko': '본가', 'en': 'Family home'},
-  'pl_addr_label': {
-    'ko': '주소나 근처 역·건물 이름',
+  'pl_find_ph': {
+    'ko': '주소, 역, 건물 이름으로 찾기',
     'en': 'Address, station or building',
   },
-  'pl_addr_ph': {'ko': '예: 건대입구역', 'en': 'e.g. Konkuk Univ. Station'},
+  'pl_find_ph_of': {
+    'ko': '{name} 주소나 건물 이름',
+    'en': '{name}: address or building',
+  },
+  'pl_on_map': {'ko': '지도에서 고르기', 'en': 'Pick on the map'},
+  'pl_add': {'ko': '{name} 추가', 'en': 'Add {name}'},
+  'pl_n_own': {'ko': '직접 입력', 'en': 'Other'},
+  'pl_full': {
+    'ko': '5곳을 다 담았어요. 하나를 지우면 새로 담을 수 있어요. 장소는 이 기기에만 저장해요.',
+    'en':
+        'You have 5 places. Delete one to add another. Places are saved on this device only.',
+  },
+  'pl_searching': {'ko': '찾는 중이에요', 'en': 'Searching'},
+  'pl_type_more': {'ko': '두 글자 이상 적어 주세요', 'en': 'Type at least 2 characters.'},
+  'pl_no_hit': {
+    'ko': "'{q}'(으)로는 못 찾았어요. 도로명이나 가까운 역 이름으로 적거나 지도에서 골라 주세요.",
+    'en':
+        "No match for '{q}'. Try a street or nearby station, or pick it on the map.",
+  },
+  'pl_find_fail': {
+    'ko': '지금은 검색이 안 돼요. 지도에서 고르거나 잠시 뒤 다시 찾아 주세요.',
+    'en': 'Search is unavailable. Pick on the map or try again later.',
+  },
+  'pl_jibun': {'ko': '지번 {addr}', 'en': 'Lot no. {addr}'},
+  'pl_locating': {'ko': '주소를 확인하는 중이에요', 'en': 'Finding the address'},
+  'pl_more': {'ko': '더보기', 'en': 'More'},
+  'pl_more_label': {'ko': '이동 수단 더보기', 'en': 'More travel modes'},
   'pl_save': {'ko': '이 장소 담기', 'en': 'Save this place'},
   'pl_del': {'ko': '지우기', 'en': 'Delete'},
   'pl_del_q': {'ko': '{name}을(를) 지울까요?', 'en': 'Delete {name}?'},
   'pl_err_name': {'ko': '장소 이름을 적어 주세요', 'en': 'Enter a name for this place.'},
-  'pl_err_addr': {
-    'ko': '주소나 근처 역 이름을 적어 주세요',
-    'en': 'Enter an address or a nearby station.',
-  },
-  'pl_err_find': {
-    'ko': '이 이름으로는 못 찾았어요. 다르게 적거나 지도에서 찾아 주세요',
-    'en': 'No match. Try another name or pick it on the map.',
-  },
   'pl_save_fail': {
     'ko': '장소를 저장하지 못했어요. 잠시 후 다시 해 주세요.',
     'en': "Couldn't save the place. Please try again in a moment.",
@@ -1885,12 +1903,12 @@ const Map<String, Map<String, String>> kStrings = {
   'pl_reach': {'ko': '{name}까지 {time}', 'en': 'To {name}: {time}'},
   'pl_loading': {'ko': '길을 찾는 중이에요', 'en': 'Finding the route'},
   'pl_hint': {
-    'ko': '보라색 핀을 누르면 들러 가는 길로 바뀌어요.',
-    'en': 'Tap a purple pin to route through it.',
+    'ko': '핀을 누르면 들러 가는 길로 바뀌어요.',
+    'en': 'Tap a pin to route through it.',
   },
   'pl_hint_near': {
-    'ko': '보라색 핀을 누르면 가는 길을 그려요.',
-    'en': 'Tap a purple pin to draw the way there.',
+    'ko': '핀을 누르면 가는 길을 그려요.',
+    'en': 'Tap a pin to draw the way there.',
   },
   'pl_straight': {
     'ko': '실제 길을 불러오지 못해 직선으로 어림했어요.',

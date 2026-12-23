@@ -1,41 +1,42 @@
-// places_sheet.dart — 내 장소 더하기·지우기 시트(웹 #placesOverlay). places_map_screen.dart 가 연다.
-// 담으면 true 를 돌려주며 닫힌다. 위치 권한은 쓰지 않는다 — 장소는 직접 적거나 지도에서 고른다.
+// places_sheet.dart — 내 장소 정하기 시트(웹 #placesOverlay). places_map_screen.dart 가 연다.
+//   찾기 → 목록에서 고르기 → 지도에서 확인하고 이름 붙이기(place_spot_screen.dart). 배달앱 주소 설정과 같은 순서
+// 새로 담으면 true, 고치면 false 를 돌려주며 닫힌다. 위치 권한은 쓰지 않는다('현재 위치로 찾기'가 없는 까닭은 웹 docs/places.md).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../services/data_repository.dart';
-import '../services/geocoding_service.dart';
 import '../services/i18n.dart';
 import '../services/my_places.dart';
+import '../services/place_search.dart';
 import '../theme.dart';
-import '../widgets/chip_select.dart';
 import '../widgets/dialog_buttons.dart';
 import '../widgets/form_parts.dart';
+import 'place_spot_screen.dart';
 
 const _nameKeys = ['pl_n_home', 'pl_n_work', 'pl_n_school', 'pl_n_family'];
-
-/// 주소·역 이름 → 좌표. 주소 함수는 로그인이 필요해 익명으로라도 확보한다.
-Future<GeoResult?> _geocode(String query) async {
-  try {
-    await DataRepository().ensureUid();
-  } catch (e) {
-    debugPrint('places anon: $e');
-    return null;
-  }
-  return GeocodingService.geocode(query);
-}
+const _icons = {
+  'pl_n_home': Icons.home_outlined,
+  'pl_n_work': Icons.work_outline_rounded,
+};
 
 class PlacesSheet extends StatefulWidget {
   final MyPlaces data;
 
-  /// 지도에서 한 곳을 고른다. 취소하면 null.
-  final Future<LatLng?> Function(BuildContext) pickOnMap;
-  final Future<GeoResult?> Function(String) geocode;
+  /// '지도에서 고르기'를 시작할 자리.
+  final LatLng center;
+  final Future<List<PlaceSpot>?> Function(String) search;
+
+  /// 테스트에서 네이버 지도와 주소 찾기 대신 쓸 것.
+  final SpotMap? map;
+  final Future<String?> Function(LatLng) addressOf;
 
   const PlacesSheet({
     super.key,
     required this.data,
-    required this.pickOnMap,
-    this.geocode = _geocode,
+    required this.center,
+    this.search = searchPlaces,
+    this.map,
+    this.addressOf = addressAt,
   });
 
   @override
@@ -43,20 +44,100 @@ class PlacesSheet extends StatefulWidget {
 }
 
 class _PlacesSheetState extends State<PlacesSheet> {
-  final _name = TextEditingController();
-  final _addr = TextEditingController();
-  LatLng? _picked; // 지도에서 고른 좌표. 주소를 다시 쓰면 지운다
-  String? _nameError;
-  String? _addrError;
-  bool _busy = false;
+  final _query = TextEditingController();
+  final _focus = FocusNode();
+  Timer? _timer;
+  int _turn = 0; // 늦게 온 옛 검색 결과를 버린다
+  String _want = ''; // '집 추가'로 고른 이름
+  List<PlaceSpot> _hits = [];
+  String _say = ''; // 결과가 없을 때의 안내
 
   MyPlaces get _data => widget.data;
+  String get _q => _query.text.trim();
 
   @override
   void dispose() {
-    _name.dispose();
-    _addr.dispose();
+    _timer?.cancel();
+    _query.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  // ── 찾기 ──
+  void _onType(String _) {
+    _timer?.cancel();
+    if (_q.isEmpty) {
+      _turn++;
+      setState(() {
+        _hits = [];
+        _say = '';
+      });
+      return;
+    }
+    setState(() {}); // 담아 둔 장소를 걷는다
+    _timer = Timer(const Duration(milliseconds: 300), _search);
+  }
+
+  Future<void> _search() async {
+    _timer?.cancel();
+    final (q, mine) = (_q, ++_turn);
+    if (q.isEmpty) return;
+    if (q.length < 2) {
+      setState(() {
+        _hits = [];
+        _say = t('pl_type_more');
+      });
+      return;
+    }
+    if (_hits.isEmpty) setState(() => _say = t('pl_searching'));
+    final hits = await widget.search(q);
+    if (!mounted || mine != _turn) return;
+    setState(() {
+      _hits = hits ?? [];
+      _say = hits == null
+          ? t('pl_find_fail')
+          : hits.isEmpty
+          ? tf('pl_no_hit', {'q': q})
+          : '';
+    });
+  }
+
+  // ── 지도에서 확인 ──
+  Future<void> _confirm(PlaceSpot spot, {MyPlace? editing}) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final used = {
+      for (final p in _data.list)
+        if (p != editing) p.name,
+    };
+    final names = [
+      for (final k in _nameKeys)
+        if (!used.contains(t(k))) t(k),
+    ];
+    // 집·회사가 비어 있으면 먼저 권하고, 다 있으면 넘겨짚지 않는다
+    final guess = names.contains(_want)
+        ? _want
+        : [t('pl_n_home'), t('pl_n_work')].where(names.contains).firstOrNull ??
+              '';
+    final place = await Navigator.push<MyPlace>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlaceSpotScreen(
+          spot: spot,
+          names: names,
+          name: editing?.name ?? guess,
+          addressOf: widget.addressOf,
+          map: widget.map,
+        ),
+      ),
+    );
+    if (place == null || !mounted) return;
+    if (editing == null) {
+      _data.list.add(place);
+    } else {
+      _data.list[_data.list.indexOf(editing)] = place;
+    }
+    await _save();
+    if (mounted) Navigator.pop(context, editing == null);
   }
 
   Future<void> _save() async {
@@ -64,58 +145,6 @@ class _PlacesSheetState extends State<PlacesSheet> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(t('pl_save_fail'))));
-  }
-
-  // ── 장소 더하기 ──
-  Future<void> _pickOnMap() async {
-    final before = _addr.text;
-    final at = await widget.pickOnMap(context);
-    if (at == null || !mounted) return;
-    setState(() {
-      _picked = at;
-      _addrError = null;
-    });
-    String? addr;
-    try {
-      await DataRepository().ensureUid();
-      addr = await GeocodingService.reverseGeocode(at.lat, at.lng);
-    } catch (e) {
-      debugPrint('places reverse: $e');
-    }
-    // 그 사이 직접 고쳐 썼으면 두고, 주소를 모르면 예전 글이 새 자리를 가리키지 않게 바꾼다
-    if (mounted && _addr.text == before) _addr.text = addr ?? t('f_map_loc');
-  }
-
-  Future<void> _submit() async {
-    final name = _name.text.trim();
-    var addr = _addr.text.trim();
-    var at = _picked;
-    if (addr.isEmpty && at != null) addr = t('f_map_loc');
-    setState(() {
-      _nameError = name.isEmpty ? t('pl_err_name') : null;
-      _addrError = addr.isEmpty ? t('pl_err_addr') : null;
-    });
-    if (_nameError != null || _addrError != null) return;
-    if (at == null) {
-      setState(() => _busy = true);
-      final r = await widget.geocode(addr);
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        if (r == null) _addrError = t('pl_err_find');
-      });
-      if (r == null) return;
-      at = (lat: r.lat, lng: r.lng);
-      final found = [
-        r.placeName,
-        r.roadAddress,
-      ].nonNulls.where((s) => s.isNotEmpty).join(' · ');
-      if (found.isNotEmpty) addr = found;
-    }
-    FocusManager.instance.primaryFocus?.unfocus();
-    _data.list.add(MyPlace(name: name, addr: addr, at: at));
-    await _save();
-    if (mounted) Navigator.pop(context, true);
   }
 
   Future<void> _delete(MyPlace p) async {
@@ -142,137 +171,200 @@ class _PlacesSheetState extends State<PlacesSheet> {
 
   // ── 그리기 ──
   @override
-  Widget build(BuildContext context) => FormSheetBody(
-    title: t('pl_mine'),
-    children: [
-      for (final (i, p) in _data.list.indexed)
-        Row(
-          children: [
-            Text(
-              p.name,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: NurungjiColors.dark,
+  Widget build(BuildContext context) {
+    final full = _data.list.length >= kPlacesMax;
+    final typing = _q.isNotEmpty && !full;
+    return SizedBox(
+      // 결과가 바뀔 때마다 시트가 오르내리지 않게 높이를 정해 둔다
+      height: MediaQuery.sizeOf(context).height * 0.86,
+      child: FormSheetBody(
+        title: t('pl_mine'),
+        children: [
+          if (!full) ...[_field(), if (_hits.isEmpty) _onMap()],
+          if (typing) ...[
+            if (_say.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _say,
+                    style: formNoteStyle.copyWith(fontSize: 14),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                p.addr,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: formNoteStyle,
-              ),
-            ),
-            TextButton(
-              key: ValueKey('pl_del_$i'),
-              onPressed: () => _delete(p),
-              style: TextButton.styleFrom(
-                foregroundColor: NurungjiColors.brown,
-              ),
-              child: Text(
-                t('pl_del'),
-                semanticsLabel: '${p.name} ${t('pl_del')}',
-              ),
-            ),
+            for (final (i, h) in _hits.indexed) _hit(i, h),
+          ] else ...[
+            if (!full)
+              for (final k in _icons.keys)
+                if (!_data.list.any((p) => p.name == t(k)))
+                  _row(
+                    key: ValueKey('pl_add_$k'),
+                    icon: _icons[k]!,
+                    title: Text(
+                      tf('pl_add', {'name': t(k)}),
+                      style: _titleStyle,
+                    ),
+                    onTap: () {
+                      setState(() => _want = t(k));
+                      _focus.requestFocus();
+                    },
+                  ),
+            for (final (i, p) in _data.list.indexed) _mine(i, p),
+            const SizedBox(height: 14),
+            Text(t(full ? 'pl_full' : 'pl_private'), style: formNoteStyle),
           ],
-        ),
-      if (_data.list.isNotEmpty) const SizedBox(height: 14),
-      if (_data.list.length < kPlacesMax) ..._form(),
-    ],
+        ],
+      ),
+    );
+  }
+
+  Widget _field() => TextField(
+    key: const ValueKey('pl_query'),
+    controller: _query,
+    focusNode: _focus,
+    maxLength: 60,
+    textInputAction: TextInputAction.search,
+    onChanged: _onType,
+    onSubmitted: (_) => _search(),
+    decoration: InputDecoration(
+      hintText: _want.isEmpty
+          ? t('pl_find_ph')
+          : tf('pl_find_ph_of', {'name': _want}),
+      counterText: '',
+      prefixIcon: const Icon(Icons.search_rounded, color: NurungjiColors.dark),
+      suffixIcon: _query.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+              icon: const Icon(Icons.cancel, size: 20),
+              color: NurungjiColors.brown,
+              onPressed: () {
+                _query.clear();
+                _onType('');
+              },
+            ),
+    ),
   );
 
-  List<Widget> _form() => [
-    Text(t('pl_private'), style: formNoteStyle),
-    const SizedBox(height: 12),
-    FormGroup(
-      t('pl_name_label'),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _onMap() => _row(
+    key: const ValueKey('pl_on_map'),
+    icon: Icons.map_outlined,
+    title: Text(t('pl_on_map'), style: _titleStyle),
+    onTap: () => _confirm(PlaceSpot(at: widget.center)),
+  );
+
+  Widget _hit(int i, PlaceSpot h) => _row(
+    key: ValueKey('pl_hit_$i'),
+    icon: Icons.place_outlined,
+    title: _marked(h.title, _q),
+    lines: [
+      if (h.name.isNotEmpty) h.address,
+      if (h.road.isNotEmpty && h.jibun.isNotEmpty)
+        tf('pl_jibun', {'addr': h.jibun}),
+    ],
+    onTap: () => _confirm(h),
+  );
+
+  Widget _mine(int i, MyPlace p) => _row(
+    key: ValueKey('pl_mine_$i'),
+    icon:
+        _icons[_nameKeys.where((k) => t(k) == p.name).firstOrNull] ??
+        Icons.place_outlined,
+    title: Text(p.name, style: _titleStyle),
+    lines: [p.addr],
+    onTap: () => _confirm(
+      PlaceSpot(road: p.addr.isEmpty ? p.name : p.addr, at: p.at),
+      editing: p,
+    ),
+    trailing: TextButton(
+      key: ValueKey('pl_del_$i'),
+      onPressed: () => _delete(p),
+      style: TextButton.styleFrom(foregroundColor: NurungjiColors.brown),
+      child: Text(t('pl_del'), semanticsLabel: '${p.name} ${t('pl_del')}'),
+    ),
+  );
+
+  // 찾은 말에 색을 넣어 맞는 결과를 빨리 고르게 한다
+  Widget _marked(String text, String q) {
+    final i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0 || i + q.length > text.length) {
+      return Text(text, style: _titleStyle);
+    }
+    return Text.rich(
+      TextSpan(
+        style: _titleStyle,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final k in _nameKeys)
-                SelectChip(
-                  label: t(k),
-                  dense: true,
-                  selected: _name.text == t(k),
-                  onSelected: (_) => setState(() {
-                    _name.text = t(k);
-                    _nameError = null;
-                  }),
-                ),
-            ],
+          TextSpan(text: text.substring(0, i)),
+          TextSpan(
+            text: text.substring(i, i + q.length),
+            style: const TextStyle(color: Color(0xFFA65F00)),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('pl_name'),
-            controller: _name,
-            maxLength: 20,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() => _nameError = null),
-            decoration: InputDecoration(
-              hintText: t('pl_name_ph'),
-              errorText: _nameError,
-              counterText: '',
-            ),
-          ),
+          TextSpan(text: text.substring(i + q.length)),
         ],
       ),
-      invalid: _nameError != null,
+    );
+  }
+
+  Widget _row({
+    required Key key,
+    required IconData icon,
+    required Widget title,
+    List<String> lines = const [],
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) => Container(
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: NurungjiColors.chipBg)),
     ),
-    FormGroup(
-      t('pl_addr_label'),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const ValueKey('pl_addr'),
-            controller: _addr,
-            onChanged: (_) => setState(() {
-              _picked = null;
-              _addrError = null;
-            }),
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              hintText: t('pl_addr_ph'),
-              errorText: _addrError,
-              errorMaxLines: 3,
+    child: Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: NurungjiColors.light,
+                    foregroundColor: NurungjiColors.dark,
+                    child: Icon(icon, size: 21),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        for (final s in lines)
+                          if (s.isNotEmpty)
+                            Text(
+                              s,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: formNoteStyle.copyWith(fontSize: 13),
+                            ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _busy ? null : _pickOnMap,
-            style: _softButton,
-            child: Text(t('f_addr_map')),
-          ),
-        ],
-      ),
-      invalid: _addrError != null,
+        ),
+        ?trailing,
+      ],
     ),
-    ElevatedButton(
-      key: const ValueKey('pl_save'),
-      onPressed: _busy ? null : _submit,
-      style: formSubmitStyle,
-      child: _busy ? const FormSubmitSpinner() : Text(t('pl_save')),
-    ),
-  ];
+  );
 }
 
-final _softButton = FilledButton.styleFrom(
-  backgroundColor: NurungjiColors.chipBg,
-  foregroundColor: NurungjiColors.dark,
-  minimumSize: const Size(0, 44),
-  padding: const EdgeInsets.symmetric(horizontal: 12),
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(NurungjiRadius.button),
-  ),
-  textStyle: const TextStyle(
-    fontFamily: 'Pretendard',
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-  ),
+const _titleStyle = TextStyle(
+  fontFamily: 'Pretendard',
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  color: NurungjiColors.dark,
 );
