@@ -1,12 +1,37 @@
 #!/usr/bin/env bash
-# demo.sh 가 찍은 a.mp4(켜기) · b.mp4(알림)를 이어 30초 안쪽 심사용 영상으로 만든다.
+# demo.sh 가 찍은 a.mp4(켜기) · b.mp4(알림)에서 누르는 순간 둘레만 이어 30초 안쪽 심사용 영상으로 만든다.
 # 사용: cut.sh <폴더>   (ffmpeg 필요)
 set -euo pipefail
 cd "$1"
-ffmpeg -v error -y -i a.mp4 -ss "$(cat cut.txt)" -i b.mp4 -filter_complex \
-  "[0:v]fps=30,setpts=PTS-STARTPTS[a];[1:v]fps=30,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1[v]" \
-  -map "[v]" -c:v libx264 -crf 18 -pix_fmt yuv420p joined.mp4
-LEN=$(ffmpeg -i joined.mp4 2>&1 | sed -n 's/.*Duration: 00:\([0-9]*\):\([0-9.]*\),.*/\1 \2/p' | awk '{print $1*60+$2}')
-RATE=$(awk "BEGIN{r=$LEN/29; print (r>1)?r:1}")
-ffmpeg -v error -y -i joined.mp4 -vf "setpts=PTS/$RATE" -r 30 -c:v libx264 -crf 23 -pix_fmt yuv420p near-alert-demo.mp4
-echo "영상 ${LEN}초 → 속도 ${RATE}배"
+python3 - <<'PY'
+import subprocess
+
+BEFORE, AFTER, LIMIT = 2.0, 3.0, 29.0
+parts = []
+for line in open("marks.txt"):
+    name, at = line.split()
+    start, end = max(0.0, float(at) - BEFORE), float(at) + AFTER
+    if parts and parts[-1][0] == name and start <= parts[-1][2]:
+        parts[-1][2] = end
+    else:
+        parts.append([name, start, end])
+total = sum(e - s for _, s, e in parts)
+rate = max(1.0, total / LIMIT)
+used = {n: sum(p[0] == n for p in parts) for n in "ab"}
+graph = "".join(
+    f"[{i}:v]fps=30,split={used[n]}" + "".join(f"[{n}{k}]" for k in range(used[n])) + ";"
+    for i, n in enumerate("ab")
+)
+seen = {"a": 0, "b": 0}
+for i, (n, s, e) in enumerate(parts):
+    graph += f"[{n}{seen[n]}]trim={s:.2f}:{e:.2f},setpts=(PTS-STARTPTS)/{rate:.4f}[v{i}];"
+    seen[n] += 1
+graph += "".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1[v]"
+subprocess.run(
+    ["ffmpeg", "-v", "error", "-y", "-i", "a.mp4", "-i", "b.mp4", "-filter_complex", graph,
+     "-map", "[v]", "-r", "30", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
+     "near-alert-demo.mp4"],
+    check=True,
+)
+print(f"장면 {len(parts)}개 {total:.1f}초, 속도 {rate:.2f}배")
+PY

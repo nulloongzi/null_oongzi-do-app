@@ -275,6 +275,8 @@ class _MapScreenState extends State<MapScreen> {
       if (kCaptureMode) _runCapture(d.id, d.lang);
       return;
     }
+    // 새 동네 알림을 켠 채로 홈에 나갔다가 알림을 누르면, 켜는 시트가 팀 상세를 가린다
+    if (_nearSheetOpen) Navigator.of(context).pop();
     // 밥친구 초대 링크 → 로그인 뒤 🍚 팝업 둘째 장의 추가 화면에서 코드를 바로 찾는다
     if (d.kind == 'invite') {
       Track.event('deep_link_open', {'invite': 1});
@@ -347,8 +349,13 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Future<void> _openNearAlert() =>
-      showNearAlertSheet(context, clubs: _clubs, spots: _spots);
+  bool _nearSheetOpen = false;
+
+  Future<void> _openNearAlert() async {
+    _nearSheetOpen = true;
+    await showNearAlertSheet(context, clubs: _clubs, spots: _spots);
+    _nearSheetOpen = false;
+  }
 
   Future<void> _load() async {
     try {

@@ -10,6 +10,7 @@ OUT="${OUT_DIR:-near-alert-demo}"
 APP=com.nulloongzi.nulloongzido
 HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$OUT"
+rm -f "$OUT/marks.txt"
 
 log() { echo "▶ $*"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -35,7 +36,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-record() { adb shell screenrecord --size 720x1600 --bit-rate 6000000 "/sdcard/$1.mp4" & REC=$!; sleep 1; }
+# 심사 영상에 남길 순간(녹화를 시작하고 몇 초째인지). cut.sh 가 이 둘레만 이어 붙인다
+mark() { echo "$1 $(awk "BEGIN{print $(date +%s.%N)-$REC_AT}")" >> "$OUT/marks.txt"; }
+record() { adb shell screenrecord --size 720x1600 --bit-rate 6000000 "/sdcard/$1.mp4" & REC=$!; REC_AT=$(date +%s.%N); sleep 1; }
 stop_record() { adb shell pkill -INT screenrecord || true; wait "$REC" || true; sleep 1; adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 
 adb logcat -G 16M || true
@@ -52,16 +55,16 @@ shot 1-map
 
 log "켜기: 안내 → 권한 → 켜짐"
 record a
-tap 40 "New area alerts"
+tap 40 "New area alerts"; mark a
 sleep 6
 shot 2-disclosure
-tap 20 "Agree and turn on"
-tap 30 "Allow all the time"
+tap 20 "Agree and turn on"; mark a
+tap 30 "Allow all the time"; mark a
 sleep 2
 shot 3-permission
 adb shell input keyevent KEYCODE_BACK
-tap 30 "Allow"
-tap 60 --see "Alerts are on"
+tap 30 "Allow"; mark a
+tap 60 --see "Alerts are on"; mark a
 shot 4-on
 sleep 2
 adb shell input keyevent KEYCODE_HOME
@@ -69,8 +72,13 @@ sleep 2
 stop_record a
 
 log "앱을 닫고 강남으로 이동"
-adb shell am kill "$APP"; sleep 2
-echo "앱 프로세스: $(adb shell pidof "$APP" || echo 없음)"
+# 방금 나온 앱은 바로 안 닫힐 때가 있어 닫힐 때까지 되풀이한다
+for _ in $(seq 30); do
+  adb shell am kill "$APP"; sleep 2
+  adb shell pidof "$APP" >/dev/null || break
+done
+if adb shell pidof "$APP" >/dev/null; then echo "::error::앱이 닫히지 않았습니다"; exit 1; fi
+echo "앱이 닫혔음"
 state "앱을 닫은 뒤"
 START=$(date +%s)
 echo "127.0276 37.4979" > "$OUT/.geo"
@@ -107,20 +115,19 @@ until adb shell dumpsys notification --noredact | grep -q "volleyball near here"
     adb shell cmd location providers set-test-provider-location network --location 37.4979,127.0276 --accuracy 30 || true
   fi
   # screenrecord 는 3분까지라 다시 시작한다
-  if [ $((NOW - SINCE)) -gt 150 ]; then stop_record b; record b; SINCE=$NOW; fi
+  if [ $((NOW - SINCE)) -gt 150 ]; then stop_record b; sed -i '/^b /d' "$OUT/marks.txt"; record b; SINCE=$NOW; fi
   sleep 1
 done
 echo "도착하고 $(( $(date +%s) - START ))초 만에 알림"
-ARRIVED=$(( $(date +%s) - SINCE ))
+mark b
 sleep 2
 adb shell cmd statusbar expand-notifications
 sleep 3
 shot 5-notice
-tap 20 "There's volleyball near here"
-sleep 12
+tap 20 "There's volleyball near here"; mark b
+sleep 14
+mark b
 shot 6-opened
 stop_record b
 
-# 자르기는 cut.sh 가 한다: 켜는 장면 전체 + 알림이 오기 3초 전부터
-echo $(( ARRIVED > 3 ? ARRIVED - 3 : 0 )) > "$OUT/cut.txt"
 log "확인 끝"
