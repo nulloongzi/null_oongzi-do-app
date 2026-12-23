@@ -6,7 +6,7 @@ cd "$1"
 python3 - <<'PY'
 import subprocess
 
-BEFORE, AFTER, LIMIT = 2.0, 3.0, 29.0
+BEFORE, AFTER, LIMIT = 2.0, 3.0, 27.0  # 끝 장면을 2초 더 보여 주므로 합쳐 29초
 parts = []
 for line in open("marks.txt"):
     name, at = line.split()
@@ -26,7 +26,7 @@ seen = {"a": 0, "b": 0}
 for i, (n, s, e) in enumerate(parts):
     graph += f"[{n}{seen[n]}]trim={s:.2f}:{e:.2f},setpts=(PTS-STARTPTS)/{rate:.4f}[v{i}];"
     seen[n] += 1
-graph += "".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1[v]"
+graph += "".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1,tpad=stop_mode=clone:stop_duration=2[v]"
 subprocess.run(
     ["ffmpeg", "-v", "error", "-y", "-i", "a.mp4", "-i", "b.mp4", "-filter_complex", graph,
      "-map", "[v]", "-r", "30", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
