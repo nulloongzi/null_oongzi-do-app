@@ -369,6 +369,39 @@ void main() {
       expect((asked.last.from, asked.last.to), (gangnam, suwon));
     });
 
+    testWidgets('손잡이를 조금 내리면 제자리, 많이 쓸어내리면 닫힌다', (tester) async {
+      await pump(tester, [home, work]);
+      final bar = find.byKey(const ValueKey('pl_handle'));
+      await tester.timedDrag(
+        bar,
+        const Offset(0, 40),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      await tester.timedDrag(
+        bar,
+        const Offset(0, 250),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+    });
+
+    testWidgets('요일을 고르면 그 요일 팀만, 도착을 주변으로 바꾸면 길이 사라진다', (tester) async {
+      await pump(tester, [home, work]);
+      await tester.tap(find.byKey(const ValueKey('pl_day')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(i18nDay('토')));
+      await tester.pumpAndSettle();
+      expect(scene.pins.map((p) => p.id), ['mid']);
+      await tester.tap(find.byKey(const ValueKey('pl_to')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('pl_around')));
+      await tester.pumpAndSettle();
+      expect(scene.route, isNull);
+    });
+
     testWidgets('경로를 못 받으면 직선 어림이라고 밝힌다', (tester) async {
       await pump(tester, [home, work]);
       down = true;

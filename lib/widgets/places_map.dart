@@ -28,18 +28,26 @@ class PlacesScene {
 class PlacesMap extends StatefulWidget {
   final PlacesScene scene;
   final ValueChanged<String> onPick;
-  const PlacesMap({super.key, required this.scene, required this.onPick});
+  final double bottomInset; // 시트의 둥근 모서리가 덮는 높이
+  const PlacesMap({
+    super.key,
+    required this.scene,
+    required this.onPick,
+    this.bottomInset = 0,
+  });
 
   @override
   State<PlacesMap> createState() => _PlacesMapState();
 }
 
 class _PlacesMapState extends State<PlacesMap> {
-  static const _pinSize = Size(30, 40);
+  static const _pinAsset = AssetImage('assets/markers/marker_purple.png');
+  static const _pinSize = Size(32, 42);
   static const _tagSize = Size(180, 90);
+  static const _tip = NPoint(0.5, 0.93); // 그림에서 핀 끝
 
   NaverMapController? _map;
-  NOverlayImage? _pin;
+  static final _pin = NOverlayImage.fromAssetImage(_pinAsset.assetName);
   final Map<String, NOverlayImage> _tags = {};
   Future<void> _drawing = Future.value();
 
@@ -72,20 +80,27 @@ class _PlacesMapState extends State<PlacesMap> {
         ),
       );
 
-  Future<NOverlayImage> _tag(String name, {required bool pin}) async =>
-      _tags['$pin$name'] ??= await _image(
-        pin
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  _Tag(name, NurungjiColors.route),
-                  const SizedBox(height: 3),
-                  const CustomPaint(size: Size(40, 53), painter: _PinPainter()),
-                ],
-              )
-            : Center(child: _Tag(name, NurungjiColors.dark)),
-        _tagSize,
-      );
+  Future<NOverlayImage> _tag(String name, {required bool pin}) async {
+    final key = '$pin$name';
+    if (_tags[key] case final hit?) return hit;
+    // 그림이 덜 읽힌 채 찍히면 핀이 빈칸이 된다
+    if (pin) await precacheImage(_pinAsset, context);
+    return _tags[key] = await _image(
+      pin
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _Tag(name, Colors.white, NurungjiColors.route),
+                const SizedBox(height: 2),
+                const Image(image: _pinAsset, width: 43, height: 57),
+              ],
+            )
+          : Center(
+              child: _Tag(name, NurungjiColors.light, NurungjiColors.yellow),
+            ),
+      _tagSize,
+    );
+  }
 
   static NLatLng _at(LatLng p) => NLatLng(p.lat, p.lng);
 
@@ -94,26 +109,23 @@ class _PlacesMapState extends State<PlacesMap> {
     if (map == null) return;
     final overlays = <NAddableOverlay>{};
 
-    final pin = _pin ??= await _image(
-      const CustomPaint(painter: _PinPainter()),
-      _pinSize,
-    );
     for (final p in s.pins) {
       if (!mounted) return;
       final on = p.id == s.chosen;
       final marker = NMarker(
         id: 'pl_pin_${p.id}',
         position: _at(p.at),
-        icon: on ? await _tag(p.name, pin: true) : pin,
+        icon: on ? await _tag(p.name, pin: true) : _pin,
         size: on ? _tagSize : _pinSize,
         caption: on
             ? null
             : NOverlayCaption(
                 text: p.text,
                 textSize: 13,
-                color: NurungjiColors.route,
+                color: NurungjiColors.dark,
               ),
         captionAligns: const [NAlign.top],
+        anchor: on ? const NPoint(0.5, 0.96) : _tip,
       )..setZIndex(on ? 30 : 10);
       marker.setOnTapListener((_) => widget.onPick(p.id));
       overlays.add(marker);
@@ -171,7 +183,12 @@ class _PlacesMapState extends State<PlacesMap> {
       await map.updateCamera(
         NCameraUpdate.fitBounds(
           NLatLngBounds.from(fit),
-          padding: const EdgeInsets.fromLTRB(50, 90, 50, 40),
+          padding: EdgeInsets.fromLTRB(
+            50,
+            MediaQuery.paddingOf(context).top + 130, // 위쪽 줄 + 핀 이름표
+            50,
+            widget.bottomInset + 30,
+          ),
         ),
       );
     }
@@ -186,6 +203,7 @@ class _PlacesMapState extends State<PlacesMap> {
             : _at(widget.scene.ends.first.at),
         zoom: 11,
       ),
+      logoMargin: EdgeInsets.only(left: 12, bottom: widget.bottomInset + 8),
     ),
     onMapReady: (c) {
       _map = c;
@@ -194,18 +212,20 @@ class _PlacesMapState extends State<PlacesMap> {
   );
 }
 
+/// 지도 위 이름표. 팀 이름표와 같은 알약에 테두리 색만 다르다.
 class _Tag extends StatelessWidget {
   final String text;
-  final Color color;
-  const _Tag(this.text, this.color);
+  final Color fill;
+  final Color line;
+  const _Tag(this.text, this.fill, this.line);
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
     decoration: BoxDecoration(
-      color: color,
+      color: fill,
       borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: Colors.white, width: 1.5),
+      border: Border.all(color: line, width: 2),
     ),
     child: Text(
       text,
@@ -215,31 +235,8 @@ class _Tag extends StatelessWidget {
         fontFamily: 'Pretendard',
         fontSize: 13,
         fontWeight: FontWeight.w800,
-        color: Colors.white,
+        color: NurungjiColors.dark,
       ),
     ),
   );
-}
-
-/// 웹 places-map.js PIN 과 같은 모양(40×53).
-class _PinPainter extends CustomPainter {
-  const _PinPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 40, size.height / 53);
-    canvas.drawPath(
-      Path()
-        ..moveTo(20, 0)
-        ..cubicTo(9, 0, 0, 9, 0, 20)
-        ..cubicTo(0, 34, 20, 53, 20, 53)
-        ..cubicTo(20, 53, 40, 34, 40, 20)
-        ..cubicTo(40, 9, 31, 0, 20, 0),
-      Paint()..color = NurungjiColors.route,
-    );
-    canvas.drawCircle(const Offset(20, 20), 8, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_PinPainter old) => false;
 }

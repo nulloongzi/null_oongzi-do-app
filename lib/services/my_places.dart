@@ -18,19 +18,17 @@ const _detour = 1.3;
 const _carNearKm = 10.0; // 길 10km 뒤로는 빠른 길을 탄다고 본다
 
 enum PlaceMode {
-  walk('🚶', prep: 0, kmh: 4.5, kakao: 'walk'),
-  bike('🚲', prep: 3, kmh: 12, kakao: 'bicycle'),
-  pm('🛴', prep: 3, kmh: 14, kakao: 'bicycle'), // 카카오맵에 킥보드 길찾기가 없다
-  transit('🚇', prep: 15, kmh: 24, kakao: 'traffic'),
-  car('🚗', prep: 7, kmh: 22, farKmh: 40, kakao: 'car');
+  walk(prep: 0, kmh: 4.5, kakao: 'walk'),
+  bike(prep: 3, kmh: 12, kakao: 'bicycle'),
+  pm(prep: 3, kmh: 14, kakao: 'bicycle'), // 카카오맵에 킥보드 길찾기가 없다
+  transit(prep: 15, kmh: 24, kakao: 'traffic'),
+  car(prep: 7, kmh: 22, farKmh: 40, kakao: 'car');
 
-  final String icon;
   final double prep; // 준비(분): 주차·대기·걸어가기
   final double kmh;
   final double? farKmh;
   final String kakao;
-  const PlaceMode(
-    this.icon, {
+  const PlaceMode({
     required this.prep,
     required this.kmh,
     this.farKmh,
