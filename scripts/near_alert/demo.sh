@@ -19,16 +19,26 @@ tap() { python3 "$HERE/tap.py" "$@"; } # tap <초> <글자…> — 하나라도 
 echo "128.9 36.9" > "$OUT/.geo"
 ( while [ -f "$OUT/.geo" ]; do adb emu geo fix $(cat "$OUT/.geo") >/dev/null 2>&1 || true; sleep 3; done ) &
 GEO=$!
+# 플레이 서비스가 구역과 위치를 어떻게 보고 있는지(원인 찾기용)
+state() {
+  { echo "== $1"; date
+    adb shell dumpsys activity service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService \
+      | grep -i -A12 "geofenc" | head -120
+    adb shell dumpsys location | grep -E "last location|ProviderRequest\[" | head -20
+  } >> "$OUT/state.txt" 2>&1 || true
+}
 cleanup() {
+  state "끝"
   rm -f "$OUT/.geo"; kill "$GEO" 2>/dev/null || true
   shot last || true
-  adb logcat -d -t 4000 > "$OUT/logcat.txt" 2>/dev/null || true
+  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 record() { adb shell screenrecord --size 720x1600 --bit-rate 6000000 "/sdcard/$1.mp4" & REC=$!; sleep 1; }
 stop_record() { adb shell pkill -INT screenrecord || true; wait "$REC" || true; sleep 1; adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 
+adb logcat -G 16M || true
 adb shell settings put global hide_error_dialogs 1
 adb shell svc power stayon true
 adb shell cmd location set-location-enabled true || true
@@ -61,15 +71,40 @@ stop_record a
 log "앱을 닫고 강남으로 이동"
 adb shell am kill "$APP"; sleep 2
 echo "앱 프로세스: $(adb shell pidof "$APP" || echo 없음)"
+state "앱을 닫은 뒤"
 START=$(date +%s)
 echo "127.0276 37.4979" > "$OUT/.geo"
 
+# 에뮬레이터에는 와이파이·기지국 위치가 없어, 아무 앱도 위치를 안 쓰면 플레이 서비스가 옮긴 줄 모른다.
+# 새 동네에서 구글 지도를 보는 사람처럼 지도를 켜 둔다. 누룽지도는 계속 닫혀 있다.
+MAPS=com.google.android.apps.maps
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
+  adb shell pm grant "$MAPS" "android.permission.$p" || true
+done
+adb shell monkey -p "$MAPS" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || echo "구글 지도 없음"
+sleep 15
+tap 5 "Skip" "SKIP" "Got it" "No thanks" "Not now" || true
+shot 4-maps
+
 record b
-SINCE=$START
+SINCE=$(date +%s)
+CHECKED=$SINCE
+MOCK=
 until adb shell dumpsys notification --noredact | grep -q "volleyball near here"; do
   NOW=$(date +%s)
   if [ $((NOW - START)) -gt 900 ]; then
     echo "::error::15분 동안 알림이 오지 않았습니다"; adb shell dumpsys location | tail -80; exit 1
+  fi
+  if [ $((NOW - CHECKED)) -gt 60 ]; then CHECKED=$NOW; state "$((NOW - START))초"; fi
+  # 그래도 모르면 기지국 위치를 흉내 낸다
+  if [ -z "$MOCK" ] && [ $((NOW - START)) -gt 360 ]; then
+    MOCK=1; echo "네트워크 위치 흉내"
+    adb shell appops set com.android.shell android:mock_location allow || true
+    adb shell cmd location providers add-test-provider network || true
+    adb shell cmd location providers set-test-provider-enabled network true || true
+  fi
+  if [ -n "$MOCK" ]; then
+    adb shell cmd location providers set-test-provider-location network --location 37.4979,127.0276 --accuracy 30 || true
   fi
   # screenrecord 는 3분까지라 다시 시작한다
   if [ $((NOW - SINCE)) -gt 150 ]; then stop_record b; record b; SINCE=$NOW; fi
