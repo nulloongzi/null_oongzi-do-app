@@ -42,12 +42,10 @@ class PlacesMap extends StatefulWidget {
 
 class _PlacesMapState extends State<PlacesMap> {
   static const _pinAsset = AssetImage('assets/markers/marker_purple.png');
-  static const _pinSize = Size(32, 42);
+  static const _pinSize = Size(84, 78);
   static const _tagSize = Size(180, 90);
-  static const _tip = NPoint(0.5, 0.93); // 그림에서 핀 끝
 
   NaverMapController? _map;
-  static final _pin = NOverlayImage.fromAssetImage(_pinAsset.assetName);
   final Map<String, NOverlayImage> _tags = {};
   Future<void> _drawing = Future.value();
 
@@ -80,25 +78,33 @@ class _PlacesMapState extends State<PlacesMap> {
         ),
       );
 
-  Future<NOverlayImage> _tag(String name, {required bool pin}) async {
-    final key = '$pin$name';
+  /// 출발·도착 이름표.
+  Future<NOverlayImage> _endTag(String name) async =>
+      _tags['e$name'] ??= await _image(
+        Center(child: _Tag(name, NurungjiColors.light, NurungjiColors.yellow)),
+        _tagSize,
+      );
+
+  /// 이름표를 얹은 배구공 핀. 같은 글은 한 번만 그린다('+15분'은 여러 팀이 함께 쓴다).
+  Future<NOverlayImage> _pin(String text, {required bool on}) async {
+    final key = '${on ? 'o' : 'p'}$text';
     if (_tags[key] case final hit?) return hit;
     // 그림이 덜 읽힌 채 찍히면 핀이 빈칸이 된다
-    if (pin) await precacheImage(_pinAsset, context);
+    await precacheImage(_pinAsset, context);
     return _tags[key] = await _image(
-      pin
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                _Tag(name, Colors.white, NurungjiColors.route),
-                const SizedBox(height: 2),
-                const Image(image: _pinAsset, width: 43, height: 57),
-              ],
-            )
-          : Center(
-              child: _Tag(name, NurungjiColors.light, NurungjiColors.yellow),
-            ),
-      _tagSize,
+      Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          _Tag(
+            text,
+            Colors.white,
+            on ? NurungjiColors.route : const Color(0x1F5D4037),
+          ),
+          const SizedBox(height: 2),
+          Image(image: _pinAsset, width: on ? 43 : 32, height: on ? 57 : 42),
+        ],
+      ),
+      on ? _tagSize : _pinSize,
     );
   }
 
@@ -115,17 +121,9 @@ class _PlacesMapState extends State<PlacesMap> {
       final marker = NMarker(
         id: 'pl_pin_${p.id}',
         position: _at(p.at),
-        icon: on ? await _tag(p.name, pin: true) : _pin,
+        icon: await _pin(on ? p.name : p.text, on: on),
         size: on ? _tagSize : _pinSize,
-        caption: on
-            ? null
-            : NOverlayCaption(
-                text: p.text,
-                textSize: 13,
-                color: NurungjiColors.dark,
-              ),
-        captionAligns: const [NAlign.top],
-        anchor: on ? const NPoint(0.5, 0.96) : _tip,
+        anchor: const NPoint(0.5, 0.95), // 그림에서 핀 끝
       )..setZIndex(on ? 30 : 10);
       marker.setOnTapListener((_) => widget.onPick(p.id));
       overlays.add(marker);
@@ -136,7 +134,7 @@ class _PlacesMapState extends State<PlacesMap> {
         NMarker(
           id: 'pl_end_$i',
           position: _at(p.at),
-          icon: await _tag(p.name, pin: false),
+          icon: await _endTag(p.name),
           size: _tagSize,
           anchor: const NPoint(0.5, 0.5),
         )..setZIndex(20),
