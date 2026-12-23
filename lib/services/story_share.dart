@@ -171,14 +171,9 @@ Future<void> saveReelFrame(
   }
   final name = 'nulloongzido_frame_${DateTime.now().millisecondsSinceEpoch}';
   try {
-    if (!await Gal.hasAccess() && !await Gal.requestAccess()) {
+    if (!await savePngToGallery(png, name)) {
       messenger.showSnackBar(SnackBar(content: Text(t('frame_denied'))));
       return;
-    }
-    // Android 10+ 는 '쓰는 중' 표시를 하는 앱 자체 저장으로 — 저장 직후 갤러리를 열어도
-    // 썸네일이 깨지지 않게. 그 아래 버전이나 실패하면 gal 로.
-    if (!await _savePngNative(png, name)) {
-      await Gal.putImageBytes(png, name: name);
     }
     messenger.showSnackBar(
       SnackBar(
@@ -187,14 +182,24 @@ Future<void> saveReelFrame(
         action: SnackBarAction(label: t('frame_open'), onPressed: Gal.open),
       ),
     );
-  } on GalException catch (e) {
-    if (e.type == GalExceptionType.accessDenied) {
-      messenger.showSnackBar(SnackBar(content: Text(t('frame_denied'))));
-      return;
-    }
-    await _shareFramePng(png, name, messenger);
   } catch (_) {
     await _shareFramePng(png, name, messenger);
+  }
+}
+
+/// PNG 한 장을 갤러리에. 사진 권한이 없으면 false, 그 밖의 실패는 던진다.
+Future<bool> savePngToGallery(Uint8List png, String name) async {
+  try {
+    if (!await Gal.hasAccess() && !await Gal.requestAccess()) return false;
+    // Android 10+ 는 '쓰는 중' 표시를 하는 앱 자체 저장으로 — 저장 직후 갤러리를 열어도
+    // 썸네일이 깨지지 않게. 그 아래 버전이나 실패하면 gal 로.
+    if (!await _savePngNative(png, name)) {
+      await Gal.putImageBytes(png, name: name);
+    }
+    return true;
+  } on GalException catch (e) {
+    if (e.type == GalExceptionType.accessDenied) return false;
+    rethrow;
   }
 }
 

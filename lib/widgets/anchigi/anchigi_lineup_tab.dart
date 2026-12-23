@@ -11,6 +11,7 @@ import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_common.dart';
 import 'anchigi_court.dart';
+import 'anchigi_image_dialog.dart';
 
 class AnchigiLineupTab extends StatefulWidget {
   final AnchigiStore store;
@@ -1101,6 +1102,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                 on: s.editing,
                 onTap: () => s.setEditing(!s.editing),
               ),
+              if (!s.editing) _imageButton(),
               if (s.canUndoEdit)
                 _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit),
             ],
@@ -1120,6 +1122,12 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         ),
       ],
     ),
+  );
+
+  /// 누적표 · 라운드 배치를 그림으로. 웹 '이미지로 저장'과 같다.
+  Widget _imageButton() => _editButton(
+    '🖼 ${t('ag_img_btn')}',
+    onTap: () => showAnchigiImages(context, s),
   );
 
   Widget _editButton(
@@ -1590,6 +1598,12 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           ],
         ),
       ),
+      // 뽑아 둔 배치가 있으면 그 위에 이미 있다.
+      if (s.current == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Align(alignment: Alignment.centerLeft, child: _imageButton()),
+        ),
       for (var i = 0; i < rounds.length; i++)
         AgFoldCard(
           title: '${rounds[i].round}${t('ag_past_round_suf')}',
