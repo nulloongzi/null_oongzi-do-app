@@ -70,7 +70,7 @@ void main() {
     expect(second.games.map((g) => g.left.length), [1, 0, 0]);
   });
 
-  test('26일 명단 21명: 연속 휴식 없음 · 같은 팀 최대 4번 · 출전 6~8경기', () {
+  test('26일 명단 21명: 연속 휴식 없음 · 같은 팀 최대 4번 · 출전 7경기(한 명만 6)', () {
     final present = pickup();
     final req = _req(present);
     final rounds = planDayIsolate(req)!;
@@ -112,10 +112,12 @@ void main() {
     for (final p in present) {
       expect(
         play[p.id],
-        p.id == 'p10' ? inInclusiveRange(4, 6) : inInclusiveRange(6, 8),
+        p.id == 'p10' ? 5 : inInclusiveRange(6, 7),
         reason: p.name,
       );
     }
+    // 144자리 = 19명 × 7 + 6 + 늦게 온 사람 5.
+    expect(play.values.where((n) => n == 7).length, 19);
   });
 
   test('고정한 자리와 팀을 하루 내내 지킨다', () {

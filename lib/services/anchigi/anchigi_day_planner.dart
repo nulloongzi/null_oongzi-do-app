@@ -2,8 +2,9 @@
 // 순수 Dart(Flutter import 금지) — compute()로 Isolate에서 돌리기 위함.
 //
 // 라운드를 하나씩 뽑으면 뒤 라운드에서 앞 라운드의 치우침을 되돌릴 수 없다.
-// 그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며 같은 경기
-// 안에서 사람을 맞바꿔 고르게 만든다. 이것을 몇 벌 해서 가장 고른 것을 고른다.
+// 그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며 사람을
+// 맞바꿔 고르게 만든다(한 경기 안에서, 또는 두 경기에 걸쳐서).
+// 출전 수가 고르지 않으면 처음부터 다시 해서 가장 나은 것을 고른다.
 //  · 바꾸는 건 사람뿐이다 — 포메이션 · 자리 · 팀 이름은 뽑힌 그대로 둔다.
 //  · A · B · C 는 코어가 섞이면 안 되므로 맞바꾸지 않고, 여러 벌 중에서 고르기만 한다.
 import 'dart:math';
@@ -17,7 +18,7 @@ import 'anchigi_solver.dart';
 const double _restTwice = 300;
 
 /// 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱.
-const double _even = 60;
+const double _even = 250;
 
 /// 같은 팀이 된 횟수의 제곱, 그리고 네 번째부터 더.
 const double _mate = 1.2;
@@ -27,13 +28,16 @@ const double _mateMany = 15;
 const double _empty = 200;
 
 /// 처음에 나빠지는 교환을 봐주는 정도와, 끝날 때 그 비율.
-const double _heat = 80;
-const double _cool = 0.01;
+const double _heat = 120;
+const double _cool = 0.05;
 
 const int _tries = 3;
 const int _triesAbc = 12;
-const int _swaps = 120000;
-const Duration _limit = Duration(seconds: 7);
+const int _swaps = 300000;
+
+/// 한 번에 이어서 해 보는 교환 수(경기마다 하나).
+const int _chain = 2;
+const Duration _limit = Duration(seconds: 5);
 
 /// compute() 진입점. 이번 라운드부터 끝나는 시각까지의 배치. 한 라운드도 안 나오면 null.
 List<RoundResult>? planDayIsolate(SolveRequest req) {
@@ -53,6 +57,8 @@ List<RoundResult>? planDayIsolate(SolveRequest req) {
       bestCost = cost;
       best = board.result();
     }
+    // 출전 수가 고르게 나왔으면 거기서 끝. 아니면 처음부터 다시.
+    if (board.fair) break;
   }
   return best;
 }
@@ -174,6 +180,20 @@ class _Game {
   _Game(this.g, {required this.first, required this.pins});
 
   bool get swappable => g.cores == null && seats.length >= 2;
+}
+
+/// 한 경기에서 사람을 돌린 것. 달라진 비용, 대기로 간 사람 · 대기에서 들어온 사람(-1 없음).
+class _Turn {
+  final int k, out, inn;
+  final double d;
+  final void Function() undo;
+  _Turn({
+    required this.k,
+    required this.d,
+    required this.out,
+    required this.inn,
+    required this.undo,
+  });
 }
 
 /// 라운드들을 하루로 놓고 점수를 매기고 고치는 판. 확정한 기록에 이어서 센다.
@@ -401,32 +421,74 @@ class _DayBoard {
     return a <= g.limit[0] && b <= g.limit[1];
   }
 
-  /// 한 경기에서 두세 사람의 자리를 돌려 본다. 받아들이지 않으면 되돌린다.
-  /// 셋을 돌리는 건 '대기 → 리베로 → 아포짓 → 대기' 처럼 둘만 바꿔서는 못 가는
-  /// 배치가 있어서다. [heat] 가 클수록 나빠져도 봐준다.
+  /// 사람을 돌려 본다. 나빠지는 정도가 [heat] 를 넘으면 되돌린다.
+  /// 한 경기 안에서 끝나지 않는 교환이 있다 — 8경기 뛴 세터를 쉬게 하면 대신 들어온
+  /// 사람이 하나 더 뛰고, 그 사람을 다른 경기에서 빼야 6경기뿐인 리베로까지 차례가 간다.
+  /// 그래서 첫 교환이 손해여도 새로 들어온 사람을 다른 경기에서 빼는 교환까지 이어서
+  /// 해 보고, 합쳐서 판단한다.
   double _trySwap(double heat) {
-    final k = _rnd.nextInt(_games.length);
+    final links = <_Turn>[];
+    var sum = 0.0;
+    var k = _rnd.nextInt(_games.length), inn = -1, back = -1;
+    while (true) {
+      final m = _turn(k, inn, back);
+      if (m == null) break;
+      links.add(m);
+      sum += m.d;
+      if (sum <= 0 || _rnd.nextDouble() < exp(-sum / heat)) return sum;
+      inn = m.inn;
+      if (inn < 0 || links.length >= _chain) break;
+      // 방금 들어온 사람을 뺄 다른 경기. 반은 처음 빠진 사람이 거기로 들어가
+      // 둘의 경기 수가 그대로다.
+      back = _rnd.nextBool() ? links.first.out : -1;
+      final next = [
+        for (var q = 0; q < _games.length; q++)
+          if (_men[inn].on[q] == _On.court &&
+              (back < 0 || _men[back].on[q] == _On.bench) &&
+              links.every((x) => x.k != q))
+            q,
+      ];
+      if (next.isEmpty) break;
+      k = next[_rnd.nextInt(next.length)];
+    }
+    for (final m in links.reversed) {
+      m.undo();
+    }
+    return 0;
+  }
+
+  /// 경기 [k] 에서 두세 사람의 자리를 돌린다. [out] 을 주면 그 사람을 대기로 빼고,
+  /// [into] 를 주면 그 사람이 대기에서 들어온다(-1 이면 아무나).
+  /// 셋을 돌리는 건 '대기 → 리베로 → 아포짓 → 대기' 처럼 둘만 바꿔서는 못 가는
+  /// 배치가 있어서다. 규칙에 어긋나면 null.
+  _Turn? _turn(int k, int out, int into) {
     final g = _games[k];
-    if (!g.swappable) return 0;
+    if (!g.swappable || (out >= 0 && g.bench.isEmpty)) return null;
     final n = g.seats.length;
-    // 돌릴 자리 번호. n 이상이면 대기석.
+    // 돌릴 자리 번호. n 이상이면 대기석. 자리마다 다음 번호 사람이 앉으니
+    // 맨 앞(out)은 늘 맨 뒤 대기석으로 간다.
     final at = [
-      _rnd.nextInt(n),
+      out >= 0 ? g.seats.indexWhere((s) => s.who == out) : _rnd.nextInt(n),
       if (_rnd.nextBool()) _rnd.nextInt(n),
-      _rnd.nextInt(n + g.bench.length),
+      if (into >= 0)
+        n + g.bench.indexOf(into)
+      else if (out >= 0)
+        n + _rnd.nextInt(g.bench.length)
+      else
+        _rnd.nextInt(n + g.bench.length),
     ];
     final len = at.length;
-    if (at[0] == at[1] || at[0] == at[len - 1]) return 0;
-    if (len == 3 && at[1] == at[2]) return 0;
+    if (at[0] == at[1] || at[0] == at[len - 1]) return null;
+    if (len == 3 && at[1] == at[2]) return null;
     final who = [for (final x in at) x < n ? g.seats[x].who : g.bench[x - n]];
     final next = [for (var i = 0; i < len; i++) who[(i + 1) % len]];
     for (var i = 0; i < len; i++) {
       if (at[i] >= n) continue;
-      if (!_canSit(g, next[i], g.seats[at[i]])) return 0;
+      if (!_canSit(g, next[i], g.seats[at[i]])) return null;
       // 남자겜 · 여자겜은 인원 규칙이 걸려 있어 같은 성별끼리만 바꾼다.
       if (g.g.kind.isNotEmpty &&
           _men[next[i]].p.gender != _men[who[i]].p.gender) {
-        return 0;
+        return null;
       }
     }
 
@@ -454,9 +516,17 @@ class _DayBoard {
     final was = local();
     var d = put(next);
     d += local() - was;
-    if (_offOk(g) && (d <= 0 || _rnd.nextDouble() < exp(-d / heat))) return d;
-    put(who);
-    return 0;
+    if (!_offOk(g)) {
+      put(who);
+      return null;
+    }
+    return _Turn(
+      k: k,
+      d: d,
+      out: who.first,
+      inn: at.last >= n ? who.last : -1,
+      undo: () => put(who),
+    );
   }
 
   List<(List<int>, List<int>)> _keep() => [
@@ -478,6 +548,23 @@ class _DayBoard {
       }
     }
     return low;
+  }
+
+  /// 출전 수가 고른가 — 제 몫보다 가장 많이 뛴 사람과 가장 적게 뛴 사람이 두 경기
+  /// 가까이 벌어지지 않았는가. 자리 수가 나누어떨어지지 않으면 한 경기 차이는 어쩔 수 없다.
+  bool get fair {
+    if (!_games.any((g) => g.swappable)) return false;
+    final n = [for (final m in _men) m.play0 - m.share];
+    for (final (who, _) in _best) {
+      for (final w in who) {
+        n[w]++;
+      }
+    }
+    final gap = [
+      for (var w = 0; w < n.length; w++)
+        if (_men[w].on.any((x) => x != _On.away)) n[w],
+    ];
+    return gap.reduce(max) - gap.reduce(min) <= 1.5;
   }
 
   /// 가장 좋았던 자리를 되쓴 라운드들.
