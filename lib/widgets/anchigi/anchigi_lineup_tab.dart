@@ -81,8 +81,8 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     return -1;
   }
 
-  Future<void> _draw() async {
-    await s.draw();
+  Future<void> _draw({bool day = false}) async {
+    await (day ? s.drawDay() : s.draw());
     if (!mounted) return;
     final cur = s.current;
     if (cur != null) {
@@ -150,6 +150,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           ),
         _drawCard(),
         if (cur != null) ..._result(cur),
+        if (cur?.next?.isNotEmpty ?? false) ..._next(cur!.next!),
         if (s.pastRounds.isNotEmpty) ..._past(),
       ],
     );
@@ -863,7 +864,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
-            child: s.drawing
+            child: s.drawing && !s.drawingDay
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -899,6 +900,39 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             color: NurungjiColors.brown,
           ),
         ),
+        if (s.roundsLeft > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: s.drawing ? null : () => _draw(day: true),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(
+                s.drawingDay
+                    ? t('ag_day_drawing')
+                    : '📅 ${t('ag_day_draw')} (${s.round}R~${s.maxRounds}R)',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t('ag_day_draw_hint'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: NurungjiColors.brown,
+            ),
+          ),
+        ],
       ],
     ),
   );
@@ -917,6 +951,17 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         '${cur.hasNeed ? '\n${t('ag_ok_done_need')}' : ''}',
         kind: AgMsgKind.ok,
       ),
+      if (s.dayBalance case final b?)
+        AgMessage(
+          tf('ag_day_done', {
+            'a': '${cur.round}',
+            'b': '${cur.next!.last.round}',
+            'r': '${b.restTwice}',
+            'm': '${b.mates}',
+            'lo': '${b.lo}',
+            'hi': '${b.hi}',
+          }),
+        ),
       if (cur.abcFellBack) AgMessage(t('ag_abc_fallback')),
       if (cur.pinsRelaxed) AgMessage(t('ag_pin_relaxed')),
       if (s.tryAll) _tryAllNote(),
@@ -1169,12 +1214,15 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: s.drawing ? null : _draw,
+              // 하루치로 뽑은 것이면 다시 뽑을 때도 남은 하루를 통째로.
+              onPressed: s.drawing
+                  ? null
+                  : () => _draw(day: s.current?.next != null),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
               child: Text(
-                '🎲 ${t('ag_again')}',
+                s.drawing ? t('ag_drawing') : '🎲 ${t('ag_again')}',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1185,7 +1233,12 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton(
-              onPressed: s.commit,
+              onPressed: s.drawing
+                  ? null
+                  : () {
+                      _gameTab = 0;
+                      s.commit();
+                    },
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
@@ -1221,7 +1274,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           '${formatTime(s.schedule.gameStartMin(rnd, gi, s.nGames))}'
               '–${formatTime(s.schedule.gameEndMin(rnd, gi, s.nGames))}',
           '${gi + 1}${t('ag_game_word')}'
-              '${games[gi].left.isEmpty ? '' : '   ${games[gi].left.map((l) => l.name).join(', ')} ${t('ag_leave_word')}'}',
+              '${[for (final (label, who) in absentGroups(games[gi])) '   ${who.map((l) => l.name).join(', ')} $label'].join()}',
           warn: games[gi].left.isNotEmpty,
         ),
       if (s.schedule.rest > 0 && rnd < s.maxRounds)
@@ -1354,17 +1407,21 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   color: NurungjiColors.brown,
                 ),
               ),
-              const Spacer(),
-              Text(
-                g.edited
-                    ? '✎ ${t('ag_edit_tag')}'
-                    : g.fitGap < 0.35
-                    ? t('ag_fitgap_even')
-                    : t('ag_fitgap_off'),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
+              const SizedBox(width: 8),
+              // 글씨를 크게 쓰는 폰에서는 다음 줄로 넘긴다.
+              Expanded(
+                child: Text(
+                  g.edited
+                      ? '✎ ${t('ag_edit_tag')}'
+                      : g.fitGap < 0.35
+                      ? t('ag_fitgap_even')
+                      : t('ag_fitgap_off'),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: NurungjiColors.brown,
+                  ),
                 ),
               ),
             ],
@@ -1604,21 +1661,50 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Align(alignment: Alignment.centerLeft, child: _imageButton()),
         ),
-      for (var i = 0; i < rounds.length; i++)
-        AgFoldCard(
-          title: '${rounds[i].round}${t('ag_past_round_suf')}',
-          // 지금 라운드가 화면을 차지해야 하니 지난 라운드는 전부 접어 둔다.
-          initiallyExpanded: false,
-          children: [
-            for (var gi = 0; gi < rounds[i].games.length; gi++)
-              _gameCard(
-                rounds[i].round,
-                gi,
-                rounds[i].games[gi],
-                rounds[i].sport,
-              ),
-          ],
-        ),
+      for (final r in rounds) _roundFold(r.round, r.games, r.sport),
     ];
   }
+
+  /// 하루치로 뽑아 둔 뒤 라운드들.
+  List<Widget> _next(List<RoundResult> rounds) => [
+    const SizedBox(height: 14),
+    Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${t('ag_day_next_title')} ${rounds.length}${t('ag_past_unit')}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: NurungjiColors.dark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          _hint(t('ag_day_next_hint')),
+        ],
+      ),
+    ),
+    for (final r in rounds) _roundFold(r.round, r.games, r.sport),
+  ];
+
+  /// 라운드 하나를 접어서 — 지금 라운드가 화면을 차지해야 하니 지난 · 다음 라운드는 접어 둔다.
+  Widget _roundFold(
+    int round,
+    List<GameResult> games,
+    String sport,
+  ) => AgFoldCard(
+    // 확정하면 목록이 밀려 다른 라운드가 펼쳐진 채 남지 않게.
+    key: ValueKey('round-$round'),
+    title: '$round${t('ag_past_round_suf')}',
+    trailing:
+        '${formatTime(s.schedule.gameStartMin(round, 0, s.nGames))}–'
+        '${formatTime(s.schedule.gameEndMin(round, games.length - 1, s.nGames))}',
+    initiallyExpanded: false,
+    children: [
+      for (var gi = 0; gi < games.length; gi++)
+        _gameCard(round, gi, games[gi], sport),
+    ],
+  );
 }

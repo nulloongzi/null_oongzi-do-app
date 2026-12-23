@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/anchigi/anchigi_constants.dart';
 import '../../models/anchigi/anchigi_player.dart';
+import '../../models/anchigi/anchigi_schedule.dart';
 import '../../services/anchigi/anchigi_store.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
@@ -101,24 +102,19 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     s.renamePlayer(p.id, v);
   }
 
-  Future<void> _pickLeave(AnchigiPlayer p) async {
-    final parts = (p.leave ?? '').split(':');
-    final initial = parts.length == 2
-        ? TimeOfDay(
-            hour: int.tryParse(parts[0]) ?? 17,
-            minute: int.tryParse(parts[1]) ?? 0,
-          )
-        : const TimeOfDay(hour: 17, minute: 0);
-
+  Future<void> _pickTime(
+    String? cur,
+    int fallbackHour,
+    String title,
+    ValueChanged<String> onSet,
+  ) async {
+    final m = parseTime(cur) ?? fallbackHour * 60;
     final picked = await showTimePicker(
       context: context,
-      initialTime: initial,
-      helpText: t('ag_leave_title'),
+      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+      helpText: title,
     );
-    if (picked == null) return;
-    final hh = picked.hour.toString().padLeft(2, '0');
-    final mm = picked.minute.toString().padLeft(2, '0');
-    s.setLeave(p.id, '$hh:$mm');
+    if (picked != null) onSet(formatTime(picked.hour * 60 + picked.minute));
   }
 
   @override
@@ -245,7 +241,12 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
               ),
               // 퇴장 시간.
               TextButton(
-                onPressed: () => _pickLeave(p),
+                onPressed: () => _pickTime(
+                  p.leave,
+                  17,
+                  t('ag_leave_title'),
+                  (v) => s.setLeave(p.id, v),
+                ),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -379,6 +380,28 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 ),
               ),
+              // 늦게 오는 사람의 도착 시각 — 그 뒤에 시작하는 경기부터 들어간다.
+              _tagButton(
+                p.come == null
+                    ? t('ag_come_none')
+                    : tf('ag_come_at', {'t': p.come!}),
+                on: p.come != null,
+                onTap: () => _pickTime(
+                  p.come,
+                  15,
+                  t('ag_come_title'),
+                  (v) => s.setCome(p.id, v),
+                ),
+              ),
+              if (p.come != null)
+                IconButton(
+                  onPressed: () => s.setCome(p.id, null),
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  color: NurungjiColors.brown,
+                  tooltip: t('ag_come_clear'),
+                  icon: const Icon(Icons.close),
+                ),
               // 성별(남자겜 · 여자겜)
               if (s.useTags) ...[
                 _tagButton(
@@ -712,7 +735,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${t(s.useTags ? 'ag_bulk_hint' : 'ag_bulk_hint_pos')}\n${t('ag_flex_player_hint')}\n${t('ag_pin_hint')}',
+          '${t(s.useTags ? 'ag_bulk_hint' : 'ag_bulk_hint_pos')}\n${t('ag_flex_player_hint')}\n${t('ag_pin_hint')}\n${t('ag_come_hint')}',
           style: const TextStyle(
             fontSize: 11,
             height: 1.5,

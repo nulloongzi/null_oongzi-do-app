@@ -78,12 +78,22 @@ class PlayerRef {
   final String id;
   final String name;
 
-  const PlayerRef({required this.id, required this.name});
+  /// 그 경기에 없는 사람 중 먼저 간 게 아니라 아직 안 온 사람.
+  final bool late;
 
-  Map<String, dynamic> toJson() => {'id': id, 'n': name};
+  const PlayerRef({required this.id, required this.name, this.late = false});
 
-  factory PlayerRef.fromJson(Map<String, dynamic> j) =>
-      PlayerRef(id: j['id'] as String? ?? '', name: j['n'] as String? ?? '');
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'n': name,
+    if (late) 'late': true,
+  };
+
+  factory PlayerRef.fromJson(Map<String, dynamic> j) => PlayerRef(
+    id: j['id'] as String? ?? '',
+    name: j['n'] as String? ?? '',
+    late: j['late'] == true,
+  );
 }
 
 /// 한 경기 안의 자리 하나를 가리킨다. [team] 은 0 · 1 이거나 [benchTeam](대기).
@@ -109,7 +119,7 @@ class GameResult {
   /// 팀별 비주 포지션 인원 수.
   final List<int> nonMain;
 
-  /// 이 경기 시각에 이미 퇴장한 사람.
+  /// 이 경기에 없는 사람 — 이미 퇴장했거나 아직 안 온 사람(PlayerRef.late).
   final List<PlayerRef> left;
 
   /// ABC 모드의 코어 명단 [A, B, C]. 자유 모드는 null.
@@ -168,6 +178,28 @@ class GameResult {
     tpls: tpls,
     kind: kind ?? this.kind,
     relaxed: relaxed ?? this.relaxed,
+    edited: edited,
+  );
+
+  /// 자리는 그대로 두고 사람만 다시 앉힌 결과(하루치 뽑기).
+  GameResult reseated({
+    required List<List<SlotAssign>> teams,
+    required List<PlayerRef> bench,
+    required List<int> nonMain,
+    required double fitGap,
+  }) => GameResult(
+    teams: teams,
+    names: names,
+    bench: bench,
+    cost: cost,
+    fitGap: fitGap,
+    nonMain: nonMain,
+    left: left,
+    cores: cores,
+    need: need,
+    tpls: tpls,
+    kind: kind,
+    relaxed: relaxed,
     edited: edited,
   );
 
@@ -308,6 +340,10 @@ class RoundResult {
   /// A · B · C 인원이 안 돼 자유 편성으로 내려갔는지.
   final bool abcFellBack;
 
+  /// 하루치로 뽑았을 때 이어질 라운드들. 한 라운드만 뽑았으면 null.
+  /// 설정을 건드려 이 배치를 버리면 같이 버려진다.
+  final List<RoundResult>? next;
+
   const RoundResult({
     required this.round,
     required this.games,
@@ -320,6 +356,7 @@ class RoundResult {
     this.teamSize,
     this.pinsRelaxed = false,
     this.abcFellBack = false,
+    this.next,
   });
 
   double get totalCost => games.fold(0.0, (s, g) => s + g.cost);
@@ -341,6 +378,7 @@ class RoundResult {
     if (teamSize != null) 'teamSize': teamSize,
     if (pinsRelaxed) 'pinsRelaxed': true,
     if (abcFellBack) 'abcFellBack': true,
+    if (next != null) 'next': next!.map((r) => r.toJson()).toList(),
   };
 
   factory RoundResult.fromJson(Map<String, dynamic> j) => RoundResult(
@@ -357,6 +395,12 @@ class RoundResult {
     teamSize: (j['teamSize'] as num?)?.toInt(),
     pinsRelaxed: j['pinsRelaxed'] as bool? ?? false,
     abcFellBack: j['abcFellBack'] as bool? ?? false,
+    next: j['next'] is! List
+        ? null
+        : [
+            for (final r in j['next'] as List)
+              RoundResult.fromJson(Map<String, dynamic>.from(r as Map)),
+          ],
   );
 
   RoundResult copyWith({
@@ -364,6 +408,7 @@ class RoundResult {
     bool? abcFellBack,
     String? mode,
     List<GameResult>? games,
+    List<RoundResult>? next,
   }) => RoundResult(
     round: round,
     games: games ?? this.games,
@@ -376,6 +421,7 @@ class RoundResult {
     teamSize: teamSize,
     pinsRelaxed: pinsRelaxed ?? this.pinsRelaxed,
     abcFellBack: abcFellBack ?? this.abcFellBack,
+    next: next ?? this.next,
   );
 }
 

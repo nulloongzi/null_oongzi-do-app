@@ -20,6 +20,7 @@ import '../../theme.dart';
 import '../share_card_kit.dart';
 import '../story_card.dart' show loadBrandLogo;
 import 'anchigi_colors.dart';
+import 'anchigi_common.dart';
 import 'anchigi_court.dart';
 import 'anchigi_day_bar.dart';
 
@@ -49,12 +50,14 @@ class AnchigiImageData {
   });
 
   factory AnchigiImageData.of(AnchigiStore s) {
-    final d = s.currentDay, cur = s.current;
+    final d = s.currentDay;
     return AnchigiImageData(
       rounds: [
         for (final r in s.pastRounds)
           (round: r.round, games: r.games, sport: r.sport),
-        if (cur != null) (round: cur.round, games: cur.games, sport: cur.sport),
+        // 하루치를 뽑았으면 남은 라운드까지.
+        for (final r in s.plannedRounds)
+          (round: r.round, games: r.games, sport: r.sport),
       ],
       players: List.of(s.players),
       schedule: s.schedule.copy(),
@@ -703,7 +706,7 @@ _Page _round(AnchigiImageData d, ImageRound r, ui.Image? logo) {
             t('ag_bench_label'),
             g.bench.isEmpty ? [t('ag_bench_none')] : names(g.bench),
           ),
-          if (g.left.isNotEmpty) (t('ag_leave_word'), names(g.left)),
+          for (final (label, who) in absentGroups(g)) (label, names(who)),
         ];
         final lines = notes.fold(0, (n, x) => n + x.$2.length);
         final courtH = _pad * 2 - _cellGap + sides.$1.h + _netH + sides.$2.h;
