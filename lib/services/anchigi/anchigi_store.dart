@@ -12,7 +12,9 @@ import '../../models/anchigi/anchigi_day.dart';
 import '../../models/anchigi/anchigi_player.dart';
 import '../../models/anchigi/anchigi_round.dart';
 import '../../models/anchigi/anchigi_schedule.dart';
+import 'anchigi_day_planner.dart';
 import 'anchigi_solver.dart';
+import 'anchigi_summary.dart';
 
 String _key(String n) => 'anchigi.$n.v1';
 
@@ -394,7 +396,8 @@ class AnchigiStore extends ChangeNotifier {
               for (final p in players)
                 p.copy()
                   ..here = true
-                  ..leave = null,
+                  ..leave = null
+                  ..come = null,
             ]
           : [],
     );
@@ -435,7 +438,11 @@ class AnchigiStore extends ChangeNotifier {
     failure = [];
   }
 
+  /// 상태가 바뀔 때마다 오른다 — 뽑는 사이 바뀌었는지 본다.
+  int _rev = 0;
+
   void _commitChange() {
+    _rev++;
     notifyListeners();
     persist();
   }
@@ -458,6 +465,9 @@ class AnchigiStore extends ChangeNotifier {
     _commitChange();
   }
 
+  /// 뽑아 둔 배치 — 이번 라운드와, 하루치로 뽑았으면 뒤 라운드까지.
+  List<RoundResult> get plannedRounds => [?current, ...?current?.next];
+
   /// 다 해보기: 참석자마다 이번 라운드(뽑아 둔 배치)까지 쳐서 아직 안 서 본
   /// 신청 자리(주 · 가능). 웹 untriedLeft 와 같다.
   List<({String name, List<String> pos})> get untriedLeft {
@@ -469,7 +479,7 @@ class AnchigiStore extends ChangeNotifier {
           if ((st?.pos[q] ?? 0) > 0) q,
       };
     }
-    for (final g in current?.games ?? const <GameResult>[]) {
+    for (final g in [for (final r in plannedRounds) ...r.games]) {
       for (final team in g.teams) {
         for (final a in team) {
           if (!a.empty) done[a.id]?.add(a.pos);
@@ -718,7 +728,11 @@ class AnchigiStore extends ChangeNotifier {
         ),
     ];
     final c = current;
-    if (c != null) current = c.copyWith(games: c.games.map(fix).toList());
+    RoundResult fixRound(RoundResult r) => r.copyWith(
+      games: r.games.map(fix).toList(),
+      next: r.next?.map(fixRound).toList(),
+    );
+    if (c != null) current = fixRound(c);
     _stopEdit(); // 되돌리면 옛 이름이 살아난다
     _commitChange();
   }
@@ -772,6 +786,12 @@ class AnchigiStore extends ChangeNotifier {
 
   void setLeave(String id, String? leave) {
     players.firstWhere((q) => q.id == id).leave = leave;
+    _invalidate();
+    _commitChange();
+  }
+
+  void setCome(String id, String? come) {
+    players.firstWhere((q) => q.id == id).come = come;
     _invalidate();
     _commitChange();
   }
@@ -834,28 +854,75 @@ class AnchigiStore extends ChangeNotifier {
 
   // ── 뽑기 / 확정 ───────────────────────────────────────────────────────────
 
-  /// 라운드 배치를 뽑는다. 솔버가 무거워 Isolate에서 돌린다.
-  Future<void> draw() async {
+  /// 하루치 뽑기로 한꺼번에 나올 라운드 수. 끝나는 시각을 모르면 1.
+  int get roundsLeft {
+    final mr = maxRounds;
+    return mr >= 99 ? 1 : max(1, mr - round + 1);
+  }
+
+  /// 하루치를 뽑는 중(버튼 문구용).
+  bool drawingDay = false;
+
+  /// 이번 라운드 배치를 뽑는다. 솔버가 무거워 Isolate에서 돌린다.
+  Future<void> draw() => _run(false);
+
+  /// 남은 라운드를 한꺼번에 뽑는다(웹 drawDay).
+  Future<void> drawDay() => _run(true);
+
+  Future<void> _run(bool day) async {
     if (drawing) return;
     drawing = true;
+    drawingDay = day;
+    final rev = _rev;
     _stopEdit();
     failure = [];
     notifyListeners();
 
     RoundResult? r;
     try {
-      r = await compute(solveRoundIsolate, _request());
+      if (day) {
+        final l = await compute(planDayIsolate, _request());
+        r = l?.first.copyWith(next: l.sublist(1));
+      } else {
+        r = await compute(solveRoundIsolate, _request());
+      }
     } catch (_) {
       r = null;
     }
 
+    drawing = false;
+    drawingDay = false;
+    // 뽑는 사이 명단 · 설정 · 날짜를 건드렸으면 옛 조건의 결과라 버린다.
+    if (rev != _rev) {
+      notifyListeners();
+      return;
+    }
     current = r;
     // 사전 진단은 통과했는데 못 뽑은 경우 — 조합 자체가 안 나온 것.
     failure = r == null ? const [InfeasibleReason('generic')] : [];
-    drawing = false;
     notifyListeners();
     // 뽑자마자 저장 — 배치를 캡처해 단톡에 보내는 사이 앱이 꺼져도 남게.
     await persist();
+  }
+
+  /// 하루치를 뽑아 뒀을 때 오늘 전체가 얼마나 고른지. 뒤 라운드가 없으면 null.
+  /// 늦게 오거나 먼저 가는 사람은 출전 수가 적은 게 맞으니 출전 범위에서 뺀다.
+  ({int restTwice, int mates, int lo, int hi})? get dayBalance {
+    if (current?.next?.isNotEmpty != true) return null;
+    final sum = summarizeRounds([
+      for (final r in pastRounds)
+        (round: r.round, games: r.games, sport: r.sport),
+      for (final r in plannedRounds)
+        (round: r.round, games: r.games, sport: r.sport),
+    ], const []);
+    final full = sum.rows.where((r) => !r.cells.contains(''));
+    final plays = (full.isEmpty ? sum.rows : full).map((r) => r.play);
+    return (
+      restTwice: sum.restTwice,
+      mates: sum.pairs.top,
+      lo: plays.reduce(min),
+      hi: plays.reduce(max),
+    );
   }
 
   // ── 뽑은 배치에서 사람 바꾸기 ────────────────────────────────────────────
@@ -933,32 +1000,14 @@ class AnchigiStore extends ChangeNotifier {
   void commit() {
     final c = current;
     if (c == null) return;
-    for (final g in c.games) {
-      for (final team in g.teams) {
-        final ids = [
-          for (final a in team)
-            if (!a.empty) a.id,
-        ];
-        for (final a in team) {
-          if (a.empty) continue;
-          final s = statOf(a.id);
-          s.play++;
-          s.pos[a.pos] = (s.pos[a.pos] ?? 0) + 1;
-          // 같은 팀으로 뛴 횟수 — 다음 라운드에 새 짝을 만들 때 쓴다.
-          for (final o in ids) {
-            if (o != a.id) s.mates[o] = (s.mates[o] ?? 0) + 1;
-          }
-        }
-      }
-      for (final b in g.bench) {
-        statOf(b.id).bench++;
-      }
-    }
+    tallyGames(c.games, stat);
     pastRounds.add(
       PastRound(round: c.round, games: c.games, mode: c.mode, sport: c.sport),
     );
     round++;
-    current = null;
+    // 하루치를 뽑아 뒀으면 다음 라운드가 바로 이어진다.
+    final next = c.next ?? const [];
+    current = next.isEmpty ? null : next.first.copyWith(next: next.sublist(1));
     _stopEdit();
     _commitChange();
   }

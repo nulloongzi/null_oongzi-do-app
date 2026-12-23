@@ -208,14 +208,14 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('1R'), findsOneWidget);
+    expect(find.textContaining('🎲 1R'), findsOneWidget);
 
     await drawAndWait(tester);
     await tester.tap(find.text(t('ag_confirm_next')));
     await tester.pumpAndSettle();
 
     // 다음 라운드로 넘어가고 결과는 사라진다.
-    expect(find.textContaining('2R'), findsOneWidget);
+    expect(find.textContaining('🎲 2R'), findsOneWidget);
     expect(find.text(t('ag_confirm_next')), findsNothing);
     expect(find.text(t('ag_past_title')), findsNothing);
     expect(find.textContaining(t('ag_past_title')), findsOneWidget);
@@ -485,5 +485,46 @@ void main() {
     expect(find.text('Roster'), findsOneWidget);
     expect(find.text('Record'), findsOneWidget);
     expect(find.text('Help'), findsOneWidget);
+  });
+
+  testWidgets('하루치를 뽑으면 다음 라운드가 접혀 있고, 확정하면 바로 이어진다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    seedRoster(18);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    // 기본 시간표(14:00~17:00 · 휴식 10분)는 세 라운드.
+    await tester.tap(find.textContaining('(1R~3R)'));
+    await pumpUntil(tester, find.text(t('ag_confirm_next')), maxTries: 800);
+    await tester.pumpAndSettle();
+    expect(find.text('2R 배치'), findsOneWidget);
+    expect(find.text('3R 배치'), findsOneWidget);
+    expect(find.textContaining('1R~3R을 한꺼번에'), findsOneWidget);
+
+    await tester.tap(find.text(t('ag_confirm_next')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2R 배치 완료'), findsOneWidget);
+    expect(find.textContaining('2R~3R을 한꺼번에'), findsOneWidget);
+  });
+
+  testWidgets('늦게 오는 사람의 도착 시각을 정하고 지운다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    seedRoster(1);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('ag_tab_roster')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(t('ag_come_none')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('15:00 도착'), findsOneWidget);
+
+    await tester.tap(find.byTooltip(t('ag_come_clear')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('ag_come_none')), findsOneWidget);
   });
 }

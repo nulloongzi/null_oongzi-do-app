@@ -28,6 +28,9 @@ class AnchigiPlayer {
   /// 퇴장 시각 'HH:MM'. null이면 끝까지.
   String? leave;
 
+  /// 도착 시각 'HH:MM'. null이면 처음부터. 이 시각 뒤에 시작하는 경기부터 들어간다.
+  String? come;
+
   /// 종목별 고정(📌) 자리. {'v6': 'S'} 처럼 진행하는 사람이 지정한다.
   Map<String, String> pin;
 
@@ -51,6 +54,7 @@ class AnchigiPlayer {
     Map<String, String>? tier,
     this.here = true,
     this.leave,
+    this.come,
     Map<String, String>? pin,
     this.pinTeam,
     this.restFirst = false,
@@ -112,6 +116,7 @@ class AnchigiPlayer {
     tier: Map<String, String>.from(tier),
     here: here,
     leave: leave,
+    come: come,
     pin: Map<String, String>.from(pin),
     pinTeam: pinTeam,
     restFirst: restFirst,
@@ -125,6 +130,7 @@ class AnchigiPlayer {
     'tier': tier,
     'here': here,
     'leave': leave,
+    if (come != null) 'come': come,
     if (pin.isNotEmpty) 'pin': pin,
     if (pinTeam != null) 'pinTeam': pinTeam,
     if (restFirst) 'restFirst': true,
@@ -157,6 +163,10 @@ class AnchigiPlayer {
       tier: tier,
       here: j['here'] as bool? ?? true,
       leave: j['leave'] as String?,
+      come: switch (j['come']) {
+        final String v when v.isNotEmpty => v,
+        _ => null,
+      },
       pin: pin,
       pinTeam: (j['pinTeam'] as num?)?.toInt(),
       restFirst: j['restFirst'] as bool? ?? false,

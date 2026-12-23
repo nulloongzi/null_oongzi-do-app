@@ -1033,6 +1033,28 @@ const Map<String, Map<String, String>> kStrings = {
     'en':
         'On the Roster tab, check who came, then draw. Not happy? Just redraw.',
   },
+  'ag_day_draw': {'ko': '하루치 한꺼번에 뽑기', 'en': 'Draw the whole day'},
+  'ag_day_drawing': {'ko': '하루치 뽑는 중…', 'en': 'Drawing the day…'},
+  'ag_day_draw_hint': {
+    'ko': '남은 라운드를 끝까지 뽑아 보고 출전 수 · 연속 휴식 · 같은 팀 횟수가 가장 고른 것을 골라요. 몇 초 걸려요.',
+    'en':
+        'Draws every remaining round and keeps the version with the most even games played, rest and teammates. Takes a few seconds.',
+  },
+  'ag_day_done': {
+    'ko':
+        '{a}R~{b}R을 한꺼번에 뽑았어요. 두 경기 연속 쉬는 사람 {r}명 · 같은 팀이 된 횟수 최대 {m}번 · 출전 {lo}~{hi}경기',
+    'en':
+        'Drew R{a}–R{b} together. Resting twice in a row: {r} · same team at most {m}× · {lo}–{hi} games each',
+  },
+  'ag_day_next_title': {'ko': '다음 라운드', 'en': 'Next rounds'},
+  'ag_day_next_hint': {
+    'ko':
+        '확정하면 바로 이어져요. 명단이나 설정을 바꾸면 하루치가 지워지니, 그때는 다시 뽑아 주세요. '
+        '확정한 라운드는 그대로 두고 남은 라운드만 새로 짜요.',
+    'en':
+        'Confirming moves straight on to the next one. Changing the roster or settings clears the day, so draw it again — '
+        'confirmed rounds stay and only the remaining ones are redrawn.',
+  },
   'ag_again': {'ko': '다시 뽑기', 'en': 'Redraw'},
   'ag_confirm_next': {'ko': '확정 · 다음 라운드', 'en': 'Confirm · next round'},
   'ag_confirm_hint': {
@@ -1075,6 +1097,7 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_timeline': {'ko': '타임라인', 'en': 'Timeline'},
   'ag_warmup': {'ko': '몸풀기', 'en': 'Warm-up'},
   'ag_game_word': {'ko': '경기', 'en': 'Game'},
+  'ag_late_word': {'ko': '도착 전', 'en': 'not here yet'},
   'ag_leave_word': {'ko': '퇴장', 'en': 'leaves'},
   'ag_bench_label': {'ko': '대기', 'en': 'Bench'},
   'ag_bench_none': {'ko': '없음 · 전원 출전', 'en': 'none · everyone plays'},
@@ -1145,6 +1168,16 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_dup_name': {
     'ko': '같은 이름이 이미 있어요. 다른 사람으로 추가할까요?',
     'en': 'That name already exists. Add as a different person?',
+  },
+  'ag_come_title': {'ko': '도착 시간', 'en': 'Arrival time'},
+  'ag_come_none': {'ko': '늦게 옴', 'en': 'Late'},
+  'ag_come_at': {'ko': '{t} 도착', 'en': 'Arrives {t}'},
+  'ag_come_clear': {'ko': '처음부터 있음', 'en': 'Here from the start'},
+  'ag_come_hint': {
+    'ko':
+        '늦게 오는 사람은 "늦게 옴"을, 먼저 가는 사람은 이름 옆 "끝까지"를 눌러 시각을 정하세요. 그 시각에 맞는 경기에만 들어가요.',
+    'en':
+        'Tap "Late" to set an arrival time, or "Stays" next to the name to set a leave time. Players only join games inside those times.',
   },
   'ag_leave_title': {'ko': '퇴장 시간', 'en': 'Leave time'},
   'ag_leave_none': {'ko': '끝까지', 'en': 'Stays'},
@@ -1689,9 +1722,9 @@ const Map<String, Map<String, String>> kStrings = {
         'lives on this phone.',
   },
   'ag_help_1a': {
-    'ko': '참석자 중 경기가 끝나기 전에 퇴장하는 사람을 그 경기에서 빼요.',
+    'ko': '참석자 중 그 경기 때 아직 안 온 사람과 끝나기 전에 가는 사람을 빼요.',
     'en':
-        'Among attendees, anyone leaving before a game ends is removed from it.',
+        'Among attendees, anyone who has not arrived yet or leaves before a game ends sits that game out.',
   },
   'ag_help_1b': {
     'ko':
@@ -1799,6 +1832,20 @@ const Map<String, Map<String, String>> kStrings = {
         '참석이 팀 인원의 정확히 2배일 때예요. C는 전원 차출이라 세 경기 모두 같은 두 팀이 붙어요. 상대를 섞으려면 자유 편성을 쓰세요.',
     'en':
         'That\'s when attendance is exactly 2× a team size. C is fully borrowed, so all three games pit the same two teams. Use Free draft to mix opponents.',
+  },
+  'ag_help_q7': {
+    'ko': '하루치 한꺼번에 뽑기는 뭐가 달라요?',
+    'en': 'What does Draw the whole day do?',
+  },
+  'ag_help_a7': {
+    'ko':
+        '한 라운드씩 뽑으면 앞에서 치우친 출전 수를 뒤에서 되돌리기 어려워요. 하루치는 남은 라운드를 통째로 놓고 사람을 바꿔 가며 '
+        '두 경기 연속 쉬는 사람 · 출전 수 차이 · 같은 팀이 된 횟수를 함께 줄여요. 명단이나 설정이 바뀌면 다시 뽑아 주세요. '
+        'A · B · C 고정은 코어를 지켜야 해서, 여러 번 뽑아 가장 고른 것을 고르기만 해요.',
+    'en':
+        'Round by round, an early imbalance is hard to undo later. This lays out every remaining round and swaps players around '
+        'to cut back-to-back rests, gaps in games played and repeated teammates together. If the roster or settings change, draw again. '
+        'A · B · C keeps its cores, so there it only picks the most even of several draws.',
   },
   'ag_help_q4': {'ko': '확정은 언제 눌러요?', 'en': 'When do I hit Confirm?'},
   'ag_help_a4': {
