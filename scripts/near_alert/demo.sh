@@ -81,7 +81,7 @@ sleep 2
 adb shell cmd statusbar expand-notifications
 sleep 3
 shot 5-notice
-tap 20 "volleyball near here"
+tap 20 "There's volleyball near here"
 sleep 12
 shot 6-opened
 stop_record b

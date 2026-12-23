@@ -1,4 +1,5 @@
 """tap.py <초> [--see] <글자…> — 화면에서 글자를 찾아 누른다(--see 는 보이는지만). 못 찾으면 실패."""
+import html
 import re
 import subprocess
 import sys
@@ -26,14 +27,12 @@ while time.time() < end:
             if not label:
                 continue
             texts.append(label)
-            for w in words:
-                # 딱 맞는 글자를 먼저 고른다("Allow" 가 "Don't allow" 를 누르지 않게)
-                if label == w:
-                    found.append((0, attr["bounds"], label))
-                elif len(w) > 8 and w in label:
-                    found.append((1, attr["bounds"], label))
+            # 첫 줄이 딱 같을 때만. 일부만 보면 안내 문장 속 'Allow all the time' 을 누른다.
+            # Flutter 버튼은 설명 다음 줄에 이모지가 붙는다.
+            if html.unescape(label).split("\n")[0] in words:
+                found.append((attr["bounds"], label))
     if found:
-        _, bounds, label = min(found)
+        bounds, label = found[0]
         if not see:
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", bounds))
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
