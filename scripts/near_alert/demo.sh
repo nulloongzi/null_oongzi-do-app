@@ -66,6 +66,8 @@ shot 2-disclosure
 tap 20 "Agree and turn on"; mark a
 tap 30 "Allow all the time"; mark a
 sleep 2
+tap 10 "Allow all the time" # 화면이 열리는 중에 누르면 안 먹을 때가 있다. 이미 골랐으면 그대로다
+sleep 1
 shot 3-permission
 adb shell input keyevent KEYCODE_BACK
 tap 30 "Allow"; mark a
