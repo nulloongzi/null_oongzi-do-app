@@ -1,4 +1,4 @@
-// 내 장소 계산(services/my_places.dart)과 시트(screens/places_sheet.dart).
+// 내 장소: 계산(my_places.dart) · 경로(place_route.dart) · 지도 화면(places_map_screen.dart) · 장소 시트.
 // 표의 값은 웹 tests/places.test.js 와 같아야 한다.
 import 'dart:convert';
 
@@ -6,11 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nulloongzido/models/club.dart';
 import 'package:nulloongzido/models/pickup_spot.dart';
+import 'package:nulloongzido/screens/places_map_screen.dart';
 import 'package:nulloongzido/screens/places_sheet.dart';
 import 'package:nulloongzido/services/geocoding_service.dart';
 import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/services/my_places.dart';
+import 'package:nulloongzido/services/place_route.dart';
 import 'package:nulloongzido/theme.dart';
+import 'package:nulloongzido/widgets/places_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const gangnam = (lat: 37.4979, lng: 127.0276);
@@ -117,12 +120,23 @@ void main() {
         ),
         PlaceMode.pm,
         fromLabel: '출발',
+        toLabel: '도착',
       );
       expect(
         u.toString(),
         'https://map.kakao.com/link/by/bicycle/'
         '%EC%B6%9C%EB%B0%9C,37.4979,127.0276/A%20B%20C,37.5133,127.1001',
       );
+      // 들러 가기: 대중교통만 경유지를 못 받아 팀까지만
+      int stops(PlaceMode m) => placeRouteUrl(
+        gangnam,
+        PlaceHit(club: near, at: jamsil, minutes: 1),
+        m,
+        fromLabel: '출발',
+        toLabel: '도착',
+        to: suwon,
+      ).pathSegments.length;
+      expect(stops(PlaceMode.car) - stops(PlaceMode.transit), 1);
     });
   });
 
@@ -159,41 +173,59 @@ void main() {
     });
   });
 
-  group('시트', () {
-    late List<PlaceHit> opened;
+  test('서버 경로: 좌표는 [경도, 위도], 모양이 다르면 null', () {
+    final r = PlaceRoute.parse({
+      'seconds': 600,
+      'segs': [
+        {
+          'kind': 'walk',
+          'path': [
+            [127, 37.5],
+            [127.1, 37.6],
+            ['x', 1],
+          ],
+        },
+      ],
+    })!;
+    expect((r.seconds, r.straight, r.segs.single.kind), (600, false, 'walk'));
+    expect(r.segs.single.path, [
+      (lat: 37.5, lng: 127.0),
+      (lat: 37.6, lng: 127.1),
+    ]);
+    for (final bad in [
+      null,
+      {},
+      {'seconds': 1, 'segs': []},
+      {'seconds': 'x', 'segs': []},
+    ]) {
+      expect(PlaceRoute.parse(bad), isNull);
+    }
+  });
 
-    Future<void> pump(
-      WidgetTester tester,
-      MyPlaces data, {
-      GeoResult? found,
-    }) async {
+  group('장소 시트', () {
+    Future<void> pump(WidgetTester tester, MyPlaces data, GeoResult? found) {
       SharedPreferences.setMockInitialValues({});
       appLang.value = 'ko';
-      opened = [];
       tester.view.physicalSize = const Size(360, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
+      return tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
           home: Scaffold(
             body: PlacesSheet(
               data: data,
-              clubs: [far, mid, near],
-              spots: [spot],
-              onOpen: opened.add,
-              pickOnMap: () async => null,
+              pickOnMap: (_) async => null,
               geocode: (_) async => found,
             ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
     }
 
     testWidgets('빈 칸·못 찾은 주소는 칸 아래에서 알리고 담지 않는다', (tester) async {
       final data = MyPlaces();
-      await pump(tester, data);
+      await pump(tester, data, null);
       await tester.tap(find.byKey(const ValueKey('pl_save')));
       await tester.pumpAndSettle();
       expect(find.text(t('pl_err_name')), findsOneWidget);
@@ -206,11 +238,11 @@ void main() {
       expect(data.list, isEmpty);
     });
 
-    testWidgets('담으면 갈 수 있는 곳이 나오고, 줄은 상세로 · 기기에 남는다', (tester) async {
+    testWidgets('찾은 주소로 담겨 기기에 남는다', (tester) async {
       await pump(
         tester,
         MyPlaces(),
-        found: GeoResult(
+        GeoResult(
           gangnam.lat,
           gangnam.lng,
           '서울 강남구 강남대로 396',
@@ -221,40 +253,161 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('pl_addr')), '강남역');
       await tester.tap(find.byKey(const ValueKey('pl_save')));
       await tester.pumpAndSettle();
-      expect(find.text('강남역 · 서울 강남구 강남대로 396'), findsOneWidget);
-      expect(find.text(tf('pl_found', {'n': '3'})), findsOneWidget);
-      expect(find.byKey(const ValueKey('pl_row_far')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('pl_row_near')));
-      expect(opened.single.club, near);
-      expect((await MyPlaces.load()).list.single.name, '회사');
+      final p = (await MyPlaces.load()).list.single;
+      expect((p.name, p.addr), ('회사', '강남역 · 서울 강남구 강남대로 396'));
     });
 
-    testWidgets('수단·가는 길을 바꾸면 다시 찾고, 장소를 지울 수 있다', (tester) async {
+    testWidgets('지우면 기기에서도 지워진다', (tester) async {
       final data = MyPlaces(
-        list: [
-          const MyPlace(name: '집', addr: '수원역', at: suwon),
-          const MyPlace(name: '회사', addr: '강남역', at: gangnam),
-        ],
-        minutes: 30,
+        list: [const MyPlace(name: '집', addr: '수원역', at: suwon)],
       );
-      await pump(tester, data);
-      expect(find.text(t('pl_none_near')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('pl_mode_car')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pl_to')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(tf('pl_on_way', {'name': '회사'})).last);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('pl_row_mid')), findsOneWidget);
-      expect(find.textContaining('분 더'), findsWidgets);
-      expect((await MyPlaces.load()).mode, PlaceMode.car);
-
-      await tester.tap(find.text(t('pl_del')));
+      await pump(tester, data, null);
+      await tester.tap(find.byKey(const ValueKey('pl_del_0')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t('pl_del')).last);
       await tester.pumpAndSettle();
-      expect(data.list.single.name, '회사');
-      expect(find.byKey(const ValueKey('pl_to')), findsNothing);
+      expect(data.list, isEmpty);
+      expect((await MyPlaces.load()).list, isEmpty);
+    });
+  });
+
+  group('지도 화면', () {
+    late PlacesScene scene;
+    late ValueChanged<String> pick;
+    late List<({LatLng from, LatLng to, LatLng? via})> asked;
+    PlaceHit? opened;
+    var down = false;
+
+    // 바로 40분, 들르면 55분
+    Future<PlaceRoute?> route(
+      LatLng from,
+      LatLng to,
+      PlaceMode mode, {
+      LatLng? via,
+    }) async {
+      asked.add((from: from, to: to, via: via));
+      if (down) return null;
+      return PlaceRoute(via == null ? 2400 : 3300, [
+        RouteSeg('car', [from, ?via, to]),
+      ]);
+    }
+
+    Future<void> pump(WidgetTester tester, List<MyPlace> list) async {
+      SharedPreferences.setMockInitialValues({});
+      appLang.value = 'ko';
+      asked = [];
+      opened = null;
+      down = false;
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => opened = await Navigator.push<PlaceHit>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PlacesMapScreen(
+                    data: MyPlaces(
+                      list: list,
+                      mode: PlaceMode.car,
+                      minutes: 30,
+                    ),
+                    clubs: [far, mid, near],
+                    spots: [spot],
+                    pickOnMap: (_) async => null,
+                    loadRoute: route,
+                    map: (s, f) {
+                      scene = s;
+                      pick = f;
+                      return const SizedBox.expand();
+                    },
+                  ),
+                ),
+              ),
+              child: const Text('열기'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+    }
+
+    const home = MyPlace(name: '집', addr: '수원역', at: suwon);
+    const work = MyPlace(name: '회사', addr: '강남역', at: gangnam);
+    String now(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('pl_now'))).data!;
+
+    testWidgets('핀을 누르면 들러 가는 길로, 다시 누르면 바로 가는 길로', (tester) async {
+      await pump(tester, [home, work]);
+      expect(now(tester), startsWith('바로 가면 40분'));
+      expect(scene.pins.map((p) => p.id), containsAll(['near', 'mid']));
+      expect(scene.ends.map((p) => p.name), ['집', '회사']);
+      expect(scene.route!.segs.single.path.length, 2);
+
+      pick('mid');
+      await tester.pumpAndSettle();
+      expect(now(tester), '팀 mid에 들르면 55분, 15분 더');
+      expect(scene.chosen, 'mid');
+      expect(scene.route!.segs.single.path[1], (lat: 37.38, lng: 127.012));
+      expect(find.text('15분 더'), findsOneWidget); // 카드도 실제 시간
+
+      pick('near');
+      await tester.pumpAndSettle();
+      expect(scene.chosen, 'near');
+      pick('near');
+      await tester.pumpAndSettle();
+      expect(scene.chosen, isNull);
+      expect(now(tester), startsWith('바로 가면 40분'));
+
+      // 출발과 도착을 바꾼다
+      await tester.tap(find.byKey(const ValueKey('pl_swap')));
+      await tester.pumpAndSettle();
+      expect((asked.last.from, asked.last.to), (gangnam, suwon));
+    });
+
+    testWidgets('경로를 못 받으면 직선 어림이라고 밝힌다', (tester) async {
+      await pump(tester, [home, work]);
+      down = true;
+      pick('mid');
+      await tester.pumpAndSettle();
+      expect(scene.route!.straight, isTrue);
+      expect(now(tester), contains('약 '));
+      expect(find.text(t('pl_straight')), findsOneWidget);
+    });
+
+    testWidgets('한 곳이면 주변: 고르기 전에는 길이 없고, 팀 보기는 그 팀을 돌려준다', (tester) async {
+      await pump(tester, [work]);
+      expect(asked, isEmpty);
+      expect(scene.route, isNull);
+      expect(find.byKey(const ValueKey('pl_swap')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('pl_row_near')));
+      await tester.pumpAndSettle();
+      expect(now(tester), '팀 near까지 40분');
+      await tester.tap(find.byKey(const ValueKey('pl_see_near')));
+      await tester.pumpAndSettle();
+      expect(opened?.club, near);
+      expect((await MyPlaces.load()).list, isEmpty); // 바꾼 것이 없으면 쓰지 않는다
+    });
+
+    testWidgets('담은 곳이 없으면 장소 시트부터, 그냥 닫으면 지도로 돌아간다', (tester) async {
+      await pump(tester, []);
+      expect(find.byKey(const ValueKey('pl_name')), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.text('열기'), findsOneWidget);
+    });
+
+    testWidgets('작은 화면 · 큰 글자에서도 넘치지 않는다', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pump(tester, [home, work]);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 }

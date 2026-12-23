@@ -42,13 +42,12 @@ import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
-import 'places_sheet.dart';
+import 'places_map_screen.dart';
 import 'anchigi_screen.dart';
 import 'club_form_screen.dart';
 import 'lunchbox_screen.dart';
 import 'profile_screen.dart';
 import 'share_image_screen.dart';
-import '../widgets/app_sheet.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/warm_avatar.dart';
 import '../widgets/center_popup.dart' show lunchboxFabKey, profileFabKey;
@@ -2511,16 +2510,14 @@ class _MapScreenState extends State<MapScreen> {
     _setTopPanel(null);
     final data = await MyPlaces.load();
     if (!mounted) return;
-    final hit = await showAppSheet<PlaceHit>(
+    final hit = await Navigator.push<PlaceHit>(
       context,
-      background: Colors.white,
-      child: Builder(
-        builder: (sheet) => PlacesSheet(
+      MaterialPageRoute(
+        builder: (_) => PlacesMapScreen(
           data: data,
           clubs: _clubs,
           spots: _spots,
-          onOpen: (h) => Navigator.pop(sheet, h),
-          pickOnMap: () => _pickPlaceOnMap(sheet),
+          pickOnMap: _pickPlaceOnMap,
         ),
       ),
     );

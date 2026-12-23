@@ -1,9 +1,9 @@
 // my_places.dart — 내 장소(집·회사 등)에서 갈 수 있는 팀·픽업 찾기의 계산과 기기 저장.
-// 화면은 screens/places_sheet.dart. 웹 js/places.js 와 같은 식·같은 값이라 함께 고친다
+// 화면은 screens/places_map_screen.dart. 웹 js/places.js 와 같은 식·같은 값이라 함께 고친다
 // (test/my_places_test.dart 와 웹 tests/places.test.js 가 같은 표로 검사한다).
 //
-// 경로 API 없이 직선거리로 어림한다: 분 = 준비 + 직선거리 × 우회(1.3) ÷ 속도.
-// 강·산은 모르므로 화면엔 늘 '약 N분'으로 쓰고, 정확한 시간은 카카오맵 길찾기로 넘긴다.
+// 후보는 직선거리로 어림한다: 분 = 준비 + 직선거리 × 우회(1.3) ÷ 속도.
+// 고른 한 곳의 실제 경로와 시간은 place_route.dart 가 서버에서 받는다.
 // 근거는 웹 저장소 docs/places.md.
 import 'dart:convert';
 import 'dart:math' as math;
@@ -208,16 +208,23 @@ bool _playsOn(String when, String? day) {
 }
 
 /// 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다.
+/// [to] 가 있으면 [hit] 를 들러 간다. 대중교통은 경유지를 못 받아 들를 곳까지만 연다.
 Uri placeRouteUrl(
   LatLng from,
-  PlaceHit to,
+  PlaceHit hit,
   PlaceMode mode, {
   required String fromLabel,
+  required String toLabel,
+  LatLng? to,
 }) {
   String point(String name, LatLng p) =>
       '${Uri.encodeComponent(name.replaceAll(RegExp('[,/]'), ' '))},${p.lat},${p.lng}';
   return Uri.parse(
-    'https://map.kakao.com/link/by/${mode.kakao}/'
-    '${point(fromLabel, from)}/${point(to.name, to.at)}',
+    [
+      'https://map.kakao.com/link/by/${mode.kakao}',
+      point(fromLabel, from),
+      point(hit.name, hit.at),
+      if (to != null && mode != PlaceMode.transit) point(toLabel, to),
+    ].join('/'),
   );
 }
