@@ -12,6 +12,7 @@ import '../services/i18n.dart';
 import '../services/near_alert.dart';
 import '../theme.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/form_parts.dart' show FormSubmitSpinner;
 
 Future<void> showNearAlertSheet(
   BuildContext context, {
@@ -165,7 +166,10 @@ class _NearAlertSheetState extends State<NearAlertSheet>
     ],
     ElevatedButton(
       onPressed: _busy ? null : _turnOn,
-      child: Text(t('na_agree')),
+      // 첫 위치를 잡느라 몇 초 걸린다
+      child: _busy
+          ? const FormSubmitSpinner(color: NurungjiColors.brown)
+          : Text(t('na_agree')),
     ),
     const SizedBox(height: 4),
     TextButton(
