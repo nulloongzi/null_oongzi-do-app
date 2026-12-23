@@ -2,6 +2,7 @@
 # 앱을 켜고 고르기 전 · 카드 누른 뒤 · 자가용으로 바꾼 뒤 화면을 찍는다
 mkdir -p out
 adb install -r "$APK_PATH"
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell monkey -p com.nulloongzi.nulloongzido -c android.intent.category.LAUNCHER 1 || true
 sleep 60
