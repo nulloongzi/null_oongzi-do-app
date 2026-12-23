@@ -20,6 +20,7 @@ class NurungjiColors {
   static const chipBg = Color(0xFFF0ECE2); // --chip-bg
   static const chipFg = Color(0xFF6D6258); // --chip-fg
   static const teal = Color(0xFF13A89E); // --pickup-teal
+  static const route = Color(0xFF5B4BC4); // --route-color
   static const handle = Color(0xFFD8CFC6); // --handle-color
   static const glass = Color(0xD9FFFFFF); // --glass-bg
   static const glassCream = Color(0xD9FFF8E1); // --glass-bg-darker
