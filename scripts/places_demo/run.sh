@@ -9,6 +9,8 @@ sleep 60
 adb exec-out screencap -p > out/1.png
 adb shell input tap 300 2040; sleep 20
 adb exec-out screencap -p > out/2.png
-adb shell input tap 940 1725; sleep 15
+adb shell input tap 996 212; sleep 8
 adb exec-out screencap -p > out/3.png
+adb shell input tap 400 885; sleep 20
+adb exec-out screencap -p > out/4.png
 adb logcat -d | grep -E "flutter|FATAL|places map|DEMO" | tail -80 > out/log.txt

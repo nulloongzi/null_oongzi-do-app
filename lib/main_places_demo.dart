@@ -43,7 +43,7 @@ Future<void> main() async {
       home: PlacesMapScreen(
         data: MyPlaces(
           list: const [
-            MyPlace(name: '집', addr: '', at: (lat: 37.2659, lng: 127.0001)),
+            MyPlace(name: '집', addr: '수원역', at: (lat: 37.2659, lng: 127.0001)),
             MyPlace(name: '회사', addr: '', at: (lat: 37.4979, lng: 127.0276)),
           ],
         ),
@@ -52,9 +52,13 @@ Future<void> main() async {
           _c('b', '예시 용인팀', '경기 용인시', 37.31, 127.10),
           _c('c', '예시 성남팀', '경기 성남시', 37.42, 127.13),
           _c('d', '예시 과천팀', '경기 과천시', 37.43, 127.0),
+          _c('e', '예시 안양팀', '경기 안양시', 37.40, 126.95),
+          _c('f', '예시 평촌팀', '경기 안양시', 37.39, 126.96),
+          _c('g', '예시 인덕원팀', '경기 안양시', 37.405, 126.975),
+          _c('h', '예시 의왕팀', '경기 의왕시', 37.38, 126.965),
         ],
         spots: const [],
-        pickOnMap: (_) async => null,
+        center: (lat: 37.4, lng: 127.05),
         loadRoute: (a, b, m, {via}) async => via == null
             ? const PlaceRoute(3720, [
                 RouteSeg('walk', [_a, _b]),
