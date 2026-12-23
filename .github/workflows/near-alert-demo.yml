@@ -31,7 +31,7 @@ jobs:
 
       # 찍는 스크립트만 고쳤을 때는 앱을 다시 빌드하지 않는다
       - id: apk
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: build/app/outputs/flutter-apk/app-debug.apk
           key: near-alert-apk-${{ hashFiles('lib/**', 'android/**', 'assets/**', 'pubspec.lock', '.github/workflows/near-alert-demo.yml') }}
@@ -54,6 +54,13 @@ jobs:
       - name: Build APK (머무는 시간 1분)
         if: steps.apk.outputs.cache-hit != 'true'
         run: flutter build apk --debug --target-platform android-x64 --dart-define=NEAR_DWELL_MIN=1
+
+      # 뒤 단계가 실패해도 남게 바로 저장한다
+      - uses: actions/cache/save@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
 
       - name: Enable KVM
         run: |
