@@ -4,7 +4,8 @@
 // 라운드를 하나씩 뽑으면 뒤 라운드에서 앞 라운드의 치우침을 되돌릴 수 없다.
 // 그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며 사람을
 // 맞바꿔 고르게 만든다(한 경기 안에서, 또는 두 경기에 걸쳐서).
-// 출전 수가 고르지 않으면 처음부터 다시 해서 가장 나은 것을 고른다.
+// 출전 수가 고르지 않거나 내리 쉬는 사람이 있으면 처음부터 다시 해서 가장 나은 것을
+// 고른다.
 //  · 바꾸는 건 사람뿐이다 — 포메이션 · 자리 · 팀 이름은 뽑힌 그대로 둔다.
 //  · A · B · C 는 코어가 섞이면 안 되므로 맞바꾸지 않고, 여러 벌 중에서 고르기만 한다.
 import 'dart:math';
@@ -53,12 +54,13 @@ List<RoundResult>? planDayIsolate(SolveRequest req) {
     if (rounds.isEmpty) return best;
     final board = _DayBoard(req, rounds);
     final cost = board.improve();
-    if (cost < bestCost) {
+    // 출전 수가 고르고 내리 쉬는 사람이 없으면 거기서 끝. 아니면 처음부터 다시.
+    final good = board.fair && !board.restsTwice;
+    if (good || cost < bestCost) {
       bestCost = cost;
       best = board.result();
     }
-    // 출전 수가 고르게 나왔으면 거기서 끝. 아니면 처음부터 다시.
-    if (board.fair) break;
+    if (good) break;
   }
   return best;
 }
@@ -565,6 +567,20 @@ class _DayBoard {
         if (_men[w].on.any((x) => x != _On.away)) n[w],
     ];
     return gap.reduce(max) - gap.reduce(min) <= 1.5;
+  }
+
+  /// 두 경기 내리 쉬는 사람이 남았는가. 드물게(쉰 번에 한 번쯤) 한 명이 남은 채로 끝난다.
+  bool get restsTwice {
+    final run = [for (final m in _men) m.streak];
+    for (final (k, (who, bench)) in _best.indexed) {
+      for (var w = 0; w < run.length; w++) {
+        if (_men[w].on[k] == _On.away || who.contains(w)) run[w] = 0;
+      }
+      for (final w in bench) {
+        if (++run[w] > 1) return true;
+      }
+    }
+    return false;
   }
 
   /// 가장 좋았던 자리를 되쓴 라운드들.
