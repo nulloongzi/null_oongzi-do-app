@@ -37,7 +37,7 @@ cleanup() {
 trap cleanup EXIT
 
 # 심사 영상에 남길 순간(녹화를 시작하고 몇 초째인지). cut.sh 가 이 둘레만 이어 붙인다
-mark() { echo "$1 $(awk "BEGIN{print $(date +%s.%N)-$REC_AT}")" >> "$OUT/marks.txt"; }
+mark() { echo "$1 $(awk "BEGIN{print $(date +%s.%N)-$REC_AT}") ${2:-}" >> "$OUT/marks.txt"; }
 record() { adb shell screenrecord --size 720x1600 --bit-rate 6000000 "/sdcard/$1.mp4" & REC=$!; REC_AT=$(date +%s.%N); sleep 1; }
 stop_record() { adb shell pkill -INT screenrecord || true; wait "$REC" || true; sleep 1; adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 
@@ -57,7 +57,7 @@ log "켜기: 안내 → 권한 → 켜짐"
 record a
 tap 40 "🍚 Room for one more?*"; mark a
 sleep 1
-tap 20 "Get alerts"; mark a
+tap 20 "Get alerts"; mark a 6 # 안내 문구를 읽을 시간
 sleep 6
 shot 2-disclosure
 tap 20 "Agree and turn on"; mark a
@@ -126,7 +126,7 @@ sleep 2
 adb shell cmd statusbar expand-notifications
 sleep 3
 shot 5-notice
-tap 20 "There's volleyball near here"; mark b
+tap 20 "There's volleyball near here"; mark b 1
 sleep 14
 mark b
 shot 6-opened

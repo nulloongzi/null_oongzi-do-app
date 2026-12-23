@@ -6,15 +6,22 @@ cd "$1"
 python3 - <<'PY'
 import subprocess
 
-BEFORE, AFTER, LIMIT = 2.0, 3.0, 27.0  # 끝 장면을 2초 더 보여 주므로 합쳐 29초
+BEFORE, AFTER, LIMIT = 1.5, 2.5, 27.0  # 끝 장면을 2초 더 보여 주므로 합쳐 29초
 parts = []
 for line in open("marks.txt"):
-    name, at = line.split()
-    start, end = max(0.0, float(at) - BEFORE), float(at) + AFTER
+    name, at, *stay = line.split()  # 셋째 칸: 오래 보여 줄 장면의 초
+    start, end = max(0.0, float(at) - BEFORE), float(at) + float(stay[0] if stay else AFTER)
     if parts and parts[-1][0] == name and start <= parts[-1][2]:
         parts[-1][2] = end
     else:
         parts.append([name, start, end])
+# 에뮬레이터가 느리면 녹화가 먼저 끊겨 '켜져 있어요' 장면이 빠진다
+length = float(subprocess.run(
+    ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "a.mp4"],
+    check=True, capture_output=True, text=True).stdout)
+last = max(e for n, s, e in parts if n == "a") - AFTER
+if length < last:
+    raise SystemExit(f"a.mp4 가 {length:.0f}초에서 끊겼습니다({last:.0f}초까지 필요). 다시 찍으세요")
 total = sum(e - s for _, s, e in parts)
 rate = max(1.0, total / LIMIT)
 used = {n: sum(p[0] == n for p in parts) for n in "ab"}
