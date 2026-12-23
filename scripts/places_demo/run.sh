@@ -6,8 +6,8 @@ adb logcat -c
 adb shell monkey -p com.nulloongzi.nulloongzido -c android.intent.category.LAUNCHER 1 || true
 sleep 60
 adb exec-out screencap -p > out/1.png
-adb shell input tap 300 2080; sleep 20
+adb shell input tap 300 2040; sleep 20
 adb exec-out screencap -p > out/2.png
-adb shell input tap 980 1640; sleep 15
+adb shell input tap 940 1725; sleep 15
 adb exec-out screencap -p > out/3.png
 adb logcat -d | grep -E "flutter|FATAL|places map|DEMO" | tail -80 > out/log.txt
