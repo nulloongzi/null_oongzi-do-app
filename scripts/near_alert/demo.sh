@@ -86,14 +86,6 @@ sleep 12
 shot 6-opened
 stop_record b
 
-log "30초로 자르기"
-# 기다리는 동안은 자른다: 켜기 전체 + 알림이 오기 3초 전부터
-CUT=$(( ARRIVED > 3 ? ARRIVED - 3 : 0 ))
-ffmpeg -v error -y -i "$OUT/a.mp4" -ss "$CUT" -i "$OUT/b.mp4" -filter_complex \
-  "[0:v]fps=30,setpts=PTS-STARTPTS[a];[1:v]fps=30,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1[v]" \
-  -map "[v]" -c:v libx264 -pix_fmt yuv420p "$OUT/joined.mp4"
-LEN=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/joined.mp4")
-RATE=$(python3 -c "print(max(1, $LEN / 29))")
-ffmpeg -v error -y -i "$OUT/joined.mp4" -vf "setpts=PTS/$RATE" -r 30 -c:v libx264 -crf 23 -pix_fmt yuv420p "$OUT/near-alert-demo.mp4"
-echo "영상 ${LEN}초 → 속도 ${RATE}배"
+# 자르기는 cut.sh 가 한다: 켜는 장면 전체 + 알림이 오기 3초 전부터
+echo $(( ARRIVED > 3 ? ARRIVED - 3 : 0 )) > "$OUT/cut.txt"
 log "확인 끝"

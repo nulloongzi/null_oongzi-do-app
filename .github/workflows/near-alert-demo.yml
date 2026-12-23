@@ -1,7 +1,7 @@
 name: Near alert demo (emulator)
 
 # 새 동네 알림이 앱을 닫은 상태에서 실제로 오는지 에뮬레이터로 확인하고, 구글 심사에 낼
-# 30초 영상을 찍는다. 결과(영상·화면)는 아티팩트와 near-alert-demo 브랜치에 올라간다.
+# 영상을 찍는다(scripts/near_alert/cut.sh 로 30초로 자른다). 결과(영상·화면)는 아티팩트와 near-alert-demo 브랜치에 올라간다.
 # 구역 감지는 Play 서비스가 하므로 google_apis 이미지가 필요하다.
 
 on:
@@ -29,23 +29,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 찍는 스크립트만 고쳤을 때는 앱을 다시 빌드하지 않는다
+      - id: apk
+        uses: actions/cache@v4
+        with:
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          key: near-alert-apk-${{ hashFiles('lib/**', 'android/**', 'assets/**', 'pubspec.lock', '.github/workflows/near-alert-demo.yml') }}
+
       - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: "17"
 
       - uses: subosito/flutter-action@v2
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           channel: stable
           flutter-version: 3.47.9 # 다른 워크플로와 같은 버전
 
       - run: flutter pub get
+        if: steps.apk.outputs.cache-hit != 'true'
 
       - name: Build APK (머무는 시간 1분)
+        if: steps.apk.outputs.cache-hit != 'true'
         run: flutter build apk --debug --target-platform android-x64 --dart-define=NEAR_DWELL_MIN=1
-
-      - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Enable KVM
         run: |
@@ -84,7 +92,7 @@ jobs:
           cd near-alert-demo || exit 0
           # 공개 저장소라 전체 로그는 올리지 않는다(아티팩트에만)
           grep -E "Geofenc|NearAlert|FATAL|AndroidRuntime" logcat.txt | tail -200 > geofence.txt || true
-          rm -f a.mp4 b.mp4 joined.mp4 .geo logcat.txt
+          rm -f .geo logcat.txt
           git init -q -b near-alert-demo
           git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
