@@ -1,0 +1,223 @@
+// my_places.dart — 내 장소(집·회사 등)에서 갈 수 있는 팀·픽업 찾기의 계산과 기기 저장.
+// 화면은 screens/places_sheet.dart. 웹 js/places.js 와 같은 식·같은 값이라 함께 고친다
+// (test/my_places_test.dart 와 웹 tests/places.test.js 가 같은 표로 검사한다).
+//
+// 경로 API 없이 직선거리로 어림한다: 분 = 준비 + 직선거리 × 우회(1.3) ÷ 속도.
+// 강·산은 모르므로 화면엔 늘 '약 N분'으로 쓰고, 정확한 시간은 카카오맵 길찾기로 넘긴다.
+// 근거는 웹 저장소 docs/places.md.
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/club.dart';
+import '../models/pickup_spot.dart';
+
+const _key = 'nulloong_places';
+const _detour = 1.3;
+const _carNearKm = 10.0; // 길 10km 뒤로는 빠른 길을 탄다고 본다
+
+enum PlaceMode {
+  walk('🚶', prep: 0, kmh: 4.5, kakao: 'walk'),
+  bike('🚲', prep: 3, kmh: 12, kakao: 'bicycle'),
+  pm('🛴', prep: 3, kmh: 14, kakao: 'bicycle'), // 카카오맵에 킥보드 길찾기가 없다
+  transit('🚇', prep: 15, kmh: 24, kakao: 'traffic'),
+  car('🚗', prep: 7, kmh: 22, farKmh: 40, kakao: 'car');
+
+  final String icon;
+  final double prep; // 준비(분): 주차·대기·걸어가기
+  final double kmh;
+  final double? farKmh;
+  final String kakao;
+  const PlaceMode(
+    this.icon, {
+    required this.prep,
+    required this.kmh,
+    this.farKmh,
+    required this.kakao,
+  });
+}
+
+const kPlaceTimes = [15, 30, 45, 60, 90];
+const kPlacesMax = 5;
+
+typedef LatLng = ({double lat, double lng});
+
+class MyPlace {
+  final String name;
+  final String addr;
+  final LatLng at;
+  const MyPlace({required this.name, required this.addr, required this.at});
+
+  static MyPlace? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final (name, lat, lng) = (j['name'], j['lat'], j['lng']);
+    if (name is! String || name.isEmpty || lat is! num || lng is! num) {
+      return null;
+    }
+    final addr = j['addr'];
+    return MyPlace(
+      name: name,
+      addr: addr is String ? addr : '',
+      at: (lat: lat.toDouble(), lng: lng.toDouble()),
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'name': name,
+    'addr': addr,
+    'lat': at.lat,
+    'lng': at.lng,
+  };
+}
+
+/// 기기에 두는 것: 장소와 마지막으로 고른 조건. 서버로 보내지 않는다.
+class MyPlaces {
+  final List<MyPlace> list;
+  PlaceMode mode;
+  int minutes;
+  MyPlaces({
+    List<MyPlace>? list,
+    this.mode = PlaceMode.transit,
+    this.minutes = 60,
+  }) : list = list ?? [];
+
+  static Future<MyPlaces> load() async {
+    Object? d;
+    try {
+      final p = await SharedPreferences.getInstance();
+      d = jsonDecode(p.getString(_key) ?? 'null');
+    } catch (_) {
+      // 깨진 값은 처음부터
+    }
+    if (d is! Map) return MyPlaces();
+    final list = d['list'];
+    return MyPlaces(
+      list: (list is List ? list : const [])
+          .map(MyPlace.fromJson)
+          .nonNulls
+          .take(kPlacesMax)
+          .toList(),
+      mode: PlaceMode.values.asNameMap()[d['mode']] ?? PlaceMode.transit,
+      minutes: kPlaceTimes.contains(d['minutes']) ? d['minutes'] as int : 60,
+    );
+  }
+
+  Future<bool> save() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return await p.setString(
+        _key,
+        jsonEncode({'list': list, 'mode': mode.name, 'minutes': minutes}),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// 찾은 곳 하나. [club] 과 [spot] 중 하나만 있다.
+class PlaceHit {
+  final Club? club;
+  final PickupSpot? spot;
+  final LatLng at;
+  final int minutes; // 가는 길이면 들렀다 가느라 더 걸리는 시간
+  const PlaceHit({
+    this.club,
+    this.spot,
+    required this.at,
+    required this.minutes,
+  });
+
+  String get id => club?.id ?? spot!.id;
+  String get name => club?.name ?? spot!.title;
+  String? get address => club != null ? club!.address : spot!.address;
+  String get when => club != null ? club!.schedule ?? '' : _spotWhen(spot!);
+}
+
+String _spotWhen(PickupSpot s) =>
+    (s.schedule ?? '').isNotEmpty ? s.schedule! : s.scheduleText ?? '';
+
+double placeKm(LatLng a, LatLng b) {
+  const r = math.pi / 180;
+  final h =
+      math.pow(math.sin((b.lat - a.lat) * r / 2), 2) +
+      math.cos(a.lat * r) *
+          math.cos(b.lat * r) *
+          math.pow(math.sin((b.lng - a.lng) * r / 2), 2);
+  return 12742 * math.asin(math.sqrt(h));
+}
+
+double placeMinutes(LatLng a, LatLng b, PlaceMode m) {
+  final road = placeKm(a, b) * _detour;
+  final near = m.farKmh == null ? road : math.min(road, _carNearKm);
+  return m.prep + near / m.kmh * 60 + (road - near) / (m.farKmh ?? m.kmh) * 60;
+}
+
+// 요일 규칙은 지도 필터(club_filter.dart)와 같다: 글자에 그 요일이 있거나 '매일'
+bool _playsOn(String when, String? day) {
+  if (day == null) return true;
+  final text = when.replaceAll('요일', '');
+  return text.contains('매일') || text.contains(day);
+}
+
+/// 가까운 순. 시간 안에 없으면 within=false 와 함께 가장 가까운 3곳.
+({List<PlaceHit> items, bool within}) findFromPlace(
+  List<Club> clubs,
+  List<PickupSpot> spots, {
+  required LatLng from,
+  LatLng? to, // 있으면 '가는 길'
+  required PlaceMode mode,
+  required int minutes,
+  String? day,
+}) {
+  final direct = to == null ? 0.0 : placeMinutes(from, to, mode);
+  int cost(LatLng at) {
+    var min = placeMinutes(from, at, mode);
+    if (to != null) min += placeMinutes(at, to, mode) - direct;
+    return math.max(1, min.round());
+  }
+
+  final all = <PlaceHit>[
+    for (final c in clubs)
+      if ((c.lat, c.lng) case (
+        final lat?,
+        final lng?,
+      ) when _playsOn(c.schedule ?? '', day))
+        PlaceHit(
+          club: c,
+          at: (lat: lat, lng: lng),
+          minutes: cost((lat: lat, lng: lng)),
+        ),
+    for (final s in spots)
+      if ((s.lat, s.lng) case (
+        final lat?,
+        final lng?,
+      ) when _playsOn(_spotWhen(s), day))
+        PlaceHit(
+          spot: s,
+          at: (lat: lat, lng: lng),
+          minutes: cost((lat: lat, lng: lng)),
+        ),
+  ]..sort((a, b) => a.minutes.compareTo(b.minutes));
+  final hit = all.where((x) => x.minutes <= minutes).toList();
+  return (
+    items: hit.isEmpty ? all.take(3).toList() : hit,
+    within: hit.isNotEmpty,
+  );
+}
+
+/// 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다.
+Uri placeRouteUrl(
+  LatLng from,
+  PlaceHit to,
+  PlaceMode mode, {
+  required String fromLabel,
+}) {
+  String point(String name, LatLng p) =>
+      '${Uri.encodeComponent(name.replaceAll(RegExp('[,/]'), ' '))},${p.lat},${p.lng}';
+  return Uri.parse(
+    'https://map.kakao.com/link/by/${mode.kakao}/'
+    '${point(fromLabel, from)}/${point(to.name, to.at)}',
+  );
+}

@@ -34,6 +34,7 @@ import '../services/urgent.dart';
 import '../services/urgent_service.dart';
 import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
+import '../services/my_places.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
 import 'support_sheet.dart';
@@ -41,11 +42,13 @@ import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
+import 'places_sheet.dart';
 import 'anchigi_screen.dart';
 import 'club_form_screen.dart';
 import 'lunchbox_screen.dart';
 import 'profile_screen.dart';
 import 'share_image_screen.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/warm_avatar.dart';
 import '../widgets/center_popup.dart' show lunchboxFabKey, profileFabKey;
@@ -54,7 +57,7 @@ import '../widgets/glass_surface.dart';
 import '../widgets/reel_card.dart';
 import '../widgets/map_detail_panel.dart';
 import '../widgets/map_marker_layers.dart';
-import '../widgets/map_picker.dart' show mapPickerDemoConfirm;
+import '../widgets/map_picker.dart' show MapPickerScreen, mapPickerDemoConfirm;
 import '../widgets/pickup_list_sheet.dart';
 import '../widgets/recruit_sheet.dart';
 import '../widgets/room_sheet.dart';
@@ -2472,6 +2475,16 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('open_places'),
+              onPressed: _openPlaces,
+              style: style,
+              child: Text(t('pl_open'), maxLines: 1),
+            ),
+          ),
         ],
       ),
     );
@@ -2491,6 +2504,49 @@ class _MapScreenState extends State<MapScreen> {
           ),
       ],
     );
+  }
+
+  // ── 내 장소에서 찾기 ──
+  Future<void> _openPlaces() async {
+    _setTopPanel(null);
+    final data = await MyPlaces.load();
+    if (!mounted) return;
+    final hit = await showAppSheet<PlaceHit>(
+      context,
+      background: Colors.white,
+      child: Builder(
+        builder: (sheet) => PlacesSheet(
+          data: data,
+          clubs: _clubs,
+          spots: _spots,
+          onOpen: (h) => Navigator.pop(sheet, h),
+          pickOnMap: () => _pickPlaceOnMap(sheet),
+        ),
+      ),
+    );
+    if (hit == null || !mounted) return;
+    if (hit.club case final c?) {
+      _onTab('clubs');
+      await _focusAndShowClub(c);
+    } else {
+      _onTab('pickup');
+      await _focusAndShowSpot(hit.spot!);
+    }
+  }
+
+  // 지금 보고 있던 지도 자리에서 시작한다
+  Future<LatLng?> _pickPlaceOnMap(BuildContext context) async {
+    final cam = await _controller?.getCameraPosition();
+    if (!context.mounted) return null;
+    final at = await Navigator.push<(double, double)>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initial: cam?.target ?? const NLatLng(37.5559, 127.0838),
+        ),
+      ),
+    );
+    return at == null ? null : (lat: at.$1, lng: at.$2);
   }
 
   Future<void> _openGuide(Guide g) async {
