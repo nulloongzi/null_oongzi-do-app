@@ -112,6 +112,7 @@ object NearAlert {
         }
         val json = call.arguments as String
         val config = Config(JSONObject(json))
+        makeChannel(c, config)
         locate(c) { here ->
             if (here != null) {
                 addSeen(c, config.places.filter { it.metersFrom(here.latitude, here.longitude) <= config.radius }.map { it.key })
@@ -129,6 +130,13 @@ object NearAlert {
         val p = prefs(c)
         val same = p.getString("config", null) == json
         p.edit().putString("config", json).apply()
+        makeChannel(c, Config(JSONObject(json)))
+        // 휴대폰 설정에서 알림을 껐으면 위치도 보지 않는다. 다시 켜고 앱을 열면 새로 건다.
+        if (!canNotify(c)) {
+            p.edit().putBoolean("stale", true).apply()
+            LocationServices.getGeofencingClient(c).removeGeofences(geofenceIntent(c))
+            return
+        }
         val old = System.currentTimeMillis() - p.getLong("registeredAt", 0) > 7 * DAY_MS
         if (!same || old || p.getBoolean("stale", true)) register(c, null) {}
     }
@@ -264,11 +272,6 @@ object NearAlert {
     @SuppressLint("MissingPermission")
     private fun show(c: Context, config: Config, near: List<Place>) {
         val texts = config.texts
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            c.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, texts.getString("channel"), NotificationManager.IMPORTANCE_DEFAULT),
-            )
-        }
         val first = near.first()
         val body = if (near.size == 1) {
             texts.getString("one").replace("{name}", first.name)
@@ -304,7 +307,20 @@ object NearAlert {
         NotificationManagerCompat.from(c).notify(NOTICE_ID, notice)
     }
 
-    private fun canNotify(c: Context) = NotificationManagerCompat.from(c).areNotificationsEnabled()
+    // 휴대폰 설정의 알림 목록에 '새 동네 알림'이 따로 보이게 켤 때 미리 만든다.
+    private fun makeChannel(c: Context, config: Config) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        c.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, config.texts.getString("channel"), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+    }
+
+    // 앱 알림 전체나 '새 동네 알림'만 꺼도 막힌 것이다.
+    private fun canNotify(c: Context): Boolean {
+        val m = NotificationManagerCompat.from(c)
+        return m.areNotificationsEnabled() &&
+            m.getNotificationChannelCompat(CHANNEL)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
+    }
 
     // 구역 감지는 '정확한 위치'와 '항상 허용'이 둘 다 있어야 된다.
     private fun hasLocation(c: Context): Boolean {

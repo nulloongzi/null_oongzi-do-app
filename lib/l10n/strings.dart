@@ -1975,6 +1975,17 @@ const Map<String, Map<String, String>> kStrings = {
   'na_agree': {'ko': '동의하고 켜기', 'en': 'Agree and turn on'},
   'na_later': {'ko': '나중에', 'en': 'Not now'},
   'na_turn_off': {'ko': '알림 끄기', 'en': 'Turn off'},
+  'na_row_off': {
+    'ko': '새 동네에 가면 근처 배구팀을 알려 드려요',
+    'en': "Hear about teams when you're somewhere new",
+  },
+  'na_row_get': {'ko': '알림 받기', 'en': 'Get alerts'},
+  'na_row_on': {'ko': '새 동네 알림이 켜져 있어요', 'en': 'New area alerts are on'},
+  'na_row_blocked': {
+    'ko': '새 동네 알림이 휴대폰 설정에서 막혀 있어요',
+    'en': 'New area alerts are blocked in phone settings',
+  },
+  'na_row_fix': {'ko': '알림 켜기', 'en': 'Turn on'},
   'na_on': {'ko': '켜져 있어요', 'en': 'Alerts are on'},
   'na_blocked': {
     'ko': "휴대폰 설정에서 위치를 '항상 허용'과 '정확한 위치'로, 알림을 '허용'으로 바꾸면 알려 드릴 수 있어요.",

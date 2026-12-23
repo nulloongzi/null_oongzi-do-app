@@ -96,7 +96,10 @@ class NearAlertService {
       }
       // '대략적인 위치'만 허용해도 위 셋은 통과한다. 구역 감지는 정확한 위치가 있어야 된다.
       final m = await channel.invokeMapMethod<String, bool>('state');
-      if (m?['location'] != true) return NearAlertResult.denied;
+      // 알림도 앱 전체는 허용이지만 '새 동네 알림'만 꺼 두었을 수 있다.
+      if (m?['location'] != true || m?['notify'] != true) {
+        return NearAlertResult.denied;
+      }
       final ok = await channel.invokeMethod<bool>(
         'enable',
         nearAlertConfig(clubs, spots),

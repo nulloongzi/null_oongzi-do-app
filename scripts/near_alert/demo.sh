@@ -55,7 +55,9 @@ shot 1-map
 
 log "켜기: 안내 → 권한 → 켜짐"
 record a
-tap 40 "New area alerts"; mark a
+tap 40 "🍚 Room for one more?*"; mark a
+sleep 1
+tap 20 "Get alerts"; mark a
 sleep 6
 shot 2-disclosure
 tap 20 "Agree and turn on"; mark a

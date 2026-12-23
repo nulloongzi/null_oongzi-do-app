@@ -29,7 +29,9 @@ while time.time() < end:
             texts.append(label)
             # 첫 줄이 딱 같을 때만. 일부만 보면 안내 문장 속 'Allow all the time' 을 누른다.
             # Flutter 버튼은 설명 다음 줄에 이모지가 붙는다.
-            if html.unescape(label).split("\n")[0] in words:
+            # 숫자가 붙는 글자는 '앞부분*' 으로 찾는다.
+            first = html.unescape(label).split("\n")[0]
+            if any(first.startswith(w[:-1]) if w.endswith("*") else first == w for w in words):
                 found.append((attr["bounds"], label))
     if found:
         bounds, label = found[0]

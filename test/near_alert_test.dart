@@ -12,6 +12,7 @@ import 'package:nulloongzido/services/deep_link_service.dart';
 import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/services/near_alert.dart';
 import 'package:nulloongzido/theme.dart';
+import 'package:nulloongzido/widgets/near_alert_row.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 final clubs = [
@@ -26,6 +27,7 @@ void main() {
   late List<MethodCall> calls;
   late bool on;
   late bool location;
+  late bool notify;
   late bool enableOk;
   late List<Permission> asked;
   late Set<Permission> denied;
@@ -36,6 +38,7 @@ void main() {
     calls = [];
     on = false;
     location = true;
+    notify = true;
     enableOk = true;
     asked = [];
     denied = {};
@@ -50,7 +53,7 @@ void main() {
           calls.add(call);
           switch (call.method) {
             case 'state':
-              return {'on': on, 'location': location, 'notify': true};
+              return {'on': on, 'location': location, 'notify': notify};
             case 'enable':
               return on = enableOk;
             case 'disable':
@@ -124,6 +127,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.map((c) => c.method), isNot(contains('enable')));
     expect(find.text(t('na_blocked')), findsOneWidget);
+  });
+
+  testWidgets("'새 동네 알림'만 꺼 두었으면 켜지 않는다", (tester) async {
+    notify = false;
+    await open(tester);
+    await tester.tap(find.text(t('na_agree')));
+    await tester.pumpAndSettle();
+    expect(calls.map((c) => c.method), isNot(contains('enable')));
+    expect(find.text(t('na_blocked')), findsOneWidget);
+  });
+
+  group('자리 창의 한 줄', () {
+    late int opened;
+    late int synced;
+
+    Future<void> openRow(WidgetTester tester) async {
+      opened = synced = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: NearAlertRow(
+              service: service,
+              onOpen: () => opened++,
+              onSync: () => synced++,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('꺼져 있으면 권한을 묻지 않고 안내로 보낸다', (tester) async {
+      await openRow(tester);
+      await tester.tap(find.text(t('na_row_get')));
+      expect(opened, 1);
+      expect(asked, isEmpty);
+    });
+
+    testWidgets('켜져 있으면 바로 끈다', (tester) async {
+      on = true;
+      await openRow(tester);
+      expect(find.text(t('na_row_on')), findsOneWidget);
+      expect(synced, 1);
+      await tester.tap(find.text(t('na_turn_off')));
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'disable');
+      expect(find.text(t('na_row_get')), findsOneWidget);
+    });
+
+    testWidgets('휴대폰 설정에서 끄고 돌아오면 막혔다고 보인다', (tester) async {
+      on = true;
+      await openRow(tester);
+      notify = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(t('na_row_blocked')), findsOneWidget);
+      await tester.tap(find.text(t('na_row_fix')));
+      expect(opened, 1);
+    });
   });
 
   testWidgets('구역을 걸지 못하면 켜졌다고 하지 않는다', (tester) async {

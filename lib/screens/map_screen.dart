@@ -41,6 +41,7 @@ import 'near_alert_sheet.dart';
 import 'support_sheet.dart';
 import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
+import '../widgets/near_alert_row.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'anchigi_screen.dart';
@@ -352,6 +353,7 @@ class _MapScreenState extends State<MapScreen> {
   bool _nearSheetOpen = false;
 
   Future<void> _openNearAlert() async {
+    _setTopPanel(null);
     _nearSheetOpen = true;
     await showNearAlertSheet(context, clubs: _clubs, spots: _spots);
     _nearSheetOpen = false;
@@ -2181,13 +2183,6 @@ class _MapScreenState extends State<MapScreen> {
                   glow: true,
                 ),
               ), // 등록 = 브랜드 옐로
-              // 새 동네 알림(안드로이드만) — 웹·아이폰은 앱을 닫은 동안 위치를 볼 수 없다
-              if (_tab != 'pickup' && NearAlertService.supported)
-                Positioned(
-                  right: 15,
-                  bottom: 154,
-                  child: _fab('🔔', t('na_title'), _openNearAlert),
-                ),
               Positioned(
                 right: 15,
                 bottom: _tab == 'pickup' ? _pkFabBottom(context) : 30,
@@ -2393,6 +2388,13 @@ class _MapScreenState extends State<MapScreen> {
           items: roomItems,
           onOpen: _openRoomItem,
           onContact: _contactRoomItem,
+          // 웹·아이폰은 앱을 닫은 동안 위치를 볼 수 없다
+          footer: NearAlertService.supported
+              ? NearAlertRow(
+                  onOpen: _openNearAlert,
+                  onSync: () => NearAlertService().sync(_clubs, _spots),
+                )
+              : null,
         ),
         TopPanel.search => _searchPanel(),
       },
