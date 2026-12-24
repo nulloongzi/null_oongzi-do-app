@@ -165,6 +165,7 @@ class RoomSheet extends StatefulWidget {
   final void Function(ThisWeekItem) onOpen;
   final void Function(ThisWeekItem) onContact;
   final DateTime Function() clock; // 테스트에서 날짜 칩을 고정한다
+  final Widget? footer; // 목록 아래 고정 줄(새 동네 알림)
 
   const RoomSheet({
     super.key,
@@ -172,6 +173,7 @@ class RoomSheet extends StatefulWidget {
     required this.onOpen,
     required this.onContact,
     this.clock = DateTime.now,
+    this.footer,
   });
 
   @override
@@ -458,6 +460,7 @@ class _RoomSheetState extends State<RoomSheet> {
                 ],
               ),
             ),
+          ?widget.footer,
         ],
       ),
     );

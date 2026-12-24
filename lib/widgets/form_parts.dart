@@ -170,14 +170,16 @@ final formSubmitStyle = ElevatedButton.styleFrom(
   ),
 );
 
-/// 보내는 중 표시(갈색 버튼 위라 흰색).
+/// 보내는 중 표시(기본은 갈색 버튼 위라 흰색).
 class FormSubmitSpinner extends StatelessWidget {
-  const FormSubmitSpinner({super.key});
+  const FormSubmitSpinner({super.key, this.color = Colors.white});
+
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => const SizedBox(
+  Widget build(BuildContext context) => SizedBox(
     width: 20,
     height: 20,
-    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+    child: CircularProgressIndicator(strokeWidth: 2, color: color),
   );
 }
