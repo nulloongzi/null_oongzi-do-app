@@ -73,6 +73,31 @@ class SolveRequest {
     this.teamSizes = const [kTeamSizeMax, kTeamSizeMax],
     this.missed = const {},
   });
+
+  /// 하루치를 뽑을 때 라운드마다 이어 가는 값만 바꾼다.
+  SolveRequest copyWith({
+    Map<String, AnchigiStat>? stat,
+    int? round,
+    Map<String, int>? missed,
+    Map<String, int>? benchStreak,
+  }) => SolveRequest(
+    present: present,
+    stat: stat ?? this.stat,
+    round: round ?? this.round,
+    nGames: nGames,
+    mode: mode,
+    prio: prio,
+    sport: sport,
+    tactic: tactic,
+    flexSlots: flexSlots,
+    tryAll: tryAll,
+    allowed: allowed,
+    schedule: schedule,
+    gameKinds: gameKinds,
+    teamSizes: teamSizes,
+    missed: missed ?? this.missed,
+    benchStreak: benchStreak ?? this.benchStreak,
+  );
 }
 
 /// compute() 진입점. 배치에 실패하면 null.
@@ -302,15 +327,33 @@ class AnchigiSolver {
     return l != null && e != null && l < e;
   }
 
-  /// 이 경기가 끝날 때까지 남아 있는 사람만.
+  /// 이 경기 시작 전에 와서 끝날 때까지 남아 있는 사람만.
   List<AnchigiPlayer> _availForGame(List<AnchigiPlayer> pool, int rnd, int gi) {
     final ge = schedule.gameEndMin(rnd, gi, nGames);
     return pool.where((p) {
+      if (_notYet(p, rnd, gi)) return false;
       if (p.leave == null || p.leave!.isEmpty) return true;
       final l = parseTime(p.leave);
       return l == null || l >= ge;
     }).toList();
   }
+
+  /// 이 경기가 시작할 때 아직 안 온 사람인지.
+  bool _notYet(AnchigiPlayer p, int rnd, int gi) {
+    final c = parseTime(p.come);
+    return c != null && c > schedule.gameStartMin(rnd, gi, nGames);
+  }
+
+  /// 이 경기에 없는 사람들.
+  List<PlayerRef> _absent(
+    List<AnchigiPlayer> pool,
+    List<AnchigiPlayer> avail,
+    int gi,
+  ) => [
+    for (final p in pool)
+      if (!avail.contains(p))
+        PlayerRef(id: p.id, name: p.name, late: _notYet(p, round, gi)),
+  ];
 
   // ── 점수 ──────────────────────────────────────────────────────────────────
 
@@ -1222,33 +1265,33 @@ class AnchigiSolver {
   // ── 라운드 풀이 ───────────────────────────────────────────────────────────
 
   List<GameResult>? _runRoundABC(
+    List<AnchigiPlayer> pool,
     int t,
     bool quality,
     int bud,
     bool allowEmpty, {
     bool restC = true,
   }) {
-    final szs = _coreSizes(present.length, t);
+    final szs = _coreSizes(pool.length, t);
     if (szs == null) return null;
-    final cores = _makeCores(present, szs, t, restC: restC);
+    final cores = _makeCores(pool, szs, t, restC: restC);
     if (cores == null) return null;
     for (final c in cores) {
       if (!_coreFits(c, t)) return null;
     }
 
-    final sc = _snapshot(present);
+    final sc = _snapshot(pool);
     final games = <GameResult>[];
     final coreRefs = [
       for (var c = 0; c < 3; c++)
-        present
+        pool
             .where((p) => _coreOf[p.id] == c)
             .map((p) => PlayerRef(id: p.id, name: p.name))
             .toList(),
     ];
 
     for (var i = 0; i < nGames; i++) {
-      final avail = _availForGame(present, round, i);
-      final availIds = avail.map((p) => p.id).toSet();
+      final avail = _availForGame(pool, round, i);
       _markRest(sc, i);
       final g = _solveGameABC(
         avail,
@@ -1261,15 +1304,7 @@ class AnchigiSolver {
       );
       if (g == null) return null;
 
-      games.add(
-        g.copyWith(
-          left: present
-              .where((p) => !availIds.contains(p.id))
-              .map((p) => PlayerRef(id: p.id, name: p.name))
-              .toList(),
-          cores: coreRefs,
-        ),
-      );
+      games.add(g.copyWith(left: _absent(pool, avail, i), cores: coreRefs));
 
       _applyGame(sc, games.last);
     }
@@ -1277,25 +1312,35 @@ class AnchigiSolver {
   }
 
   RoundResult? _solveRoundABC() {
+    // 이 라운드에 한 경기도 없는 사람(아직 안 옴 · 이미 감)은 코어 인원으로 세지 않는다.
+    final pool = [
+      for (final p in present)
+        if ([
+          for (var i = 0; i < nGames; i++) i,
+        ].any((i) => _availForGame([p], round, i).isNotEmpty))
+          p,
+    ];
     final szList = _sizes()
-        .where((t) => _coreSizes(present.length, t) != null)
+        .where((t) => _coreSizes(pool.length, t) != null)
         .toList();
     if (szList.isEmpty) return null;
 
     List<GameResult>? found;
     var bestT = 0, bestBud = 0, bestPass = 0;
     var bestRestC = true;
-    // 예산 완화는 최후의 수단 — 각 예산에서 코어를 80번 다시 짜본 뒤에야 올린다.
+    // 예산 완화는 최후의 수단 — 각 예산에서 코어를 여러 번 다시 짜본 뒤에야 올린다.
+    // ☕ 가 있으면 뒤 절반만 통할 수 있어 더 해 본다(40번으로는 수백 번에 한 번꼴로 놓쳤다).
+    final tries = pool.any((p) => p.restFirst) ? 120 : 80;
     for (var pass = 0; pass < 2 && found == null; pass++) {
       for (var bud = _budStart; bud <= kMaxBudget && found == null; bud++) {
-        for (var i = 0; i < 80 && found == null; i++) {
+        for (var i = 0; i < tries && found == null; i++) {
           final t = szList[_rnd.nextInt(szList.length)];
           // ☕ 를 C 코어로 보내면 코어가 안 나오는 명단도 있다(그 사람이 OP 가능자
           // 둘 중 하나 등). 앞 절반은 C 로 보내 보고, 뒤 절반은 보내지 않는다 —
           // ☕ 때문에 A·B·C 를 포기하고 자유 편성으로 내려가면 안 된다.
           // 그때도 첫 경기 대기 쪽으로는 비용(kRestFirstCost)이 민다. (웹과 같음)
           final restC = i < 40;
-          final r = _runRoundABC(t, false, bud, pass == 1, restC: restC);
+          final r = _runRoundABC(pool, t, false, bud, pass == 1, restC: restC);
           if (r != null) {
             found = r;
             bestT = t;
@@ -1313,6 +1358,7 @@ class AnchigiSolver {
     var bestCost = _totalCost(found);
     for (var k = 0; k < 6; k++) {
       final r = _runRoundABC(
+        pool,
         bestT,
         true,
         bestBud,
@@ -1344,20 +1390,12 @@ class AnchigiSolver {
 
     for (var i = 0; i < nGames; i++) {
       final avail = _availForGame(present, round, i);
-      final availIds = avail.map((p) => p.id).toSet();
       _markRest(sc, i);
       final g = _solveGameRules(avail, sc, i);
       if (g == null) return null;
       if (usedBudget > maxBud) maxBud = usedBudget;
 
-      games.add(
-        g.copyWith(
-          left: present
-              .where((p) => !availIds.contains(p.id))
-              .map((p) => PlayerRef(id: p.id, name: p.name))
-              .toList(),
-        ),
-      );
+      games.add(g.copyWith(left: _absent(present, avail, i)));
 
       _applyGame(sc, games.last);
     }

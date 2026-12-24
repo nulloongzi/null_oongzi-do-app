@@ -10,6 +10,7 @@ import '../services/data_repository.dart';
 import '../services/friends_service.dart';
 import '../services/i18n.dart';
 import '../services/lunchbox_service.dart';
+import '../services/my_places.dart';
 import '../services/profile_service.dart';
 import '../services/social_auth_service.dart';
 import '../theme.dart';
@@ -281,6 +282,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     Track.event('account_delete');
+    await MyPlaces.forget(); // 기기에만 두는 장소와 일정도 함께(웹 auth.js 와 같다)
     try {
       await GoogleSignIn().disconnect();
     } catch (_) {}
