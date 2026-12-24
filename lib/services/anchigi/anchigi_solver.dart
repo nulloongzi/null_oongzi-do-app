@@ -1328,10 +1328,12 @@ class AnchigiSolver {
     List<GameResult>? found;
     var bestT = 0, bestBud = 0, bestPass = 0;
     var bestRestC = true;
-    // 예산 완화는 최후의 수단 — 각 예산에서 코어를 80번 다시 짜본 뒤에야 올린다.
+    // 예산 완화는 최후의 수단 — 각 예산에서 코어를 여러 번 다시 짜본 뒤에야 올린다.
+    // ☕ 가 있으면 뒤 절반만 통할 수 있어 더 해 본다(40번으로는 200번에 한 번꼴로 놓쳤다).
+    final tries = pool.any((p) => p.restFirst) ? 200 : 80;
     for (var pass = 0; pass < 2 && found == null; pass++) {
       for (var bud = _budStart; bud <= kMaxBudget && found == null; bud++) {
-        for (var i = 0; i < 80 && found == null; i++) {
+        for (var i = 0; i < tries && found == null; i++) {
           final t = szList[_rnd.nextInt(szList.length)];
           // ☕ 를 C 코어로 보내면 코어가 안 나오는 명단도 있다(그 사람이 OP 가능자
           // 둘 중 하나 등). 앞 절반은 C 로 보내 보고, 뒤 절반은 보내지 않는다 —
