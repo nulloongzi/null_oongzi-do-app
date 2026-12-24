@@ -1,0 +1,126 @@
+12-24 15:04:41.230   965   965 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:04:41.267   523   523 I ServiceWatcher: [GeofenceProxy] chose new implementation null
+12-24 15:04:42.977   523   544 I ServiceWatcher: [GeofenceProxy] chose new implementation null
+12-24 15:04:44.861   523   544 I ServiceWatcher: [GeofenceProxy] chose new implementation null
+12-24 15:04:48.640   523   544 I ServiceWatcher: [GeofenceProxy] chose new implementation 10130/com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService@1
+12-24 15:04:51.110   523   544 I ServiceWatcher: [GeofenceProxy] connected to {com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService}
+12-24 15:04:58.671  2908  2908 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:04:58.683  2908  2908 I AndroidRuntime: Using default boot image
+12-24 15:04:58.685  2908  2908 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:04:59.552  2908  2908 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-24 15:04:59.556  2908  2908 D AndroidRuntime: Shutting down VM
+12-24 15:04:59.586  2908  2987 I AndroidRuntime: NOTE: attach of thread 'binder:2908_1' failed
+12-24 15:05:22.801  4386  4386 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:05:22.829  4386  4386 I AndroidRuntime: Using default boot image
+12-24 15:05:22.829  4386  4386 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:05:23.197  4386  4386 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:05:25.217  4386  4386 D AndroidRuntime: Shutting down VM
+12-24 15:05:27.759  4486  4486 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:05:27.780  4486  4486 I AndroidRuntime: Using default boot image
+12-24 15:05:27.785  4486  4486 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:05:28.486  4486  4486 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:05:33.529  4486  4486 D AndroidRuntime: Shutting down VM
+12-24 15:05:36.231  4718  4718 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:05:36.305  4718  4718 I AndroidRuntime: Using default boot image
+12-24 15:05:36.306  4718  4718 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:05:37.162  4718  4718 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:05:38.821  4718  4718 D AndroidRuntime: Shutting down VM
+12-24 15:05:56.593  4999  4999 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:05:56.618  4999  4999 I AndroidRuntime: Using default boot image
+12-24 15:05:56.618  4999  4999 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:05:57.321  4999  4999 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:03.089  4999  4999 D AndroidRuntime: Shutting down VM
+12-24 15:06:05.943  5114  5114 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:05.957  5114  5114 I AndroidRuntime: Using default boot image
+12-24 15:06:05.957  5114  5114 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:06.580  5114  5114 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:10.437  5114  5114 D AndroidRuntime: Shutting down VM
+12-24 15:06:19.876  5240  5240 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:19.892  5240  5240 I AndroidRuntime: Using default boot image
+12-24 15:06:19.896  5240  5240 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:21.176  5240  5240 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:23.013  5240  5240 D AndroidRuntime: Shutting down VM
+12-24 15:06:25.861  1482  5263 I LSRModuleInit: New Geofences: [] [CONTEXT service_id=277 ]
+12-24 15:06:25.958  5304  5304 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:26.196  5304  5304 I AndroidRuntime: Using default boot image
+12-24 15:06:26.196  5304  5304 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:26.509  5304  5304 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:28.087  5304  5304 D AndroidRuntime: Shutting down VM
+12-24 15:06:30.827  5352  5352 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:30.835  5352  5352 I AndroidRuntime: Using default boot image
+12-24 15:06:30.835  5352  5352 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:31.127  5352  5352 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:32.392  5352  5352 D AndroidRuntime: Shutting down VM
+12-24 15:06:34.621  5383  5383 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:34.627  5383  5383 I AndroidRuntime: Using default boot image
+12-24 15:06:34.631  5383  5383 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:35.072  5383  5383 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:37.272  5383  5383 D AndroidRuntime: Shutting down VM
+12-24 15:06:39.196  5427  5427 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:39.204  5427  5427 I AndroidRuntime: Using default boot image
+12-24 15:06:39.204  5427  5427 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:39.760  5427  5427 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:41.541  5427  5427 D AndroidRuntime: Shutting down VM
+12-24 15:06:43.819  5488  5488 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:43.829  5488  5488 I AndroidRuntime: Using default boot image
+12-24 15:06:43.829  5488  5488 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:44.001  5488  5488 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:46.099  5488  5488 D AndroidRuntime: Shutting down VM
+12-24 15:06:50.631  5530  5530 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:50.641  5530  5530 I AndroidRuntime: Using default boot image
+12-24 15:06:50.641  5530  5530 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:51.019  5530  5530 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:52.131  5530  5530 D AndroidRuntime: Shutting down VM
+12-24 15:06:55.999  5607  5607 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:06:56.039  5607  5607 I AndroidRuntime: Using default boot image
+12-24 15:06:56.040  5607  5607 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:06:56.477  5607  5607 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:06:59.586  5607  5607 D AndroidRuntime: Shutting down VM
+12-24 15:07:01.561  5668  5668 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:07:01.575  5668  5668 I AndroidRuntime: Using default boot image
+12-24 15:07:01.576  5668  5668 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:07:01.988  5668  5668 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:07:03.399  5668  5668 D AndroidRuntime: Shutting down VM
+12-24 15:07:05.878  5711  5711 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:07:05.900  5711  5711 I AndroidRuntime: Using default boot image
+12-24 15:07:05.903  5711  5711 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:07:06.469  5711  5711 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:07:09.792  5711  5711 D AndroidRuntime: Shutting down VM
+12-24 15:07:12.529  5752  5752 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:07:12.542  5752  5752 I AndroidRuntime: Using default boot image
+12-24 15:07:12.542  5752  5752 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:07:12.923  5752  5752 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:07:19.395  5752  5752 D AndroidRuntime: Shutting down VM
+12-24 15:07:38.129  6036  6036 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:07:38.146  6036  6036 I AndroidRuntime: Using default boot image
+12-24 15:07:38.146  6036  6036 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:07:38.399  6036  6036 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-24 15:07:38.686  6036  6036 I AndroidRuntime: VM exiting with result code 0.
+12-24 15:07:52.950  6371  6371 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:53.068  6400  6400 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:53.370  6425  6425 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:53.715  6447  6447 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:53.963  6471  6471 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:07:53.980  6471  6471 I AndroidRuntime: Using default boot image
+12-24 15:07:53.980  6471  6471 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:07:54.091  6470  6470 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:54.252  6471  6471 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:07:54.527  6492  6492 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:54.820  6534  6534 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:55.061  6558  6558 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:55.433  6576  6576 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:55.494  6471  6471 D AndroidRuntime: Shutting down VM
+12-24 15:07:55.745  6593  6593 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:56.252  6616  6616 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:56.445  6633  6633 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:07:56.706  6655  6655 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:08:18.089   523   544 I ServiceWatcher: [GeofenceProxy] disconnected from 10130/com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService@1
+12-24 15:08:18.361   523   544 I ServiceWatcher: [GeofenceProxy] connected to {com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService}
+12-24 15:08:24.647  7365  7365 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:08:24.780  7382  7382 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 15:08:58.393   523   556 I ActivityManager: Start proc 7613:com.nulloongzi.nulloongzido/u0a192 for broadcast {com.nulloongzi.nulloongzido/com.nulloongzi.nulloongzido.NearAlertReceiver}
+12-24 15:09:04.962  7759  7759 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 15:09:04.966  7759  7759 I AndroidRuntime: Using default boot image
+12-24 15:09:04.966  7759  7759 I AndroidRuntime: Leaving lock profiling enabled
+12-24 15:09:05.089  7759  7759 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-24 15:09:06.275  7759  7759 D AndroidRuntime: Shutting down VM

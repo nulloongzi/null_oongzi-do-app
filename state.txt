@@ -1,0 +1,280 @@
+== 앱을 닫은 뒤
+Thu Dec 24 15:07:37 UTC 2026
+        10130/com.google.android.gms[geofencer_provider]/12bc4a7f (FINE) Request[@30m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      last availability: LocationAvailability[true]
+      last location (fine): {fused, 36.899998,128.900000±5.0m, alt=.0±.5m, spd=.0±.5m/s, ert=12-24 15:07:31.452}
+      last location (coarse): {fused, 36.900901,128.903683±2000.0m, ert=12-24 15:05:50.257}
+
+    Location Engine:
+      --FusionEngine--
+        enabled: true
+        controllers:
+          GpsBatch[requested=false, enabled=true, start(ERT)=180863ms, clients=[], interval=1000ms, trigger=true, minpulse=MAX, NoBatching]
+          Passive[requested=true, enabled=true, start(ERT)=48511ms, clients=[]]
+          StepDetector[requested=false, enabled=true, clients=[]]
+          Nlp[requested=true, enabled=true, start(ERT)=181621ms, clients=[10130:com.google.android.gms], interval=1800000ms, trigger=false, maxWaitTime=1800000, debug info=true]
+--
+      12-24 15:07:11.963: +client 10130/com.google.android.gms[geofencer_provider]/12bc4a7f -> Request[@1m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:07:11.968: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:11.973: engine request = Request[@1s HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+      12-24 15:07:11.976: -/+client 10130/com.google.android.gms[geofencer_provider]/12bc4a7f -> Request[@1m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:07:12.091: received LocationAvailability[true]
+      12-24 15:07:12.347: received GPS locations[1]
+      12-24 15:07:12.466: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:12.486: received LocationAvailability[true]
+      12-24 15:07:13.762: received GPS locations[1]
+      12-24 15:07:13.764: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:15.606: received GPS locations[1]
+      12-24 15:07:15.707: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:16.349: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/12bc4a7f
+      12-24 15:07:16.655: received GPS locations[1]
+      12-24 15:07:16.668: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:16.967: -/+client 10130/com.google.android.gms[geofencer_provider]/12bc4a7f -> Request[@30m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:07:17.996: received GPS locations[1]
+      12-24 15:07:18.001: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:19.370: received GPS locations[1]
+      12-24 15:07:19.460: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:20.452: received GPS locations[1]
+      12-24 15:07:21.195: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:22.711: received GPS locations[1]
+      12-24 15:07:22.816: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:23.509: received GPS locations[1]
+      12-24 15:07:23.512: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/12bc4a7f
+      12-24 15:07:23.515: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:25.636: received GPS locations[1]
+      12-24 15:07:25.678: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:25.715: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/12bc4a7f
+      12-24 15:07:26.675: received GPS locations[1]
+      12-24 15:07:26.681: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:28.343: received GPS locations[1]
+      12-24 15:07:28.372: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:29.394: received GPS locations[1]
+      12-24 15:07:29.397: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:31.455: received GPS locations[1]
+      12-24 15:07:31.455: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/7094761
+      12-24 15:07:31.473: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/12bc4a7f
+      12-24 15:07:32.593: -/+client 10192/com.nulloongzi.nulloongzido/74eef16b -> Request[@10m BALANCED_POWER_ACCURACY, minUpdateInterval=1s, minUpdateDistance=3.0, maxCachedUpdateAge=1s, waitForAccurateLocation, WorkSource{10192 com.nulloongzi.nulloongzido}]
+      12-24 15:07:32.594: engine request = Request[@10m BALANCED_POWER_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+      12-24 15:07:33.215: received LocationAvailability[true]
+      12-24 15:07:33.639: -client 10192/com.nulloongzi.nulloongzido/74eef16b
+      12-24 15:07:33.639: engine request = Request[@30m BALANCED_POWER_ACCURACY, WorkSource{10130 com.google.android.gms}]
+      12-24 15:07:33.752: received LocationAvailability[true]
+
+    Historical Aggregate Data:
+      10130/com.google.android.gms[fused_location_provider]: min/max = passive/0s, total/active/foreground = 2m36s/2m36s/2m36s, fine = 2m36s, locations = 59
+      10130/com.google.android.gms[geofencer_provider]: min/max = passive/0s, total/active/foreground = 25s/25s/25s, fine = 25s, locations = 4
+      10192/com.nulloongzi.nulloongzido: min/max = 0s/10m, total/active/foreground = 1m36s/1m35s/1m30s, fine = 1m35s, locations = 4
+
+Deprecated Event Log:
+      12-24 15:07:33: Requested NLP updates at (5m <= interval)
+      12-24 15:07:32: Requested NLP updates at (5m <= interval)
+      12-24 15:07:32: Stopped GPS updates
+      12-24 15:07:31: Received GPS locations [1]
+      12-24 15:07:29: Received GPS locations [1]
+      12-24 15:07:28: Received GPS locations [1]
+      12-24 15:07:26: Received GPS locations [1]
+      12-24 15:07:25: Received GPS locations [1]
+      12-24 15:07:23: Received GPS locations [1]
+--
+    Geofencer State:
+    Registered geofences:
+    Active Geofences:
+    Package: com.nulloongzi.nulloongzido, count: 78
+        Geofence[CIRCLE id:club:1882c40a55c7 transitions:4 35.857935, 128.494745 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=121342 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:24cc56787b76 transitions:4 37.042673, 127.043483 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=165583 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:45554bbbf69b transitions:4 35.854512, 128.496514 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=121659 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:485f352219e1 transitions:4 37.464709, 126.869134 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=190434 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:4c6e3244e625 transitions:4 35.847773, 127.074701 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=200853 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:5909aa6a5539 transitions:4 35.884947, 129.229737 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=116590 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:5ulvnuy7ex0i transitions:4 37.575540, 127.028856 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=181762 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:6b38d1e92e2b transitions:4 37.632255, 127.066057 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=181451 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:6wdulmisd3ae transitions:4 37.238404, 127.201503 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=155223 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:768c8a614c3e transitions:4 37.579585, 126.672802 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=211005 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:7dc81274b2be transitions:4 37.015078, 127.262821 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=145938 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:8acdd3308ab7 transitions:4 34.808046, 126.449995 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=320499 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:8f0025b6fbaa transitions:4 37.007657, 127.193917 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=151974 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:8vzv90eh2sx6 transitions:4 35.171487, 128.137295 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=203940 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:946b791a9d19 transitions:4 37.277182, 127.134687 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=161999 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:9b2ee2944b78 transitions:4 37.607662, 127.067006 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=180191 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:9ce4b3cf9278 transitions:4 37.547614, 126.857942 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=194493 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:a0360369b682 transitions:4 37.565700, 127.193906 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=168097 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:a4g5i9cdaxv5 transitions:4 37.460464, 127.139784 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=167826 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:a974f57817d9 transitions:4 37.380041, 126.782345 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=195024 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:aa2c9f6d1ac4 transitions:4 37.727464, 126.745875 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=211419 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:b3803d20fb60 transitions:4 37.502716, 126.940927 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=185884 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:c3d6a5be9acd transitions:4 37.540968, 127.100704 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=174422 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:ccaf78d71d96 transitions:4 34.748327, 127.684826 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=262974 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:d629a8c51635 transitions:4 37.407326, 127.126613 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=166875 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:df5877653839 transitions:4 37.354036, 126.936815 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=181104 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:e1e788052a3c transitions:4 37.737980, 126.726930 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=213422 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:ebc4bdc8045e transitions:4 37.002810, 127.158503 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=155073 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:f4346956e4eb transitions:4 37.737980, 126.726930 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=213422 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:ffac723eebdb transitions:4 36.519724, 127.236590 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=154092 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:j2bbmnu7ex3v transitions:4 35.140978, 126.855492 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=268268 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:ldxnfby7oqc2 transitions:4 37.287782, 127.447464 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=135769 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:p3hfvug8y9t2 transitions:4 37.491772, 126.941545 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=185410 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:sxk9bs77zzmt transitions:4 36.518542, 127.260289 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=152100 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:vkyhlh75ja2n transitions:4 37.317119, 127.089241 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=167029 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:club:yh5c8gaskk7w transitions:4 35.873961, 128.574618 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=117675 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:spot:UeNj1yBYKGswrCLYGczf transitions:4 37.573506, 127.014212 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=182852 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:spot:ciHqJOdpseY7t4JdrGqv transitions:4 37.372698, 126.663295 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=204986 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:spot:rDn2QZHb7Z3vLiK9Nzzj transitions:4 37.380341, 126.782017 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=195061 OUT com.nulloongzi.nulloongzido
+        Geofence[CIRCLE id:spot:WiIdLsVFo5gY2bJWsAsx transitions:4 37.573506, 127.014212 5000m, resp=0s, dwell=60000ms, @-1] it=4, d=182852 OUT com.nulloongzi.nulloongzido
+      last location=Location[gps 36.899998,128.900000 hAcc=5.0 et=+3m28s883ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      service: ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10126 com.google.android.as}]
+      last location=null
+      service: ProviderRequest[OFF]
+      last location=Location[fused 36.899998,128.900000 hAcc=5.0 et=+3m28s883ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5]
+      service: ProviderRequest[OFF]
+      last location=Location[gps 36.899998,128.900000 hAcc=5.0 et=+3m28s883ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+    12-24 15:04:46.955: passive provider request = ProviderRequest[@0]
+    12-24 15:05:00.168: network provider request = ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10126 com.google.android.as}]
+    12-24 15:05:46.511: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:05:54.844: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:06:46.792: gps provider request = ProviderRequest[OFF]
+    12-24 15:07:03.887: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:04.341: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:08.804: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:32.716: gps provider request = ProviderRequest[OFF]
+== 끝
+Thu Dec 24 15:09:24 UTC 2026
+        Bluesky__bluesky_enable_mdd_geofence = true
+      ejar:
+        chre_ar_road_rail_vehicle_cleanup = true
+        enable_chre_ar_bluetooth_filtering = true
+        enable_chre_ar_wifi_filtering = true
+      ejau:
+        ChreGeofence__bug_fix_unload_from_chre_when_nlp_turns_off = true
+      ejbg:
+        ar_cnn_one_shot_enabled = true
+        ar_gru_burst_confidence_threshold_early_exit_list = 0.95:0.95:0.95:0.95:0.95:0.95
+        ar_gru_burst_enabled = true
+        ar_road_vehicle_classification_enabled = true
+        system_memory_cache_anr_bug_fix = true
+      ejci:
+        ElevationGraphOptimizer__pressure_smooth_seconds = 20.0
+      ejco:
+        Flp18__gnss_max_std_dev_m = 200.0
+        Flp18__should_use_accuracy_in_failover_fusion = true
+        Flp18__use_injection_fusion_v2 = true
+--
+        GeofencerClearCutLogs__enable_clear_cut_logs = true
+        GeofencerClearCutLogs__geofencer_enable_periodic_stats_persists = true
+        GeofencerClearCutLogs__geofencer_log_gps_sampling = true
+        GeofencerClearCutLogs__log_filtered_events_when_still = true
+        GeofencerClearCutLogs__log_period_stats_only_when_geofences_set = true
+      ejed:
+        geofencing_log_record_size = 200
+        geofencing_log_record_ttl = 172800000
+      ejej:
+        GeofencerLatencyMeasurement__enabled = true
+      ejep:
+        Geofencing__pass_through_context_attribution_tags = true
+        Geofencing__register_receivers_when_activity_detector_starts = true
+        Geofencing__unavailable_activity_if_creating_pending_intent_failed = true
+        Geofencing__use_executor = true
+      ejfd:
+        InertialAnchor__clearcut_log_period_ms = 43200000
+        InertialAnchor__configuration = # dsbm@2c66aa25
+        InertialAnchor__use_configuration_flag = true
+        InertialAnchor__use_system_timestamp_for_pose_on_kitkat = true
+      ejfg:
+        InjectedServices__show_summary_for_location_history = true
+        InjectedServices__show_summary_for_location_sharing = true
+      ejfm:
+        LocationDrivingMode__route_setting_dnd_granted_for_driving = true
+      ejge:
+        NanoappLogging__nanoapp_logging_enabled = true
+--
+        10130/com.google.android.gms[geofencer_provider]/8b1744b4 (FINE) Request[@5m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      last availability: LocationAvailability[true]
+      last location (fine): {fused, 37.497900,127.027600±5.0m, alt=.0±.5m, spd=.0±.5m/s, ert=12-24 15:09:24.480}
+      last location (coarse): {gps, 37.495495,127.016162±2000.0m, ert=12-24 15:08:16.405}
+
+    Location Engine:
+      StationaryThrottlingLocationEngine:
+        stationary: [LOCATION_MODE, LOCATION, WIFI, AR] 256012 (-1m6s96ms ago)
+        throttling: false
+        request: Request[@1s HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+        location: 37.4979,127.0276 321911 (-197ms ago)
+        wifi connected: true (256012 (-1m6s96ms ago))
+        wifi stationary: true
+--
+      12-24 15:08:18.721: +client 10130/com.google.android.gms[geofencer_provider]/8b1744b4 -> Request[@5m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.730: engine request = Request[@5m BALANCED_POWER_ACCURACY, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.762: engine stationary throttled
+      12-24 15:08:18.763: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/8b1744b4
+      12-24 15:08:18.784: -/+client 10130/com.google.android.gms[geofencer_provider]/8b1744b4 -> Request[@1m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.796: engine request = Request[@1m BALANCED_POWER_ACCURACY, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.811: received UNKNOWN locations[1]
+      12-24 15:08:18.811: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:18.827: -/+client 10130/com.google.android.gms[geofencer_provider]/8b1744b4 -> Request[@5m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.831: engine request = Request[@5m BALANCED_POWER_ACCURACY, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.848: -/+client 10130/com.google.android.gms[geofencer_provider]/8b1744b4 -> Request[@5m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:18.921: -/+client 10130/com.google.android.gms[geofencer_provider]/8b1744b4 -> Request[@5m BALANCED_POWER_ACCURACY, minUpdateInterval=5s, THROTTLE_NEVER, WorkSource{10130 com.google.android.gms}]
+      12-24 15:08:23.244: +client 10154/com.google.android.apps.maps/a67234c5 -> Request[@1s HIGH_ACCURACY, minUpdateInterval=166ms, waitForAccurateLocation, WorkSource{10154 com.google.android.apps.maps}]
+      12-24 15:08:23.244: -/+client 10154/com.google.android.apps.maps/a67234c5 -> Request[@10m BALANCED_POWER_ACCURACY, minUpdateInterval=166ms, maxCachedUpdateAge=1s, waitForAccurateLocation, WorkSource{10154 com.google.android.apps.maps}]
+      12-24 15:08:23.245: -/+client 10154/com.google.android.apps.maps/a67234c5 -> Request[@1s HIGH_ACCURACY, minUpdateInterval=166ms, waitForAccurateLocation, WorkSource{10154 com.google.android.apps.maps}]
+      12-24 15:08:23.245: engine request = Request[@1s HIGH_ACCURACY, WorkSource{10154 com.google.android.apps.maps}]
+      12-24 15:08:23.247: engine stationary unthrottled
+      12-24 15:08:23.250: network location requested @1s
+      12-24 15:08:23.259: received LocationAvailability[true]
+      12-24 15:08:23.360: received GPS locations[1]
+      12-24 15:08:23.361: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:23.361: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:23.363: received LocationAvailability[true]
+      12-24 15:08:23.364: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/8b1744b4
+      12-24 15:08:24.357: received GPS locations[1]
+      12-24 15:08:24.363: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:24.363: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:25.355: received GPS locations[1]
+      12-24 15:08:25.357: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:25.358: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:26.358: received GPS locations[1]
+      12-24 15:08:26.359: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:26.362: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:27.357: received GPS locations[1]
+      12-24 15:08:27.357: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:27.358: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+--
+      12-24 15:08:28.363: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/8b1744b4
+      12-24 15:08:29.365: received GPS locations[1]
+      12-24 15:08:29.365: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:29.367: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:31.361: received GPS locations[1]
+      12-24 15:08:31.363: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:31.367: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:32.358: received GPS locations[1]
+      12-24 15:08:32.359: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:32.366: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:33.357: received GPS locations[1]
+      12-24 15:08:33.358: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:33.358: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:33.359: delivered locations[1] to 10130/com.google.android.gms[geofencer_provider]/8b1744b4
+      12-24 15:08:34.358: received GPS locations[1]
+      12-24 15:08:34.358: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:34.358: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:35.360: received GPS locations[1]
+      12-24 15:08:35.360: delivered locations[1] to 10130/com.google.android.gms[fused_location_provider]/e70600be
+      12-24 15:08:35.361: delivered locations[1] to 10154/com.google.android.apps.maps/a67234c5
+      12-24 15:08:36.357: received GPS locations[1]
+      last location=Location[gps 37.497900,127.027600 hAcc=5.0 et=+5m21s911ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      service: ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10126 com.google.android.as}]
+      last location=null
+      service: ProviderRequest[OFF]
+      last location=Location[fused 37.497900,127.027600 hAcc=5.0 et=+5m21s911ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5]
+      service: ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+      last location=Location[gps 37.497900,127.027600 hAcc=5.0 et=+5m21s911ms alt=0.0 vAcc=0.5 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+    12-24 15:04:46.955: passive provider request = ProviderRequest[@0]
+    12-24 15:05:00.168: network provider request = ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10126 com.google.android.as}]
+    12-24 15:05:46.511: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:05:54.844: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:06:46.792: gps provider request = ProviderRequest[OFF]
+    12-24 15:07:03.887: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:04.341: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:08.804: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10192 com.nulloongzi.nulloongzido}]
+    12-24 15:07:32.716: gps provider request = ProviderRequest[OFF]
+    12-24 15:07:51.053: gps provider request = ProviderRequest[@+997ms, HIGH_ACCURACY, WorkSource{10154 com.google.android.apps.maps}]
+    12-24 15:08:18.298: network provider request = ProviderRequest[OFF]
+    12-24 15:08:18.538: network provider request = ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10126 com.google.android.as}]
+    12-24 15:09:08.412: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10154 com.google.android.apps.maps}]
