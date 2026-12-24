@@ -11,6 +11,7 @@ import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_common.dart';
 import 'anchigi_court.dart';
+import 'anchigi_image_dialog.dart';
 
 class AnchigiLineupTab extends StatefulWidget {
   final AnchigiStore store;
@@ -80,8 +81,8 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     return -1;
   }
 
-  Future<void> _draw() async {
-    await s.draw();
+  Future<void> _draw({bool day = false}) async {
+    await (day ? s.drawDay() : s.draw());
     if (!mounted) return;
     final cur = s.current;
     if (cur != null) {
@@ -149,6 +150,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           ),
         _drawCard(),
         if (cur != null) ..._result(cur),
+        if (cur?.next?.isNotEmpty ?? false) ..._next(cur!.next!),
         if (s.pastRounds.isNotEmpty) ..._past(),
       ],
     );
@@ -449,8 +451,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             selected: s.tactic,
             onChanged: s.setTactic,
           ),
-          const SizedBox(height: 6),
-          _hint(t('ag_tactic_hint')),
         ] else ...[
           _label(t('ag_form_title')),
           for (final tpl in templatesOfSport('v9')) ...[
@@ -520,8 +520,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           selected: s.prio,
           onChanged: s.setPrio,
         ),
-        const SizedBox(height: 6),
-        _hint(t('ag_prio_hint')),
         const SizedBox(height: 14),
         _toggleChip(
           t('ag_tryall_btn'),
@@ -529,8 +527,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           on: s.tryAll,
           onChanged: s.setTryAll,
         ),
-        const SizedBox(height: 6),
-        _hint(t('ag_tryall_hint')),
         const SizedBox(height: 14),
         // 자주 만지지 않는 것들은 한 겹 내린다 — 설정 카드가 길어지지 않게.
         AgFoldCard(
@@ -546,8 +542,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               selected: s.flexSlotsEffective,
               onTap: s.setFlexSlots,
             ),
-            const SizedBox(height: 6),
-            _hint(t('ag_flex_hint')),
             const SizedBox(height: 14),
             _label(t('ag_games_count')),
             _pickRow(
@@ -595,13 +589,14 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           ],
         ),
         const SizedBox(height: 4),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
           children: [
             AgStatChip(
               label: t('ag_attend'),
               value: '${s.present.length}${t('ag_people')}',
             ),
-            const SizedBox(width: 8),
             AgStatChip(
               label: t('ag_bench_per'),
               value: lo == hi
@@ -862,7 +857,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
-            child: s.drawing
+            child: s.drawing && !s.drawingDay
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -887,17 +882,28 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          t('ag_draw_hint'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.5,
-            fontWeight: FontWeight.w600,
-            color: NurungjiColors.brown,
+        if (s.roundsLeft > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: s.drawing ? null : () => _draw(day: true),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(
+                s.drawingDay
+                    ? t('ag_day_drawing')
+                    : '📅 ${t('ag_day_draw')} (${s.round}R~${s.maxRounds}R)',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ],
     ),
   );
@@ -911,11 +917,21 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
 
     return [
       AgMessage(
-        '✓ ${tf('ag_ok_done', {'r': '${cur.round}'})} — '
-        '${cur.mode == 'abc' ? t('ag_ok_abc') : t('ag_ok_free')}'
+        '✓ ${tf('ag_ok_done', {'r': '${cur.round}'})}'
         '${cur.hasNeed ? '\n${t('ag_ok_done_need')}' : ''}',
         kind: AgMsgKind.ok,
       ),
+      if (s.dayBalance case final b?)
+        AgMessage(
+          tf('ag_day_done', {
+            'a': '${cur.round}',
+            'b': '${cur.next!.last.round}',
+            'r': '${b.restTwice}',
+            'm': '${b.mates}',
+            'lo': '${b.lo}',
+            'hi': '${b.hi}',
+          }),
+        ),
       if (cur.abcFellBack) AgMessage(t('ag_abc_fallback')),
       if (cur.pinsRelaxed) AgMessage(t('ag_pin_relaxed')),
       if (s.tryAll) _tryAllNote(),
@@ -971,18 +987,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           live: true,
         ),
       ],
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-        child: Text(
-          t('ag_confirm_hint'),
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.5,
-            fontWeight: FontWeight.w600,
-            color: NurungjiColors.brown,
-          ),
-        ),
-      ),
     ];
   }
 
@@ -1086,27 +1090,25 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     );
   }
 
-  /// 사람 바꾸기 · 코트로 볼지 목록으로 볼지 — 현장에서 자주 누르니 결과 바로 위에 둔다.
+  /// 사람 바꾸기(호루라기) · 이미지로 저장 · 코트로 볼지 목록으로 볼지 — 현장에서 자주
+  /// 누르니 결과 바로 위 한 줄에 둔다. 이름은 길게 누르면 나온다.
   Widget _viewToggle() => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: Row(
       children: [
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _editButton(
-                s.editing ? '✓ ${t('ag_edit_done')}' : '✎ ${t('ag_edit_btn')}',
-                on: s.editing,
-                onTap: () => s.setEditing(!s.editing),
-              ),
-              if (s.canUndoEdit)
-                _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit),
-            ],
-          ),
+        AgIconButton(
+          s.editing ? Icons.check : Icons.sports,
+          t(s.editing ? 'ag_edit_done' : 'ag_edit_btn'),
+          on: s.editing,
+          onTap: () => s.setEditing(!s.editing),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
+        if (!s.editing) _imageButton(),
+        if (s.canUndoEdit) ...[
+          if (!s.editing) const SizedBox(width: 6),
+          AgIconButton(Icons.undo, t('ag_edit_undo'), onTap: s.undoEdit),
+        ],
+        const Spacer(),
         SizedBox(
           width: 150,
           child: AgSegmented(
@@ -1122,30 +1124,11 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     ),
   );
 
-  Widget _editButton(
-    String label, {
-    bool on = false,
-    required VoidCallback onTap,
-  }) => Semantics(
-    button: true,
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
-        decoration: BoxDecoration(
-          color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
-          ),
-        ),
-      ),
-    ),
+  /// 누적표 · 라운드 배치를 그림으로. 웹 '이미지로 저장'과 같다.
+  Widget _imageButton() => AgIconButton(
+    Icons.save_outlined,
+    t('ag_img_btn'),
+    onTap: () => showAnchigiImages(context, s),
   );
 
   /// 화면 아래 고정되는 다시 뽑기 · 확정.
@@ -1161,12 +1144,15 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: s.drawing ? null : _draw,
+              // 하루치로 뽑은 것이면 다시 뽑을 때도 남은 하루를 통째로.
+              onPressed: s.drawing
+                  ? null
+                  : () => _draw(day: s.current?.next != null),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
               child: Text(
-                '🎲 ${t('ag_again')}',
+                s.drawing ? t('ag_drawing') : '🎲 ${t('ag_again')}',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1177,7 +1163,12 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton(
-              onPressed: s.commit,
+              onPressed: s.drawing
+                  ? null
+                  : () {
+                      _gameTab = 0;
+                      s.commit();
+                    },
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
@@ -1213,7 +1204,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           '${formatTime(s.schedule.gameStartMin(rnd, gi, s.nGames))}'
               '–${formatTime(s.schedule.gameEndMin(rnd, gi, s.nGames))}',
           '${gi + 1}${t('ag_game_word')}'
-              '${games[gi].left.isEmpty ? '' : '   ${games[gi].left.map((l) => l.name).join(', ')} ${t('ag_leave_word')}'}',
+              '${[for (final (label, who) in absentGroups(games[gi])) '   ${who.map((l) => l.name).join(', ')} $label'].join()}',
           warn: games[gi].left.isNotEmpty,
         ),
       if (s.schedule.rest > 0 && rnd < s.maxRounds)
@@ -1346,17 +1337,21 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   color: NurungjiColors.brown,
                 ),
               ),
-              const Spacer(),
-              Text(
-                g.edited
-                    ? '✎ ${t('ag_edit_tag')}'
-                    : g.fitGap < 0.35
-                    ? t('ag_fitgap_even')
-                    : t('ag_fitgap_off'),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
+              const SizedBox(width: 8),
+              // 글씨를 크게 쓰는 폰에서는 다음 줄로 넘긴다.
+              Expanded(
+                child: Text(
+                  g.edited
+                      ? '✎ ${t('ag_edit_tag')}'
+                      : g.fitGap < 0.35
+                      ? ''
+                      : t('ag_fitgap_off'),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: NurungjiColors.brown,
+                  ),
                 ),
               ),
             ],
@@ -1576,35 +1571,59 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                 color: NurungjiColors.dark,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                t('ag_past_hint'),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
-                ),
-              ),
-            ),
           ],
         ),
       ),
-      for (var i = 0; i < rounds.length; i++)
-        AgFoldCard(
-          title: '${rounds[i].round}${t('ag_past_round_suf')}',
-          // 지금 라운드가 화면을 차지해야 하니 지난 라운드는 전부 접어 둔다.
-          initiallyExpanded: false,
-          children: [
-            for (var gi = 0; gi < rounds[i].games.length; gi++)
-              _gameCard(
-                rounds[i].round,
-                gi,
-                rounds[i].games[gi],
-                rounds[i].sport,
-              ),
-          ],
+      // 뽑아 둔 배치가 있으면 그 위에 이미 있다.
+      if (s.current == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Align(alignment: Alignment.centerLeft, child: _imageButton()),
         ),
+      for (final r in rounds) _roundFold(r.round, r.games, r.sport),
     ];
   }
+
+  /// 하루치로 뽑아 둔 뒤 라운드들.
+  List<Widget> _next(List<RoundResult> rounds) => [
+    const SizedBox(height: 14),
+    Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${t('ag_day_next_title')} ${rounds.length}${t('ag_past_unit')}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: NurungjiColors.dark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          _hint(t('ag_day_next_hint')),
+        ],
+      ),
+    ),
+    for (final r in rounds) _roundFold(r.round, r.games, r.sport),
+  ];
+
+  /// 라운드 하나를 접어서 — 지금 라운드가 화면을 차지해야 하니 지난 · 다음 라운드는 접어 둔다.
+  Widget _roundFold(
+    int round,
+    List<GameResult> games,
+    String sport,
+  ) => AgFoldCard(
+    // 확정하면 목록이 밀려 다른 라운드가 펼쳐진 채 남지 않게.
+    key: ValueKey('round-$round'),
+    title: '$round${t('ag_past_round_suf')}',
+    trailing:
+        '${formatTime(s.schedule.gameStartMin(round, 0, s.nGames))}–'
+        '${formatTime(s.schedule.gameEndMin(round, games.length - 1, s.nGames))}',
+    initiallyExpanded: false,
+    children: [
+      for (var gi = 0; gi < games.length; gi++)
+        _gameCard(round, gi, games[gi], sport),
+    ],
+  );
 }

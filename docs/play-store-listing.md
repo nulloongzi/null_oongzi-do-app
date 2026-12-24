@@ -44,6 +44,9 @@ Volleyball clubs across Korea on one map — pickup games, filters & more 🏐
 ■ 지도로 찾기
 전국 배구 동호회가 지도 위 마커로. 우리 동네를 눌러 바로 확인.
 
+■ 새 동네 알림
+이사하거나 낯선 동네에 머물 때, 근처에 배구팀이 있으면 먼저 알려 드려요. 원하는 사람만 켜는 기능이에요. 이 알림을 위해 앱을 닫았거나 쓰지 않을 때도 위치 데이터를 사용해요. 위치는 휴대폰 안에서만 쓰고 누룽지도 서버로 보내지 않아요.
+
 ■ 딱 맞는 팀 필터
 지역·요일·대상(남/여/혼성)으로, 게스트 급구·식구 모집 중인 팀만 골라보기.
 
@@ -86,6 +89,9 @@ From the team down your street to a spot you can grab this week.
 
 ■ Find on the map
 Every club as a pin. Tap your neighbourhood and see who plays there.
+
+■ New area alerts
+When you move or stay somewhere new, we'll tell you if there's a volleyball team nearby. It's optional and off by default. For these alerts, Nulloongzi-do uses location data even when the app is closed or not in use. Your location stays on your phone and is never sent to our servers.
 
 ■ Filters that fit
 Narrow by region, weekday, and who plays (men / women / mixed) — or show only teams calling for guests or recruiting members.
@@ -203,8 +209,11 @@ English and Korean throughout. Start today! 🏐
 >
 > | versionCode | 상태 |
 > |---|---|
-> | **36 (2.16.0)** | **빌드** (2026-12-23). 35 + 안치기: 출전 비율로 맞추기 · 소속을 빼고 자유 편성에도 팀 고정 · 뽑은 배치에서 사람 바꾸기 · 9인제 팀 인원 2~9명(#120). 출시 노트: 아래 36 노트. |
-> | 35 (2.15.0) | 프로덕션 심사 제출 (2026-12-22 22:50, Release AAB run 51068463180). 34 + 안치기 연속 휴식 줄이기(#118) · 남자겜·여자겜·소속 묶기(#119). 출시 노트: 아래 35 노트. |
+> | **39 (2.19.0)** | **빌드** (2026-12-24). 38 + 새 동네 알림(#123)**만**. 백그라운드 위치 권한이 처음 들어가 위치 권한 신고서와 영상을 함께 낸다. **38 이 게시된 뒤에, Sungwon 이 승인하면 올린다**(내부 테스트에만 올려도 신고 대상). 출시 노트: 아래 39 노트. |
+> | **38 (2.18.0)** | **빌드** (2026-12-24). 37 + 안치기 이미지 모두 저장(#129) · 가벼운 화면과 기록 누적표(#130) · 내 일정에 맞춘 추천과 식단표 세 겹, 장소·일정을 자동 백업에서 빼기(#131). 새 동네 알림(#123)은 **넣지 않음**. 출시 노트: 아래 38 노트. |
+> | 37 (2.17.0) | 내부 테스트 출시 (2026-12-24 15:13, Release AAB run 51515807626, 커밋 `41167db`). **프로덕션에는 내지 않음** — 다음 빌드에 안치기 새 화면(#129·#130)과 일정 추천을 묶는다. 36 + 내 장소에서 찾기(#124) · 안치기 이미지로 저장(#126) · 안치기 하루치 뽑기·도착 시각(#127). 새 동네 알림(#123)은 **넣지 않음**(따로 심사). 출시 노트: 아래 37 노트. |
+> | 36 (2.16.0) | **프로덕션 게시됨** (2026-12-23 08:49, Release AAB run 51182078940). 데이터 보안 설문 변경도 함께 게시. 35 + 안치기: 출전 비율로 맞추기 · 소속을 빼고 자유 편성에도 팀 고정 · 뽑은 배치에서 사람 바꾸기 · 9인제 팀 인원 2~9명(#120). 출시 노트: 아래 36 노트. |
+> | 35 (2.15.0) | 심사 승인됐지만 **게시하지 않음** — 36 으로 대체 (2026-12-22 22:50 제출, Release AAB run 51068463180). 내부 테스트에는 출시됨. 34 + 안치기 연속 휴식 줄이기(#118) · 남자겜·여자겜·소속 묶기(#119). 출시 노트: 아래 35 노트. |
 > | 34 (2.15.0) | 빌드됨, **올리지 않음**(run 51055545278). 33 + 폼 시트가 자판 높이만큼 잘리던 문제 수정. |
 > | 33 (2.15.0) | 빌드됨, **올리지 않음**(Release AAB run 51006782977). 32 + 위쪽 창 물방울 움직임(#115) · UX 개선 10가지(#116). |
 > | 32 (2.15.0) | 빌드됨, **올리지 않음**(Release AAB run #41). 31 + 네임카드에서 고객센터 버튼 빼기(입구는 지도 맨 위). 출시 노트는 31 노트 그대로. |
@@ -232,9 +241,75 @@ English and Korean throughout. Start today! 🏐
 > | 10 (2.4.0) | **AAB 를 만든 적이 없다** — 스토어에 나간 적 없음(Release AAB 실행 이력으로 확인). |
 > | 9 (2.3.0) | 12 이전의 라이브. 대체됨. |
 >
-> 번호는 재사용할 수 없다. 36 까지 썼으므로 다음은 37 이다(pubspec 을 `2.x.y+37` 로 올리고 빌드).
+> 번호는 재사용할 수 없다. 39 까지 썼으므로 다음은 40 이다(pubspec 을 `2.x.y+40` 으로 올리고 빌드).
 >
-> **36(2.16.0) 노트 — 프로덕션 30 이후 변경분 전부(35 가 게시되기 전에 대체해도 맞게).** KO 396자 / EN 495자(상한 500):
+> **39(2.19.0) 노트 — 38 이후 변경분(새 동네 알림뿐).** 콘솔(UTF-16) 기준 KO 200자 / EN 371자(상한 500):
+> ```
+> 🔔 새 동네 알림
+> 이사하거나 낯선 동네에 머물 때 근처에 배구팀이 있으면 먼저 알려 드려요. 지도 위쪽 📣를 누르고 맨 아래 '알림 받기'에서 켜요.
+>
+> • 켠 사람에게만, 하루에 한 번까지 와요.
+> • 앱을 닫아 두어도 위치를 써서 알려 드려요. 위치는 휴대폰 안에서만 쓰고 서버로 보내지 않아요.
+> • 알림을 누르면 그 팀이나 근처 팀 목록이 바로 열려요.
+> ```
+> ```
+> 🔔 New area alerts
+> When you move or stay somewhere new, we'll tell you if there's a volleyball team nearby. Tap 📣 at the top of the map, then "Get alerts".
+>
+> • Off by default, and at most one alert a day.
+> • Uses your location even when the app is closed. It stays on your phone and is never sent to our servers.
+> • Tap the alert to see the team, or a list of teams nearby.
+> ```
+>
+> **38(2.18.0) 노트 — 프로덕션 36 이후 변경분 전부(37 은 내부 테스트만).** 콘솔(UTF-16) 기준 KO 331자 / EN 475자(상한 500):
+> ```
+> 🏠 내 장소에서 찾기
+> 집이나 회사, 학교 사이에 들를 수 있는 팀과 픽업을 지도 위 경로로 보여요. 장소는 이 기기에만 저장해요.
+>
+> 📅 내 일정에 맞춘 추천
+> 요일별 일정과 운동할 요일을 적으면 시간이 맞는 팀만 골라, 나갈 시각부터 돌아올 시각까지 보여요. 도시락 식단표에서도 함께 볼 수 있어요. 일정도 이 기기에만 저장해요.
+>
+> 🏐 안치기
+> • 하루치를 한 번에 뽑아 출전 수를 고르게 맞춰요.
+> • 늦게 오고 먼저 가는 시각을 시계 하나로 정해요.
+> • 누적표와 배치를 그림으로 갤러리에 한 번에 저장해요.
+> • 글을 줄여 화면이 가벼워졌고, 기록에서 경기마다 자리와 휴식을 볼 수 있어요.
+> ```
+> ```
+> 🏠 Search from my places
+> See teams and pickup games on the way between home, work or school.
+>
+> 📅 Fits your schedule
+> Add your week and the days you want to play. See only teams that fit, with when to leave and get back. Places and schedule stay on this device.
+>
+> 🏐 Lineup maker
+> • Draw the whole day at once with even playing time.
+> • Set arrival and leave times with one clock.
+> • Save every image to your gallery.
+> • Cleaner screens, with seats and rests per game in the record.
+> ```
+>
+> **37(2.17.0) 노트 — 프로덕션 36 이후 변경분만.** 콘솔(UTF-16) 기준 KO 281자 / EN 410자(상한 500):
+> ```
+> 🏠 내 장소에서 찾기
+> 집이나 학교, 회사를 담아 두면 그 사이에 들를 수 있는 팀과 픽업을 지도 위 경로로 보여요. 핀을 누르면 들러 가는 길과 더 걸리는 시간이 나와요. 대중교통·자가용·도보·자전거·PM 중에 골라요. 장소는 이 기기에만 저장해요.
+>
+> 🏐 안치기
+> • 하루치 한꺼번에 뽑기: 남은 라운드를 통째로 뽑아 출전 수를 맞추고, 이어서 쉬는 일을 줄여요.
+> • 늦게 옴: 오는 시각을 정하면 그 뒤 경기부터 넣어요.
+> • 이미지로 저장: 누적표와 라운드 배치를 그림으로 저장하고 보낼 수 있어요.
+> ```
+> ```
+> 🏠 Search from my places
+> Save home, school or work and see teams and pickup games along the way. Tap a pin for the route and the extra time, by transit, car, foot, bike or scooter. Places are saved only on this device.
+>
+> 🏐 Lineup maker
+> • Draw the whole day at once, with even playing time and fewer back-to-back rests.
+> • Set a late arrival time for anyone.
+> • Save the summary and each round as images to share.
+> ```
+>
+> **36(2.16.0) 노트 — 프로덕션 30 이후 변경분 전부(35 가 게시되기 전에 대체해도 맞게).** 콘솔(UTF-16) 기준 KO 402자 / EN 469자(상한 500). EN 마지막 줄은 콘솔에서 500자를 넘어 줄였다:
 > ```
 > 💬 고객센터
 > 지도 왼쪽 위에서 문의하고 답글을 봐요. 원하면 답이 왔을 때 알림도 받아요.
@@ -269,7 +344,7 @@ English and Korean throughout. Start today! 🏐
 > 🏐 Lineup maker
 > Fairer playing time, fewer back-to-back rests, swap players by hand, 2–9 per team in 9-a-side.
 >
-> 🎨 New look matching the website, smoother sheets, and light haptics that follow your phone settings.
+> 🎨 New look matching the website, smoother sheets, and light haptics.
 > ```
 >
 > **35(2.15.0) 노트 — 프로덕션 30 이후 변경분 전부.** KO 367자 / EN 485자(상한 500):
@@ -820,6 +895,8 @@ Play는 **최소 2장, 최대 8장**. 아래 **8장 순서**(첫 3장이 목록 
 - [x] 개인정보처리방침 URL — 이미 새 주소로 저장돼 있음 (2026-09-07 확인)
 - [ ] What's new 붙여넣기
 - [ ] **답글 푸시가 들어간 첫 릴리스**: 데이터 보안 설문의 '기기 또는 기타 ID' 목적에 **앱 기능**을 더한다(푸시용 기기 토큰, 선택, 답을 보내면 삭제). 신고·문의의 답장받을 메일과 내용은 '이메일 주소'·'기타 사용자 제작 콘텐츠'의 앱 기능에 이미 들어 있다
+- [ ] **내 장소가 들어간 첫 프로덕션 릴리스(38)**: 앱이 적은 주소·장소 검색어와 좌표를 서버를 거쳐 지도 사업자로 보낸다(저장 안 함). 데이터 보안 설문의 '주소'·'위치'·'앱 내 검색 기록' 답이 맞는지 확인한다. 일시적으로만 처리해도 설문에는 적어야 한다
+- [ ] **새 동네 알림이 들어간 첫 릴리스(39)**: 스토어 설명(KO·EN)에 '새 동네 알림' 문단을 먼저 넣고, 앱 콘텐츠 > 민감한 앱 권한 > 위치 권한 신고서에 이 기능 하나만 적는다(영상 링크 필요). 데이터 보안의 '위치'는 그대로 '수집 안 함' — 위치가 휴대폰 밖으로 나가지 않는다
 - [ ] (심사 전) 데이터 안전 섹션·콘텐츠 등급 설문
 
 ### 연락처·정책 (Play Console → 매장 등록정보 & 앱 콘텐츠)

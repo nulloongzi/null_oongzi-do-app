@@ -11,6 +11,7 @@ on:
     paths:
       - "android/app/src/main/kotlin/**/NearAlert.kt"
       - "lib/screens/near_alert_sheet.dart"
+      - "lib/screens/map_screen.dart"
       - "lib/services/near_alert.dart"
       - "lib/services/deep_link_service.dart"
       - "lib/widgets/near_list_sheet.dart"

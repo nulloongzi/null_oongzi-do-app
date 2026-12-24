@@ -2,6 +2,8 @@
 // 두 팀이 네트를 사이에 두고 마주 보도록 아래 팀은 자리 배열을 뒤집는다.
 // 6인제는 로테이션이 있어 존(1~6)으로 서고, 9인제는 로테이션이 없어
 // 속공 수에 따른 포메이션의 줄 인원(2-4-3 · 3-4-2 · 4-3-2)대로 선다.
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../../models/anchigi/anchigi_constants.dart';
@@ -9,6 +11,7 @@ import '../../models/anchigi/anchigi_round.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_colors.dart';
+import 'anchigi_common.dart';
 
 /// 위 팀: 후위 1·6·5 / 전위 2·3·4. 아래 팀은 마주 보도록 좌우·앞뒤가 뒤집힌다.
 const List<List<int>> _topRows = [
@@ -21,7 +24,7 @@ const List<List<int>> _botRows = [
 ];
 
 /// 코트 한 칸. 비어 있으면 [pl] 이 null, 사람이 없어 비운 자리면 pl.empty.
-typedef _Cell = ({String label, SlotAssign? pl});
+typedef CourtCell = ({String label, SlotAssign? pl});
 
 /// 존 번호 → 배치된 사람. 존을 안 싣던 시절의 기록용 폴백.
 /// 센터 2 + 리베로 1(7인)이면 리베로는 코트 밖이라 존을 차지하지 않는다 —
@@ -56,6 +59,80 @@ typedef _Cell = ({String label, SlotAssign? pl});
   return (zones: z, off: off);
 }
 
+/// 코트 칸 머리에 붙는 작은 글씨 — 자리 이름이 있으면 그걸, 없으면 존 번호.
+String anchigiSeatLabel(SlotAssign x) {
+  if (x.label.isNotEmpty && x.zone != 0) {
+    return '${t('ag_court_zone_short')}${x.zone} · ${t(x.label)}';
+  }
+  if (x.label.isNotEmpty) return t(x.label);
+  if (x.zone != 0) return '${t('ag_court_zone_short')}${x.zone}';
+  return t('ag_posx_${x.pos}');
+}
+
+/// 한 팀의 코트 칸을 줄 단위로 만든다(화면과 저장 그림이 같이 쓴다).
+/// 6인제는 존(1~6)으로 두 줄, 9인제는 포메이션의 줄 인원대로 세 줄.
+({List<List<CourtCell>> rows, List<SlotAssign> off}) anchigiCourtRows(
+  GameResult game,
+  int teamIdx, {
+  required bool top,
+  required String sport,
+}) {
+  final lineup = game.teams[teamIdx];
+  final off = lineup.where((x) => x.off).toList();
+  final on = lineup.where((x) => !x.off).toList();
+
+  if (sport == 'v9') {
+    final ids = game.tpls;
+    final tpl = ids == null || teamIdx >= ids.length
+        ? null
+        : templateById(ids[teamIdx]);
+    final lens = (tpl?.rows != null && tpl!.slots.length == lineup.length)
+        ? tpl.rows!
+        : [for (var i = 0; i < on.length; i += 3) 3];
+    var rows = <List<CourtCell>>[];
+    var i = 0;
+    for (final n in lens) {
+      final take = on.skip(i).take(n).toList();
+      if (take.isEmpty) break;
+      rows.add([for (final x in take) (label: anchigiSeatLabel(x), pl: x)]);
+      i += n;
+    }
+    // 위쪽 팀은 네트가 아래라 뒷줄부터 그리고, 좌우도 뒤집힌다.
+    if (top) {
+      rows = rows.reversed.map((r) => r.reversed.toList()).toList();
+    }
+    return (rows: rows, off: off);
+  }
+
+  var byZone = <int, SlotAssign>{
+    for (final x in on)
+      if (x.zone != 0) x.zone: x,
+  };
+  var offAll = off;
+  if (byZone.isEmpty) {
+    // 존을 안 싣던 시절의 기록.
+    final legacy = _legacyZones(on);
+    byZone = legacy.zones;
+    if (legacy.off != null) offAll = [...off, legacy.off!];
+  }
+  final order = top ? _topRows : _botRows;
+  return (
+    rows: [
+      for (final row in order)
+        [
+          for (final zn in row)
+            (
+              label: byZone[zn] == null
+                  ? '${t('ag_court_zone_short')}$zn'
+                  : anchigiSeatLabel(byZone[zn]!),
+              pl: byZone[zn],
+            ),
+        ],
+    ],
+    off: offAll,
+  );
+}
+
 class AnchigiCourt extends StatelessWidget {
   final GameResult game;
 
@@ -85,13 +162,6 @@ class AnchigiCourt extends StatelessWidget {
     this.sport = 'v6',
   });
 
-  /// 이 팀을 어떤 구성으로 짰는지.
-  AnchigiTemplate? _tplOf(int teamIdx) {
-    final ids = game.tpls;
-    if (ids == null || teamIdx >= ids.length) return null;
-    return templateById(ids[teamIdx]);
-  }
-
   bool _isBorrowed(int teamIdx, String id) {
     final cores = teamCores;
     if (cores == null) return false;
@@ -99,133 +169,96 @@ class AnchigiCourt extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      _side(0, true),
-      // 네트.
-      Container(
-        height: 3,
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: NurungjiColors.brown.withValues(alpha: .45),
-          borderRadius: BorderRadius.circular(2),
+  Widget build(BuildContext context) => AgFrame(
+    child: ColoredBox(
+      color: NurungjiColors.light,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            _teamLine(0),
+            const SizedBox(height: 7),
+            _side(context, 0, true),
+            // 네트.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 30; i++)
+                    Expanded(
+                      child: Container(
+                        height: 2,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        color: NurungjiColors.dark,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _side(context, 1, false),
+            const SizedBox(height: 1),
+            _teamLine(1),
+          ],
         ),
       ),
-      _side(1, false),
-    ],
+    ),
   );
 
-  /// 코트 칸 머리에 붙는 작은 글씨 — 자리 이름이 있으면 그걸, 없으면 존 번호.
-  String _seatLabel(SlotAssign x) {
-    if (x.label.isNotEmpty && x.zone != 0) {
-      return '${t('ag_court_zone_short')}${x.zone} · ${t(x.label)}';
-    }
-    if (x.label.isNotEmpty) return t(x.label);
-    if (x.zone != 0) return '${t('ag_court_zone_short')}${x.zone}';
-    return t('ag_posx_${x.pos}');
-  }
-
-  /// 이 팀의 코트 칸을 줄 단위로 만든다.
-  /// 6인제는 존(1~6)으로 두 줄, 9인제는 포메이션의 줄 인원대로 세 줄.
-  ({List<List<_Cell>> rows, List<SlotAssign> off}) _layout(
-    List<SlotAssign> lineup,
-    bool top,
-    int teamIdx,
-  ) {
-    final off = lineup.where((x) => x.off).toList();
-    final on = lineup.where((x) => !x.off).toList();
-
-    if (sport == 'v9') {
-      final tpl = _tplOf(teamIdx);
-      final lens = (tpl?.rows != null && tpl!.slots.length == lineup.length)
-          ? tpl.rows!
-          : [for (var i = 0; i < on.length; i += 3) 3];
-      var rows = <List<_Cell>>[];
-      var i = 0;
-      for (final n in lens) {
-        final take = on.skip(i).take(n).toList();
-        if (take.isEmpty) break;
-        rows.add([for (final x in take) (label: _seatLabel(x), pl: x)]);
-        i += n;
-      }
-      // 위쪽 팀은 네트가 아래라 뒷줄부터 그리고, 좌우도 뒤집힌다.
-      if (top) {
-        rows = rows.reversed.map((r) => r.reversed.toList()).toList();
-      }
-      return (rows: rows, off: off);
-    }
-
-    var byZone = <int, SlotAssign>{
-      for (final x in on)
-        if (x.zone != 0) x.zone: x,
-    };
-    var offAll = off;
-    if (byZone.isEmpty) {
-      // 존을 안 싣던 시절의 기록.
-      final legacy = _legacyZones(on);
-      byZone = legacy.zones;
-      if (legacy.off != null) offAll = [...off, legacy.off!];
-    }
-    final order = top ? _topRows : _botRows;
-    return (
-      rows: [
-        for (final row in order)
-          [
-            for (final zn in row)
-              (
-                label: byZone[zn] == null
-                    ? '${t('ag_court_zone_short')}$zn'
-                    : _seatLabel(byZone[zn]!),
-                pl: byZone[zn],
-              ),
-          ],
+  /// 팀 이름과 인원. 그림처럼 위 팀은 맨 위, 아래 팀은 맨 아래.
+  Widget _teamLine(int teamIdx) {
+    final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
+    // 비운 자리는 인원으로 세지 않는다.
+    final filled = game.teams[teamIdx].where((x) => !x.empty).length;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(
+            color: NurungjiColors.dark,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Text(
+            '${t('ag_team_word')} $name',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        Text(
+          '$filled${t('ag_people')}',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: NurungjiColors.brown,
+          ),
+        ),
       ],
-      off: offAll,
     );
   }
 
-  Widget _side(int teamIdx, bool top) {
-    final lineup = game.teams[teamIdx];
-    final l = _layout(lineup, top, teamIdx);
-    final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
-    // 비운 자리는 인원으로 세지 않는다.
-    final filled = lineup.where((x) => !x.empty).length;
+  /// 자리 칸 높이. 휴대폰 글자를 키우면 칸도 같이 커져 아래가 잘리지 않는다.
+  double _cellHeight(BuildContext context) =>
+      max(58, MediaQuery.textScalerOf(context).scale(58));
+
+  Widget _side(BuildContext context, int teamIdx, bool top) {
+    final height = _cellHeight(context);
+    final l = anchigiCourtRows(game, teamIdx, top: top, sport: sport);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${t('ag_team_word')} $name',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .5,
-                  color: NurungjiColors.dark,
-                ),
-              ),
-              Text(
-                '$filled${t('ag_people')}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
-                ),
-              ),
-            ],
-          ),
-        ),
         for (final row in l.rows)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               children: [
                 for (var i = 0; i < row.length; i++) ...[
-                  Expanded(child: _cell(teamIdx, row[i].label, row[i].pl)),
+                  Expanded(
+                    child: _cell(teamIdx, row[i].label, row[i].pl, height),
+                  ),
                   if (i != row.length - 1) const SizedBox(width: 6),
                 ],
               ],
@@ -237,7 +270,7 @@ class AnchigiCourt extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Row(
               children: [
-                Flexible(child: _cell(teamIdx, _seatLabel(o), o)),
+                Flexible(child: _cell(teamIdx, anchigiSeatLabel(o), o, height)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -256,10 +289,10 @@ class AnchigiCourt extends StatelessWidget {
     );
   }
 
-  Widget _cell(int teamIdx, String label, SlotAssign? pl) {
+  Widget _cell(int teamIdx, String label, SlotAssign? pl, double height) {
     if (pl == null) {
       return Container(
-        height: 58,
+        height: height,
         decoration: BoxDecoration(
           color: NurungjiColors.chipBg.withValues(alpha: .5),
           borderRadius: BorderRadius.circular(10),
@@ -275,7 +308,8 @@ class AnchigiCourt extends StatelessWidget {
       return GestureDetector(
         onTap: onSeat == null ? null : () => onSeat!(ref),
         child: Container(
-          height: 58,
+          height: height,
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: sel
@@ -290,7 +324,7 @@ class AnchigiCourt extends StatelessWidget {
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
@@ -329,7 +363,8 @@ class AnchigiCourt extends StatelessWidget {
           ? null
           : () => onPick!(pl.id),
       child: Container(
-        height: 58,
+        height: height,
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         decoration: BoxDecoration(
           color: hl
@@ -342,7 +377,7 @@ class AnchigiCourt extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
@@ -365,6 +400,7 @@ class AnchigiCourt extends StatelessWidget {
               ),
             ),
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _posBadge(pl.pos, color),
                 if (borrowed) ...[

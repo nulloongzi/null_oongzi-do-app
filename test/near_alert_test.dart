@@ -232,6 +232,20 @@ void main() {
     expect(uses, ['lib/services/near_alert.dart']);
   });
 
+  test('알린 동네가 남는 파일은 백업과 새 폰으로 옮기기에서 빠져 있다', () {
+    String read(String f) => File('android/app/src/main/$f').readAsStringSync();
+    const skip = '<exclude domain="sharedpref" path="near_alert.xml" />';
+    expect(skip.allMatches(read('res/xml/backup_rules.xml')).length, 1);
+    expect(
+      skip.allMatches(read('res/xml/data_extraction_rules.xml')).length,
+      2,
+    );
+    expect(
+      read('kotlin/com/nulloongzi/nulloongzido/NearAlert.kt'),
+      contains('getSharedPreferences("near_alert"'),
+    );
+  });
+
   test('여러 곳 알림의 링크는 알린 곳의 이름표를 차례로 담는다', () {
     // NearAlert.kt 는 값을 Uri.encode 로 감싼다
     final d = parseDeepLink(

@@ -34,6 +34,7 @@ import '../services/urgent.dart';
 import '../services/urgent_service.dart';
 import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
+import '../services/my_places.dart';
 import '../services/near_alert.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
@@ -45,6 +46,7 @@ import '../widgets/near_alert_row.dart';
 import '../widgets/near_list_sheet.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
+import 'places_map_screen.dart';
 import 'anchigi_screen.dart';
 import 'club_form_screen.dart';
 import 'lunchbox_screen.dart';
@@ -119,6 +121,7 @@ class _MapScreenState extends State<MapScreen> {
     FriendsHub.instance.start(); // 밥친구: 로그인(익명 제외)하면 관계 구독 → 🍚 배지
     LunchboxService.startGuestMerge(); // 로그인 전 담은 도시락 → 로그인하면 계정으로
     focusMapRequest.addListener(_onFocusMapRequest);
+    openHitRequest.addListener(_onOpenHit);
     clubsReloadRequest.addListener(_onClubsReloadRequest);
     _roomTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -134,6 +137,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     focusMapRequest.removeListener(_onFocusMapRequest);
+    openHitRequest.removeListener(_onOpenHit);
     clubsReloadRequest.removeListener(_onClubsReloadRequest);
     detailPanel.value = null; // 화면 떠날 때 잔존 패널 정리
     _layers.dispose();
@@ -277,8 +281,10 @@ class _MapScreenState extends State<MapScreen> {
       if (kCaptureMode) _runCapture(d.id, d.lang);
       return;
     }
-    // 켜는 시트나 목록을 띄운 채 홈에 나갔다가 알림을 누르면, 그 시트가 팀 상세를 가린다
-    if (_nearSheetOpen) Navigator.of(context).pop();
+    // 켜는 시트나 목록, 내 장소를 띄운 채 홈에 나갔다가 알림을 누르면, 그 화면이 팀 상세를 가린다
+    if (_nearSheetOpen || _placesOpen) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
     // 밥친구 초대 링크 → 로그인 뒤 🍚 팝업 둘째 장의 추가 화면에서 코드를 바로 찾는다
     if (d.kind == 'invite') {
       Track.event('deep_link_open', {'invite': 1});
@@ -381,6 +387,7 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   bool _nearSheetOpen = false; // 켜는 시트나 알린 곳의 목록
+  bool _placesOpen = false; // 내 장소 지도
 
   Future<void> _openNearAlert() async {
     _setTopPanel(null);
@@ -2549,6 +2556,16 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('open_places'),
+              onPressed: _openPlaces,
+              style: style,
+              child: Text(t('pl_open'), maxLines: 1),
+            ),
+          ),
         ],
       ),
     );
@@ -2568,6 +2585,49 @@ class _MapScreenState extends State<MapScreen> {
           ),
       ],
     );
+  }
+
+  // ── 내 장소에서 찾기 ──
+  Future<void> _openPlaces() async {
+    _setTopPanel(null);
+    final data = await MyPlaces.load();
+    final cam = (await _controller?.getCameraPosition())?.target;
+    if (!mounted) return;
+    _placesOpen = true;
+    final hit = await Navigator.push<PlaceHit>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlacesMapScreen(
+          data: data,
+          clubs: _clubs,
+          spots: _spots,
+          center: (
+            lat: cam?.latitude ?? 37.5559,
+            lng: cam?.longitude ?? 127.0838,
+          ),
+        ),
+      ),
+    );
+    _placesOpen = false;
+    if (hit != null && mounted) await _showHit(hit);
+  }
+
+  // 도시락 식단표의 추천에서 고른 곳
+  void _onOpenHit() {
+    final hit = openHitRequest.value;
+    if (hit == null || !mounted) return;
+    openHitRequest.value = null;
+    _showHit(hit);
+  }
+
+  Future<void> _showHit(PlaceHit hit) async {
+    if (hit.club case final c?) {
+      _onTab('clubs');
+      await _focusAndShowClub(c);
+    } else {
+      _onTab('pickup');
+      await _focusAndShowSpot(hit.spot!);
+    }
   }
 
   Future<void> _openGuide(Guide g) async {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 내 장소·내 일정은 이 기기에만 둔다(파일 이름은 lib/services/my_places.dart). 새 동네 알림(NearAlert.kt)도 어느 동네에서 알렸는지 남으므로 같다: 구글 드라이브 백업과 새 폰으로 옮기기에서 뺀다 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="nulloong_places.xml" />
+        <exclude domain="sharedpref" path="near_alert.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="nulloong_places.xml" />
+        <exclude domain="sharedpref" path="near_alert.xml" />
+    </device-transfer>
+</data-extraction-rules>

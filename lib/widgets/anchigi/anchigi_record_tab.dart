@@ -7,6 +7,8 @@ import '../../services/anchigi/anchigi_store.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_common.dart';
+import 'anchigi_image_dialog.dart';
+import 'anchigi_record_table.dart';
 import '../dialog_buttons.dart';
 
 class AnchigiRecordTab extends StatelessWidget {
@@ -30,21 +32,30 @@ class AnchigiRecordTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    t('ag_record_title'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: NurungjiColors.dark,
+                  Expanded(
+                    child: Text(
+                      t('ag_record_title'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: NurungjiColors.dark,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   AgStatChip(
                     label: '',
                     value: tf('ag_rounds_confirmed', {
                       'n': '${store.round - 1}',
                     }),
                   ),
+                  if (rows.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    AgIconButton(
+                      Icons.save_outlined,
+                      t('ag_img_btn'),
+                      onTap: () => showAnchigiImages(context, store),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -63,21 +74,15 @@ class AnchigiRecordTab extends StatelessWidget {
                   ),
                 )
               else ...[
-                // 가로 폭이 좁으면 표가 눌리므로 가로 스크롤을 허용한다.
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: _table(rows),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  t('ag_stat_hint'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: NurungjiColors.brown,
+                // 경기별 배치가 남아 있지 않은 옛 저장본은 합계만 보여준다.
+                if (store.pastRounds.isNotEmpty &&
+                    store.pastRounds.length == store.round - 1)
+                  AnchigiRecordTable(store: store)
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: _table(rows),
                   ),
-                ),
               ],
             ],
           ),
