@@ -857,7 +857,14 @@ void main() {
             lessThanOrEqualTo(12 * 6 * 1.15),
             reason: 'mixed=$mixed',
           );
-          expect(mixed, lessThan(plain * 0.8), reason: 'plain=$plain');
+          // 최소(72)는 섞어도 못 줄이므로 그 위로 남는 짝끼리 견준다. 총합끼리 견주면
+          // plain 이 우연히 90 이하일 때 mixed 가 최소여도 떨어진다.
+          const floor = 12 * 6;
+          expect(
+            mixed - floor,
+            lessThan((plain - floor) * 0.6),
+            reason: 'plain=$plain mixed=$mixed',
+          );
         }
       });
     }
