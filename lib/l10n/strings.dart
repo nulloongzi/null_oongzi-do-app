@@ -1175,12 +1175,14 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_come_clear': {'ko': '처음부터 있음', 'en': 'Here from the start'},
   'ag_come_hint': {
     'ko':
-        '늦게 오는 사람은 "늦게 옴"을, 먼저 가는 사람은 이름 옆 "끝까지"를 눌러 시각을 정하세요. 그 시각에 맞는 경기에만 들어가요.',
+        '늦게 오는 사람은 "늦게 옴"을, 먼저 가는 사람은 이름 옆 "일찍 감"을 눌러 시각을 정하세요. 그 시각에 맞는 경기에만 들어가요.',
     'en':
-        'Tap "Late" to set an arrival time, or "Stays" next to the name to set a leave time. Players only join games inside those times.',
+        'Tap "Late" to set an arrival time, or "Leaves early" next to the name to set a leave time. Players only join games inside those times.',
   },
   'ag_leave_title': {'ko': '퇴장 시간', 'en': 'Leave time'},
-  'ag_leave_none': {'ko': '끝까지', 'en': 'Stays'},
+  'ag_leave_none': {'ko': '일찍 감', 'en': 'Leaves early'},
+  'ag_leave_at': {'ko': '{t} 퇴장', 'en': 'Leaves {t}'},
+  'ag_leave_clear': {'ko': '끝까지 있음', 'en': 'Here until the end'},
 
   // 기록
   'ag_record_title': {'ko': '누적 기록', 'en': 'Cumulative record'},
@@ -1387,8 +1389,17 @@ const Map<String, Map<String, String>> kStrings = {
     'en': 'Teammate pairs {a}/{b} · most frequent pair {c}× ({d})',
   },
   'ag_img_brand': {'ko': '누룽지도 안치기', 'en': 'Nulloongzi-do Anchigi'},
-  'ag_img_save_one': {'ko': '이 그림 저장', 'en': 'Save this image'},
-  'ag_img_share_all': {'ko': '{n}장 모두 보내기', 'en': 'Share all {n}'},
+  'ag_img_save_all': {'ko': '{n}장 모두 저장', 'en': 'Save all {n}'},
+  'ag_img_saved_all': {
+    'ko': '{n}장을 갤러리에 저장했어요',
+    'en': 'Saved {n} images to your gallery',
+  },
+  'ag_img_saved_some': {
+    'ko': '{n}장 가운데 {k}장만 저장했어요',
+    'en': 'Saved only {k} of {n}',
+  },
+  'ag_img_save_one': {'ko': '이 그림만 저장', 'en': 'Save this one'},
+  'ag_img_share_all': {'ko': '공유하기', 'en': 'Share'},
   'ag_img_saved': {'ko': '갤러리에 저장했어요', 'en': 'Saved to your gallery'},
   'ag_img_save_fail': {
     'ko': '저장하지 못했어요. 잠시 후 다시 해 주세요.',

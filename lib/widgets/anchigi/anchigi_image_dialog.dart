@@ -1,5 +1,6 @@
-// anchigi_image_dialog.dart — '이미지로 저장' 창. 그림을 골라 보고 갤러리에 저장하거나 한꺼번에 보낸다.
-// 웹 js/anchigi-image.js 의 그림 창과 같은 구성(가운데 팝업 · 고르는 줄 · 미리보기 · 버튼 둘).
+// anchigi_image_dialog.dart — '이미지로 저장' 창. 그림을 골라 보고 한꺼번에 또는 한 장씩 갤러리에 저장하거나 공유한다.
+// 웹 js/anchigi-image.js 의 그림 창과 같은 구성(가운데 팝업 · 고르는 줄 · 미리보기)이고,
+// 버튼은 '모두 갤러리에 저장'이 하나 더 있다.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -79,6 +80,23 @@ class _AnchigiImageDialogState extends State<AnchigiImageDialog> {
     );
   }
 
+  /// 차례대로 갤러리에. 하다가 막히면 몇 장까지 됐는지 알려 준다.
+  Future<String> _saveAll() async {
+    final shots = _shots!;
+    var done = 0;
+    try {
+      for (final s in shots) {
+        if (!await savePngToGallery(s.png, s.name)) return t('frame_denied');
+        done++;
+      }
+    } catch (e) {
+      if (done == 0) rethrow;
+      debugPrint('anchigi image: $e');
+      return tf('ag_img_saved_some', {'n': '${shots.length}', 'k': '$done'});
+    }
+    return tf('ag_img_saved_all', {'n': '$done'});
+  }
+
   Future<String> _share() async {
     final dir = await getTemporaryDirectory();
     final files = <XFile>[];
@@ -155,11 +173,23 @@ class _AnchigiImageDialogState extends State<AnchigiImageDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (shots.length > 1) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: DialogBtn.primary(
+                      tf('ag_img_save_all', {'n': '${shots.length}'}),
+                      onPressed: _busy
+                          ? null
+                          : () => _run(_saveAll, t('ag_img_save_fail')),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Row(
                   children: [
                     Expanded(
                       child: DialogBtn.ghost(
-                        tf('ag_img_share_all', {'n': '${shots.length}'}),
+                        t('ag_img_share_all'),
                         onPressed: _busy
                             ? null
                             : () => _run(_share, t('err_share')),
@@ -167,7 +197,7 @@ class _AnchigiImageDialogState extends State<AnchigiImageDialog> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: DialogBtn.primary(
+                      child: DialogBtn.ghost(
                         t('ag_img_save_one'),
                         onPressed: _busy
                             ? null

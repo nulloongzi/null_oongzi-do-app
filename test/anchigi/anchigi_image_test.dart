@@ -2,6 +2,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nulloongzido/models/anchigi/anchigi_player.dart';
 import 'package:nulloongzido/models/anchigi/anchigi_round.dart';
@@ -138,7 +139,7 @@ void main() {
     }
   });
 
-  testWidgets('그림 창: 고르는 줄과 버튼이 나오고 닫힌다', (tester) async {
+  Future<void> openDialog(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -162,8 +163,13 @@ void main() {
       );
       await tester.pump();
     }
+  }
+
+  testWidgets('그림 창: 고르는 줄과 버튼이 나오고 닫힌다', (tester) async {
+    await openDialog(tester);
     expect(find.text(t('ag_img_table')), findsOneWidget);
-    expect(find.text('3장 모두 보내기'), findsOneWidget);
+    expect(find.text('3장 모두 저장'), findsOneWidget);
+    expect(find.text('공유하기'), findsOneWidget);
     expect(find.text(t('ag_img_save_one')), findsOneWidget);
     await tester.tap(find.text('1R'));
     await tester.pump();
@@ -171,5 +177,66 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(find.byType(AnchigiImageDialog), findsNothing);
+  });
+
+  group('모두 갤러리에 저장', () {
+    /// 갤러리 흉내. [room] 장까지만 받고 그 뒤로는 실패한다.
+    List<String> fakeGallery(
+      WidgetTester tester, {
+      bool access = true,
+      int room = 99,
+    }) {
+      final saved = <String>[];
+      final m = tester.binding.defaultBinaryMessenger;
+      const gal = MethodChannel('gal'),
+          own = MethodChannel('nulloongzido/gallery');
+      m.setMockMethodCallHandler(gal, (c) async {
+        if (c.method == 'hasAccess' || c.method == 'requestAccess') {
+          return access;
+        }
+        throw PlatformException(code: 'UNEXPECTED');
+      });
+      m.setMockMethodCallHandler(own, (c) async {
+        if (saved.length >= room) return false;
+        saved.add((c.arguments as Map)['name'] as String);
+        return true;
+      });
+      addTearDown(() {
+        m.setMockMethodCallHandler(gal, null);
+        m.setMockMethodCallHandler(own, null);
+      });
+      return saved;
+    }
+
+    Future<void> saveAll(WidgetTester tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text('3장 모두 저장'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('세 장이 차례대로 들어가고 몇 장인지 알려 준다', (tester) async {
+      final saved = fakeGallery(tester);
+      await saveAll(tester);
+      expect(saved, [
+        'anchigi-2026-12-26-table',
+        'anchigi-2026-12-26-1R',
+        'anchigi-2026-12-26-2R',
+      ]);
+      expect(find.text('3장을 갤러리에 저장했어요'), findsOneWidget);
+    });
+
+    testWidgets('하다가 막히면 저장한 장수를 알려 준다', (tester) async {
+      final saved = fakeGallery(tester, room: 2);
+      await saveAll(tester);
+      expect(saved.length, 2);
+      expect(find.textContaining('3장 가운데 2장만'), findsOneWidget);
+    });
+
+    testWidgets('사진 권한이 없으면 저장하지 않고 알려 준다', (tester) async {
+      final saved = fakeGallery(tester, access: false);
+      await saveAll(tester);
+      expect(saved, isEmpty);
+      expect(find.text(t('frame_denied')), findsOneWidget);
+    });
   });
 }
