@@ -10,12 +10,15 @@ import 'package:nulloongzido/screens/places_map_screen.dart';
 import 'package:nulloongzido/screens/places_sheet.dart';
 import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/services/my_places.dart';
+import 'package:nulloongzido/services/my_week.dart';
 import 'package:nulloongzido/services/place_route.dart';
 import 'package:nulloongzido/services/place_search.dart';
 import 'package:nulloongzido/widgets/app_sheet.dart';
 import 'package:nulloongzido/theme.dart';
 import 'package:nulloongzido/widgets/places_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/device_store.dart';
 
 const gangnam = (lat: 37.4979, lng: 127.0276);
 const suwon = (lat: 37.2659, lng: 127.0001);
@@ -143,7 +146,7 @@ void main() {
 
   group('기기 저장', () {
     test('담은 그대로 돌아온다', () async {
-      SharedPreferences.setMockInitialValues({});
+      emptyDevice();
       final d = await MyPlaces.load();
       expect((d.list.length, d.mode, d.minutes), (0, PlaceMode.transit, 60));
       d.list.add(const MyPlace(name: '집', addr: '수원역', at: suwon));
@@ -155,13 +158,28 @@ void main() {
       expect((b.mode, b.minutes), (PlaceMode.pm, 30));
     });
 
+    test('예전 자리(2.17.0)의 장소를 옮겨 오고, 그 자리는 비운다', () async {
+      emptyDevice();
+      SharedPreferences.setMockInitialValues({
+        'nulloong_places': jsonEncode({
+          'list': [const MyPlace(name: '집', addr: '', at: suwon)],
+        }),
+      });
+      expect((await MyPlaces.load()).list.single.name, '집');
+      final old = await SharedPreferences.getInstance();
+      expect(old.containsKey('nulloong_places'), isFalse);
+      expect((await MyPlaces.load()).list.single.name, '집');
+      await MyPlaces.forget(); // 계정을 지울 때
+      expect((await MyPlaces.load()).list, isEmpty);
+    });
+
     test('깨진 값은 버린다', () async {
       for (final raw in ['{', '[]', '{"list":3,"mode":1,"minutes":"x"}']) {
-        SharedPreferences.setMockInitialValues({'nulloong_places': raw});
+        emptyDevice({'nulloong_places': raw});
         final d = await MyPlaces.load();
         expect((d.list.length, d.mode, d.minutes), (0, PlaceMode.transit, 60));
       }
-      SharedPreferences.setMockInitialValues({
+      emptyDevice({
         'nulloong_places': jsonEncode({
           'list': [
             {'name': '집', 'lat': 37, 'lng': 127},
@@ -237,7 +255,7 @@ void main() {
       MyPlaces data, {
       List<PlaceSpot>? found = const [station],
     }) async {
-      SharedPreferences.setMockInitialValues({});
+      emptyDevice();
       appLang.value = 'ko';
       closed = null;
       tester.view.physicalSize = const Size(360, 800);
@@ -388,7 +406,7 @@ void main() {
     }
 
     Future<void> pump(WidgetTester tester, List<MyPlace> list) async {
-      SharedPreferences.setMockInitialValues({});
+      emptyDevice();
       appLang.value = 'ko';
       asked = [];
       opened = null;
@@ -409,6 +427,7 @@ void main() {
                       list: list,
                       mode: PlaceMode.car,
                       minutes: 30,
+                      me: MyWeek(), // 내 일정은 이미 물어봤다
                     ),
                     clubs: [far, mid, near],
                     spots: [spot],

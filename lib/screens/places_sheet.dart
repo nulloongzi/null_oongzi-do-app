@@ -7,23 +7,25 @@ import 'package:flutter/material.dart';
 
 import '../services/i18n.dart';
 import '../services/my_places.dart';
+import '../services/my_week.dart';
 import '../services/place_search.dart';
 import '../theme.dart';
 import '../widgets/dialog_buttons.dart';
 import '../widgets/form_parts.dart';
+import '../widgets/place_icon.dart';
 import 'place_spot_screen.dart';
 
 const _nameKeys = ['pl_n_home', 'pl_n_work', 'pl_n_school', 'pl_n_family'];
-const _icons = {
-  'pl_n_home': Icons.home_outlined,
-  'pl_n_work': Icons.work_outline_rounded,
-};
+const _first = ['pl_n_home', 'pl_n_work']; // 비어 있으면 먼저 권하는 이름
 
 class PlacesSheet extends StatefulWidget {
   final MyPlaces data;
 
   /// '지도에서 고르기'를 시작할 자리.
   final LatLng center;
+
+  /// 고치던 중인 일정 줄. 장소를 지우면 번호를 함께 맞춘다.
+  final List<WeekRow> draft;
   final Future<List<PlaceSpot>?> Function(String) search;
 
   /// 테스트에서 네이버 지도와 주소 찾기 대신 쓸 것.
@@ -34,6 +36,7 @@ class PlacesSheet extends StatefulWidget {
     super.key,
     required this.data,
     required this.center,
+    this.draft = const [],
     this.search = searchPlaces,
     this.map,
     this.addressOf = addressAt,
@@ -165,7 +168,11 @@ class _PlacesSheetState extends State<PlacesSheet> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _data.list.remove(p));
+    final at = _data.list.indexOf(p);
+    setState(() => _data.list.removeAt(at));
+    // 내 일정은 장소를 번호로 가리킨다
+    dropPlace(_data.me?.rows ?? const [], at);
+    dropPlace(widget.draft, at);
     await _save();
   }
 
@@ -196,11 +203,11 @@ class _PlacesSheetState extends State<PlacesSheet> {
             for (final (i, h) in _hits.indexed) _hit(i, h),
           ] else ...[
             if (!full)
-              for (final k in _icons.keys)
+              for (final k in _first)
                 if (!_data.list.any((p) => p.name == t(k)))
                   _row(
                     key: ValueKey('pl_add_$k'),
-                    icon: _icons[k]!,
+                    icon: placeIcon(t(k)),
                     title: Text(
                       tf('pl_add', {'name': t(k)}),
                       style: _titleStyle,
@@ -268,9 +275,7 @@ class _PlacesSheetState extends State<PlacesSheet> {
 
   Widget _mine(int i, MyPlace p) => _row(
     key: ValueKey('pl_mine_$i'),
-    icon:
-        _icons[_nameKeys.where((k) => t(k) == p.name).firstOrNull] ??
-        Icons.place_outlined,
+    icon: placeIcon(p.name),
     title: Text(p.name, style: _titleStyle),
     lines: [p.addr],
     onTap: () => _confirm(
