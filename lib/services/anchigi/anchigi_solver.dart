@@ -1329,8 +1329,8 @@ class AnchigiSolver {
     var bestT = 0, bestBud = 0, bestPass = 0;
     var bestRestC = true;
     // 예산 완화는 최후의 수단 — 각 예산에서 코어를 여러 번 다시 짜본 뒤에야 올린다.
-    // ☕ 가 있으면 뒤 절반만 통할 수 있어 더 해 본다(40번으로는 200번에 한 번꼴로 놓쳤다).
-    final tries = pool.any((p) => p.restFirst) ? 200 : 80;
+    // ☕ 가 있으면 뒤 절반만 통할 수 있어 더 해 본다(40번으로는 수백 번에 한 번꼴로 놓쳤다).
+    final tries = pool.any((p) => p.restFirst) ? 120 : 80;
     for (var pass = 0; pass < 2 && found == null; pass++) {
       for (var bud = _budStart; bud <= kMaxBudget && found == null; bud++) {
         for (var i = 0; i < tries && found == null; i++) {
