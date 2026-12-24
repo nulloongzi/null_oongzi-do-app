@@ -19,10 +19,13 @@ List<(String, List<PlayerRef>)> absentGroups(GameResult g) => [
 
 /// 표 색 — '이미지로 저장' 누적표와 같은 값. 줄무늬 · 칸 줄 · 짚은 사람.
 const Color kAgStripe = Color(0xFFFBF1D6);
+
+/// 화면 명단 · 기록의 줄 사이 — 그림보다 옅게.
+const Color kAgHair = Color(0xFFF0E7D3);
 const Color kAgLine = Color(0xFFE0D3C2);
 const Color kAgPicked = Color(0xFFFFE9A3);
 
-/// 그림과 같은 진갈 테두리 상자(명단 · 기록 · 코트).
+/// 그림과 같은 진갈 테두리 상자(코트).
 class AgFrame extends StatelessWidget {
   final Widget child;
 
@@ -48,7 +51,10 @@ class AgPosTag extends StatelessWidget {
   final String pos;
   final double width;
 
-  const AgPosTag(this.pos, {super.key, this.width = 32});
+  /// 옅은 바탕에 자리 색 글씨 — 칸이 빽빽한 표에서.
+  final bool soft;
+
+  const AgPosTag(this.pos, {super.key, this.width = 32, this.soft = false});
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +63,7 @@ class AgPosTag extends StatelessWidget {
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
       decoration: BoxDecoration(
-        color: c.fill,
+        color: soft ? c.fill.withValues(alpha: .14) : c.fill,
         borderRadius: BorderRadius.circular(7),
       ),
       child: FittedBox(
@@ -68,7 +74,7 @@ class AgPosTag extends StatelessWidget {
             fontSize: 11,
             height: 1.2,
             fontWeight: FontWeight.w800,
-            color: c.onFill,
+            color: soft ? agTierStyle(pos, 'sub').fg : c.onFill,
           ),
         ),
       ),

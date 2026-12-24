@@ -283,12 +283,10 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 )
               else
-                AgFrame(
-                  child: Column(
-                    children: [
-                      for (final (i, p) in s.players.indexed) _playerRow(i, p),
-                    ],
-                  ),
+                Column(
+                  children: [
+                    for (final (i, p) in s.players.indexed) _playerRow(i, p),
+                  ],
                 ),
               const SizedBox(height: 8),
               Text(
@@ -314,12 +312,11 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   Widget _playerRow(int i, AnchigiPlayer p) {
     final team = _pinTeamOf(p);
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 3, 4, 9),
-      color: s.picked == p.id
-          ? kAgPicked
-          : i.isOdd
-          ? kAgStripe
-          : Colors.white,
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 9),
+      decoration: BoxDecoration(
+        color: s.picked == p.id ? kAgPicked : null,
+        border: i == 0 ? null : const Border(top: BorderSide(color: kAgHair)),
+      ),
       child: Column(
         children: [
           Row(
@@ -356,7 +353,8 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                     ),
                     // 더보기에서 정해 둔 것만 작게 보인다.
                     if (p.pinned != null) _flag('📌', t('ag_pin_off_title')),
-                    if (team != null) _flag(kTeamName[team], t('ag_team_pick')),
+                    if (team != null)
+                      _flag(kTeamName[team], t('ag_team_pick'), tag: true),
                     if (p.restFirst) _flag('☕', t('ag_rest_first')),
                     if (s.useTags && p.gender != null)
                       _flag(t('ag_g_${p.gender}'), t('ag_g_none')),
@@ -392,15 +390,25 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
   }
 
   /// 이름 옆 작은 표시.
-  Widget _flag(String text, String meaning) => Padding(
-    padding: const EdgeInsets.only(left: 5),
+  /// 켜 둔 것 하나. [tag]는 그림이 아닌 글자(팀 A)를 이름과 구분하려고 이름표로.
+  Widget _flag(String text, String meaning, {bool tag = false}) => Container(
+    margin: const EdgeInsets.only(left: 5),
+    padding: tag
+        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 1)
+        : null,
+    decoration: tag
+        ? BoxDecoration(
+            color: NurungjiColors.dark,
+            borderRadius: BorderRadius.circular(6),
+          )
+        : null,
     child: Text(
       text,
       semanticsLabel: meaning.isEmpty ? null : '$meaning $text',
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w800,
-        color: NurungjiColors.brown,
+        color: tag ? Colors.white : NurungjiColors.brown,
       ),
     ),
   );
