@@ -70,6 +70,7 @@ class AnchigiHelpTab extends StatelessWidget {
             _qa(t('ag_help_q1'), t('ag_help_a1')),
             _qa(t('ag_help_q2'), t('ag_help_a2')),
             _qa(t('ag_help_q3'), t('ag_help_a3')),
+            _qa(t('ag_help_q7'), t('ag_help_a7')),
             _qa(t('ag_help_q4'), t('ag_help_a4')),
             _qa(t('ag_help_q6'), t('ag_help_a6')),
           ],

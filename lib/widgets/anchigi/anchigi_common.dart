@@ -2,7 +2,19 @@
 // 웹 .fold-card, .seg, .msg 스타일을 앱 디자인 토큰으로 옮김.
 import 'package:flutter/material.dart';
 
+import '../../models/anchigi/anchigi_round.dart';
+import '../../services/i18n.dart';
 import '../../theme.dart';
+
+/// 그 경기에 없는 사람들을 '도착 전' · '퇴장'으로 나눈다. 화면과 그림이 같이 쓴다.
+List<(String, List<PlayerRef>)> absentGroups(GameResult g) => [
+  for (final late in [true, false])
+    if (g.left.any((x) => x.late == late))
+      (
+        t(late ? 'ag_late_word' : 'ag_leave_word'),
+        g.left.where((x) => x.late == late).toList(),
+      ),
+];
 
 /// 안치기 카드 한 장. 웹의 .card와 같은 크림색 박스.
 class AgCard extends StatelessWidget {

@@ -21,7 +21,7 @@ const List<List<int>> _botRows = [
 ];
 
 /// 코트 한 칸. 비어 있으면 [pl] 이 null, 사람이 없어 비운 자리면 pl.empty.
-typedef _Cell = ({String label, SlotAssign? pl});
+typedef CourtCell = ({String label, SlotAssign? pl});
 
 /// 존 번호 → 배치된 사람. 존을 안 싣던 시절의 기록용 폴백.
 /// 센터 2 + 리베로 1(7인)이면 리베로는 코트 밖이라 존을 차지하지 않는다 —
@@ -56,6 +56,80 @@ typedef _Cell = ({String label, SlotAssign? pl});
   return (zones: z, off: off);
 }
 
+/// 코트 칸 머리에 붙는 작은 글씨 — 자리 이름이 있으면 그걸, 없으면 존 번호.
+String anchigiSeatLabel(SlotAssign x) {
+  if (x.label.isNotEmpty && x.zone != 0) {
+    return '${t('ag_court_zone_short')}${x.zone} · ${t(x.label)}';
+  }
+  if (x.label.isNotEmpty) return t(x.label);
+  if (x.zone != 0) return '${t('ag_court_zone_short')}${x.zone}';
+  return t('ag_posx_${x.pos}');
+}
+
+/// 한 팀의 코트 칸을 줄 단위로 만든다(화면과 저장 그림이 같이 쓴다).
+/// 6인제는 존(1~6)으로 두 줄, 9인제는 포메이션의 줄 인원대로 세 줄.
+({List<List<CourtCell>> rows, List<SlotAssign> off}) anchigiCourtRows(
+  GameResult game,
+  int teamIdx, {
+  required bool top,
+  required String sport,
+}) {
+  final lineup = game.teams[teamIdx];
+  final off = lineup.where((x) => x.off).toList();
+  final on = lineup.where((x) => !x.off).toList();
+
+  if (sport == 'v9') {
+    final ids = game.tpls;
+    final tpl = ids == null || teamIdx >= ids.length
+        ? null
+        : templateById(ids[teamIdx]);
+    final lens = (tpl?.rows != null && tpl!.slots.length == lineup.length)
+        ? tpl.rows!
+        : [for (var i = 0; i < on.length; i += 3) 3];
+    var rows = <List<CourtCell>>[];
+    var i = 0;
+    for (final n in lens) {
+      final take = on.skip(i).take(n).toList();
+      if (take.isEmpty) break;
+      rows.add([for (final x in take) (label: anchigiSeatLabel(x), pl: x)]);
+      i += n;
+    }
+    // 위쪽 팀은 네트가 아래라 뒷줄부터 그리고, 좌우도 뒤집힌다.
+    if (top) {
+      rows = rows.reversed.map((r) => r.reversed.toList()).toList();
+    }
+    return (rows: rows, off: off);
+  }
+
+  var byZone = <int, SlotAssign>{
+    for (final x in on)
+      if (x.zone != 0) x.zone: x,
+  };
+  var offAll = off;
+  if (byZone.isEmpty) {
+    // 존을 안 싣던 시절의 기록.
+    final legacy = _legacyZones(on);
+    byZone = legacy.zones;
+    if (legacy.off != null) offAll = [...off, legacy.off!];
+  }
+  final order = top ? _topRows : _botRows;
+  return (
+    rows: [
+      for (final row in order)
+        [
+          for (final zn in row)
+            (
+              label: byZone[zn] == null
+                  ? '${t('ag_court_zone_short')}$zn'
+                  : anchigiSeatLabel(byZone[zn]!),
+              pl: byZone[zn],
+            ),
+        ],
+    ],
+    off: offAll,
+  );
+}
+
 class AnchigiCourt extends StatelessWidget {
   final GameResult game;
 
@@ -85,13 +159,6 @@ class AnchigiCourt extends StatelessWidget {
     this.sport = 'v6',
   });
 
-  /// 이 팀을 어떤 구성으로 짰는지.
-  AnchigiTemplate? _tplOf(int teamIdx) {
-    final ids = game.tpls;
-    if (ids == null || teamIdx >= ids.length) return null;
-    return templateById(ids[teamIdx]);
-  }
-
   bool _isBorrowed(int teamIdx, String id) {
     final cores = teamCores;
     if (cores == null) return false;
@@ -115,78 +182,9 @@ class AnchigiCourt extends StatelessWidget {
     ],
   );
 
-  /// 코트 칸 머리에 붙는 작은 글씨 — 자리 이름이 있으면 그걸, 없으면 존 번호.
-  String _seatLabel(SlotAssign x) {
-    if (x.label.isNotEmpty && x.zone != 0) {
-      return '${t('ag_court_zone_short')}${x.zone} · ${t(x.label)}';
-    }
-    if (x.label.isNotEmpty) return t(x.label);
-    if (x.zone != 0) return '${t('ag_court_zone_short')}${x.zone}';
-    return t('ag_posx_${x.pos}');
-  }
-
-  /// 이 팀의 코트 칸을 줄 단위로 만든다.
-  /// 6인제는 존(1~6)으로 두 줄, 9인제는 포메이션의 줄 인원대로 세 줄.
-  ({List<List<_Cell>> rows, List<SlotAssign> off}) _layout(
-    List<SlotAssign> lineup,
-    bool top,
-    int teamIdx,
-  ) {
-    final off = lineup.where((x) => x.off).toList();
-    final on = lineup.where((x) => !x.off).toList();
-
-    if (sport == 'v9') {
-      final tpl = _tplOf(teamIdx);
-      final lens = (tpl?.rows != null && tpl!.slots.length == lineup.length)
-          ? tpl.rows!
-          : [for (var i = 0; i < on.length; i += 3) 3];
-      var rows = <List<_Cell>>[];
-      var i = 0;
-      for (final n in lens) {
-        final take = on.skip(i).take(n).toList();
-        if (take.isEmpty) break;
-        rows.add([for (final x in take) (label: _seatLabel(x), pl: x)]);
-        i += n;
-      }
-      // 위쪽 팀은 네트가 아래라 뒷줄부터 그리고, 좌우도 뒤집힌다.
-      if (top) {
-        rows = rows.reversed.map((r) => r.reversed.toList()).toList();
-      }
-      return (rows: rows, off: off);
-    }
-
-    var byZone = <int, SlotAssign>{
-      for (final x in on)
-        if (x.zone != 0) x.zone: x,
-    };
-    var offAll = off;
-    if (byZone.isEmpty) {
-      // 존을 안 싣던 시절의 기록.
-      final legacy = _legacyZones(on);
-      byZone = legacy.zones;
-      if (legacy.off != null) offAll = [...off, legacy.off!];
-    }
-    final order = top ? _topRows : _botRows;
-    return (
-      rows: [
-        for (final row in order)
-          [
-            for (final zn in row)
-              (
-                label: byZone[zn] == null
-                    ? '${t('ag_court_zone_short')}$zn'
-                    : _seatLabel(byZone[zn]!),
-                pl: byZone[zn],
-              ),
-          ],
-      ],
-      off: offAll,
-    );
-  }
-
   Widget _side(int teamIdx, bool top) {
     final lineup = game.teams[teamIdx];
-    final l = _layout(lineup, top, teamIdx);
+    final l = anchigiCourtRows(game, teamIdx, top: top, sport: sport);
     final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
     // 비운 자리는 인원으로 세지 않는다.
     final filled = lineup.where((x) => !x.empty).length;
@@ -237,7 +235,7 @@ class AnchigiCourt extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Row(
               children: [
-                Flexible(child: _cell(teamIdx, _seatLabel(o), o)),
+                Flexible(child: _cell(teamIdx, anchigiSeatLabel(o), o)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
