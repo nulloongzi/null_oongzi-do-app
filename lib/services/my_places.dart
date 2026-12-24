@@ -9,11 +9,24 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_android/shared_preferences_android.dart';
 
 import '../models/club.dart';
 import '../models/pickup_spot.dart';
+import 'my_week.dart';
 
 const _key = 'nulloong_places';
+
+// 다른 설정과 파일을 나눈다: 이 파일만 안드로이드 자동 백업(구글 드라이브)에서 뺀다
+// (android res/xml/backup_rules.xml · data_extraction_rules.xml 의 이름과 같아야 한다).
+SharedPreferencesAsync _store() => SharedPreferencesAsync(
+  options: const SharedPreferencesAsyncAndroidOptions(
+    backend: SharedPreferencesAndroidBackendLibrary.SharedPreferences,
+    originalSharedPreferencesOptions: AndroidSharedPreferencesStoreOptions(
+      fileName: _key,
+    ),
+  ),
+);
 const _detour = 1.3;
 const _carNearKm = 10.0; // 길 10km 뒤로는 빠른 길을 탄다고 본다
 
@@ -69,22 +82,26 @@ class MyPlace {
   };
 }
 
-/// 기기에 두는 것: 장소와 마지막으로 고른 조건. 서버로 보내지 않는다.
+/// 기기에 두는 것: 장소, 마지막으로 고른 조건, 내 일정. 서버로 보내지 않는다.
 class MyPlaces {
   final List<MyPlace> list;
   PlaceMode mode;
   int minutes;
+  MyWeek? me; // 아직 묻지 않았으면 null
   MyPlaces({
     List<MyPlace>? list,
     this.mode = PlaceMode.transit,
     this.minutes = 60,
+    this.me,
   }) : list = list ?? [];
+
+  /// 운동할 요일을 정했으면 내 일정으로 찾는다.
+  bool get planned => list.isNotEmpty && (me?.play.isNotEmpty ?? false);
 
   static Future<MyPlaces> load() async {
     Object? d;
     try {
-      final p = await SharedPreferences.getInstance();
-      d = jsonDecode(p.getString(_key) ?? 'null');
+      d = jsonDecode(await _store().getString(_key) ?? await _moveOld());
     } catch (_) {
       // 깨진 값은 처음부터
     }
@@ -98,16 +115,42 @@ class MyPlaces {
           .toList(),
       mode: PlaceMode.values.asNameMap()[d['mode']] ?? PlaceMode.transit,
       minutes: kPlaceTimes.contains(d['minutes']) ? d['minutes'] as int : 60,
+      me: MyWeek.fromJson(d['me']),
     );
+  }
+
+  // 2.17.0(37)은 다른 설정과 한 파일에 두었다
+  static Future<String> _moveOld() async {
+    final p = await SharedPreferences.getInstance();
+    final old = p.getString(_key);
+    if (old == null) return 'null';
+    await _store().setString(_key, old);
+    await p.remove(_key);
+    return old;
+  }
+
+  /// 계정을 지울 때 이 기기의 장소와 일정도 지운다.
+  static Future<void> forget() async {
+    try {
+      await _store().remove(_key);
+      await (await SharedPreferences.getInstance()).remove(_key);
+    } catch (_) {
+      // 저장소를 못 열면 지울 것도 못 읽는다
+    }
   }
 
   Future<bool> save() async {
     try {
-      final p = await SharedPreferences.getInstance();
-      return await p.setString(
+      await _store().setString(
         _key,
-        jsonEncode({'list': list, 'mode': mode.name, 'minutes': minutes}),
+        jsonEncode({
+          'list': list,
+          'mode': mode.name,
+          'minutes': minutes,
+          'me': me,
+        }),
       );
+      return true;
     } catch (_) {
       return false;
     }
@@ -120,12 +163,28 @@ class PlaceHit {
   final PickupSpot? spot;
   final LatLng at;
   final int minutes; // 가는 길이면 들렀다 가느라 더 걸리는 시간
+  final PlaceGap? gap; // 내 일정으로 찾았을 때 어느 빈 시간에 가는지
+  final PlaceTrip? trip; // 그때의 시각들. 팀이 시간을 안 적었으면 null
   const PlaceHit({
     this.club,
     this.spot,
     required this.at,
     required this.minutes,
+    this.gap,
+    this.trip,
   });
+
+  bool get late => trip != null && trip!.spare < 0;
+
+  /// 실제 길을 받은 뒤의 시각으로 바꾼 것.
+  PlaceHit withTrip(PlaceTrip trip) => PlaceHit(
+    club: club,
+    spot: spot,
+    at: at,
+    minutes: minutes,
+    gap: gap,
+    trip: trip,
+  );
 
   String get id => club?.id ?? spot!.id;
   String get name => club?.name ?? spot!.title;

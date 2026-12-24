@@ -2,18 +2,26 @@
 // 웹처럼 화면 중앙 팝업 모달(딤 blur + slideUp 스프링)로 표시.
 import 'package:flutter/material.dart';
 import '../models/club.dart';
+import '../models/pickup_spot.dart';
+import '../services/analytics.dart';
 import '../services/data_repository.dart';
-import '../services/friend_share_service.dart';
+import '../services/friend_share_service.dart' hide clubEvents;
 import '../services/friends_service.dart';
 import '../services/i18n.dart';
 import '../services/lunchbox_service.dart';
+import '../services/my_places.dart';
+import '../services/my_week.dart';
 import '../services/schedule_parse.dart';
+import '../services/this_week.dart' show clubEvents;
 import '../theme.dart';
 import '../widgets/bounce_tap.dart';
 import '../widgets/center_popup.dart';
 import '../widgets/dashed_border.dart';
 import '../widgets/diet_grid.dart';
+import '../widgets/place_icon.dart';
 import 'detail_sheet.dart';
+import 'places_map_screen.dart';
+import 'places_week_sheet.dart';
 import '../widgets/dialog_buttons.dart';
 
 /// 도시락 팝업: 웹 도시락 오버레이 대응 — 화면 중앙 통(카드) 모달(딤 blur + 스프링 등장).
@@ -84,6 +92,8 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
   final _repo = DataRepository();
   LunchboxData? _data;
   final Map<String, Club> _clubs = {};
+  MyPlaces _places = MyPlaces(); // 내 장소와 내 일정(이 기기에만)
+  List<PickupSpot> _spots = const []; // 추천에 쓴다
   bool _loading = true;
   late bool _showDiet = widget.openDiet;
   int? _selectedSlot; // 순서 바꾸기: 선택된 칸
@@ -127,6 +137,62 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       _data = results[1] as LunchboxData;
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
+    // 도시락을 먼저 보이고, 식단표의 내 일정과 추천은 읽히는 대로 채운다
+    final places = await MyPlaces.load();
+    if (places.planned) await _loadSpots();
+    if (mounted) setState(() => _places = places);
+  }
+
+  Future<void> _loadSpots() async {
+    if (_spots.isNotEmpty) return;
+    try {
+      _spots = await _repo.loadPickups();
+    } catch (_) {
+      // 못 읽으면 동호회만 추천한다
+    }
+  }
+
+  LatLng get _center => _places.list.isEmpty
+      ? (lat: 37.5559, lng: 127.0838)
+      : _places.list[placeHome(_places.list, _places.me?.rows ?? [])].at;
+
+  // ── 내 일정 ──
+  Future<void> _editWeek() async {
+    await _loadSpots();
+    if (!mounted) return;
+    final saved = await editPlaceWeek(
+      context,
+      data: _places,
+      clubs: _clubs.values.toList(),
+      spots: _spots,
+      center: _center,
+      saveLabel: 'wk_keep',
+    );
+    if (mounted) setState(() => _showDiet = _showDiet || saved);
+  }
+
+  // 추천 칸 → 그 요일의 지도. 닫으면 이 식단표로 돌아온다
+  Future<void> _openDay(String day) async {
+    Track.event('diet_day');
+    final hit = await Navigator.push<PlaceHit>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlacesMapScreen(
+          data: _places,
+          clubs: _clubs.values.toList(),
+          spots: _spots,
+          center: _center,
+          day: day,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (hit == null) {
+      setState(() {}); // 지도에서 일정을 고쳤을 수 있다
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    openHitRequest.value = hit;
   }
 
   void _snack(String m) {
@@ -301,14 +367,15 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       final name =
           (m is Map ? m['name'] : null) as String? ?? t('lb_custom_team');
       final sched = (m is Map ? m['schedule'] : null) as String?;
-      return (name: name, isCustom: true, events: eventsFromText(sched));
+      return (
+        name: name,
+        isCustom: true,
+        events: eventsFromText(sched, overnight: true),
+      );
     }
     final c = _clubs[id];
     if (c != null) {
-      final ev = (c.scheduleRaw != null && c.scheduleRaw!.isNotEmpty)
-          ? eventsFromRaw(c.scheduleRaw)
-          : eventsFromText(c.schedule);
-      return (name: c.name, isCustom: false, events: ev);
+      return (name: c.name, isCustom: false, events: clubEvents(c));
     }
     return null;
   }
@@ -367,32 +434,40 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
             _bentoGrid(),
             const SizedBox(height: 12),
             // 식단표 토글(웹 .diet-toggle-btn): 갈색 풀폭 버튼, 열림에 따라 라벨 전환
-            BounceTap(
-              onTap: () => setState(() => _showDiet = !_showDiet),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: NurungjiColors.brown,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x4D8D6E63),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
+            Row(
+              children: [
+                Expanded(
+                  child: BounceTap(
+                    onTap: () => setState(() => _showDiet = !_showDiet),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: NurungjiColors.brown,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x4D8D6E63),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        _showDiet ? t('lb_diet_collapse') : t('lb_diet'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                child: Text(
-                  _showDiet ? t('lb_diet_collapse') : t('lb_diet'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                _weekBtn(),
+              ],
             ),
             // 식단표 아코디언 애니메이션(웹 height transition 대응)
             AnimatedSize(
@@ -403,7 +478,7 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
               child: _showDiet
                   ? Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: DietGrid(teams: _dietTeams()),
+                      child: _dietGrid(),
                     )
                   : const SizedBox(width: double.infinity, height: 0),
             ),
@@ -411,6 +486,66 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
         ],
       ),
     );
+  }
+
+  Widget _dietGrid() {
+    final teams = _dietTeams();
+    return DietGrid(teams: teams, blocks: _dietBlocks(teams));
+  }
+
+  // 내 일정(회색)과, 운동할 요일에 갈 수 있는 곳의 수(점선 칸)
+  List<DietBlock> _dietBlocks(List<DietTeam> teams) {
+    final me = _places.me;
+    if (me == null) return const [];
+    String when(String day, int start, int end) =>
+        '${i18nDay(day)} ${placeClock(start)}~${placeClock(end)}';
+    SchedEvent at(String day, int start, int end) =>
+        SchedEvent(day, start / 60, end / 60);
+    final out = <DietBlock>[];
+    for (final day in scheduleDays) {
+      if (_places.planned && me.play.contains(day)) {
+        final found = findForDay(
+          _clubs.values.toList(),
+          _spots,
+          list: _places.list,
+          me: me,
+          day: day,
+          mode: _places.mode,
+        );
+        final taken = [
+          for (final team in teams)
+            for (final e in team.events)
+              if (e.day == day)
+                (start: (e.start * 60).round(), end: (e.end * 60).round()),
+        ];
+        for (final c in placeCells(found, taken)) {
+          out.add(
+            DietBlock(
+              at: at(day, c.start, c.end),
+              count: c.count,
+              label:
+                  '${when(day, c.start, c.end)} ${tf('pl_found', {'n': '${c.count}'})}',
+              onTap: () => _openDay(day),
+            ),
+          );
+        }
+      }
+      for (final b in placeBusy(me.rows, day)) {
+        final spot = _places.list.elementAtOrNull(
+          b.row.place < 0 ? _places.list.length : b.row.place,
+        );
+        out.add(
+          DietBlock(
+            at: at(day, b.start, b.end),
+            icon: spot == null ? null : placeIcon(spot.name),
+            label:
+                '${spot?.name ?? t('wk_title')} ${when(day, b.start, b.end)}',
+            onTap: _editWeek,
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   List<DietTeam> _dietTeams() {
@@ -464,6 +599,30 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
       onChanged: requestClubsReload,
     );
   }
+
+  // 내 일정 — 식단표 버튼 옆 달력(웹 .diet-week)
+  Widget _weekBtn() => Semantics(
+    button: true,
+    label: t('wk_title'),
+    child: BounceTap(
+      key: const ValueKey('lb_week'),
+      onTap: _editWeek,
+      child: Container(
+        width: 48,
+        height: 44,
+        decoration: BoxDecoration(
+          color: NurungjiColors.light,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x338D6E63)),
+        ),
+        child: const Icon(
+          Icons.calendar_today_outlined,
+          size: 20,
+          color: NurungjiColors.dark,
+        ),
+      ),
+    ),
+  );
 
   // 직접추가 버튼(웹 lb-add-btn) — 연노랑 pill.
   Widget _addBtn() {

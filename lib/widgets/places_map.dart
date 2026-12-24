@@ -7,7 +7,13 @@ import '../services/my_places.dart';
 import '../services/place_route.dart';
 import '../theme.dart';
 
-typedef PlacePin = ({String id, String name, String text, LatLng at});
+typedef PlacePin = ({
+  String id,
+  String name,
+  String text,
+  bool late, // 늦는 곳은 시간표 글자가 붉다
+  LatLng at,
+});
 
 /// 지도 한 장면.
 class PlacesScene {
@@ -108,13 +114,18 @@ class _PlacesMapState extends State<PlacesMap> {
   }
 
   /// 연한 핀 위의 시간표. 아래 핀 자리는 비워 둔다. 같은 글은 한 번만 그린다.
-  Future<NOverlayImage> _time(String text) async =>
+  Future<NOverlayImage> _time(String text, {required bool late}) async =>
       _tags['p$text'] ??= await _image(
         Align(
           alignment: Alignment.topCenter,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: _Tag(text, Colors.white, const Color(0x1F5D4037)),
+            child: _Tag(
+              text,
+              Colors.white,
+              const Color(0x1F5D4037),
+              ink: late ? NurungjiColors.urgentInk : NurungjiColors.dark,
+            ),
           ),
         ),
         _timeSize,
@@ -150,7 +161,7 @@ class _PlacesMapState extends State<PlacesMap> {
         NMarker(
             id: 'pl_time_${p.id}',
             position: _at(p.at),
-            icon: await _time(p.text),
+            icon: await _time(p.text, late: p.late),
             size: _timeSize,
             anchor: const NPoint(0.5, 0.97),
             isHideCollidedMarkers: true,
@@ -247,7 +258,8 @@ class _Tag extends StatelessWidget {
   final String text;
   final Color fill;
   final Color line;
-  const _Tag(this.text, this.fill, this.line);
+  final Color ink;
+  const _Tag(this.text, this.fill, this.line, {this.ink = NurungjiColors.dark});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -261,11 +273,11 @@ class _Tag extends StatelessWidget {
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Pretendard',
         fontSize: 13,
         fontWeight: FontWeight.w800,
-        color: NurungjiColors.dark,
+        color: ink,
       ),
     ),
   );

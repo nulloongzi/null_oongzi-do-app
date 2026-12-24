@@ -117,6 +117,7 @@ class _MapScreenState extends State<MapScreen> {
     FriendsHub.instance.start(); // 밥친구: 로그인(익명 제외)하면 관계 구독 → 🍚 배지
     LunchboxService.startGuestMerge(); // 로그인 전 담은 도시락 → 로그인하면 계정으로
     focusMapRequest.addListener(_onFocusMapRequest);
+    openHitRequest.addListener(_onOpenHit);
     clubsReloadRequest.addListener(_onClubsReloadRequest);
     _roomTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -132,6 +133,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     focusMapRequest.removeListener(_onFocusMapRequest);
+    openHitRequest.removeListener(_onOpenHit);
     clubsReloadRequest.removeListener(_onClubsReloadRequest);
     detailPanel.value = null; // 화면 떠날 때 잔존 패널 정리
     _layers.dispose();
@@ -2525,7 +2527,18 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ),
     );
+    if (hit != null && mounted) await _showHit(hit);
+  }
+
+  // 도시락 식단표의 추천에서 고른 곳
+  void _onOpenHit() {
+    final hit = openHitRequest.value;
     if (hit == null || !mounted) return;
+    openHitRequest.value = null;
+    _showHit(hit);
+  }
+
+  Future<void> _showHit(PlaceHit hit) async {
     if (hit.club case final c?) {
       _onTab('clubs');
       await _focusAndShowClub(c);

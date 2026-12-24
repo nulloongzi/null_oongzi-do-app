@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 내 장소·내 일정은 이 기기에만 둔다: 구글 드라이브 백업과 새 폰으로 옮기기에서 뺀다. 파일 이름은 lib/services/my_places.dart -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="nulloong_places.xml" />
+</full-backup-content>
