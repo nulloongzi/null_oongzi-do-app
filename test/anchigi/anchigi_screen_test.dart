@@ -8,6 +8,7 @@ import 'package:nulloongzido/services/i18n.dart';
 import 'package:nulloongzido/theme.dart';
 import 'package:nulloongzido/widgets/anchigi/anchigi_court.dart';
 import 'package:nulloongzido/widgets/anchigi/anchigi_help_tab.dart';
+import 'package:nulloongzido/widgets/anchigi/anchigi_record_table.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget app() => MaterialApp(theme: AppTheme.light, home: const AnchigiScreen());
@@ -317,10 +318,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t('ag_flex_badge')), findsNothing);
 
-    // 📌 로 고정하면 자리 이름이 붙는다.
-    await tester.tap(find.text('📌'));
+    // 더보기에서 고정하면 이름 옆에 📌 가 붙는다.
+    expect(find.text('📌'), findsNothing);
+    await tester.tap(find.byTooltip(t('ag_more')));
     await tester.pumpAndSettle();
-    expect(find.text('📌 ${t('ag_posx_S')}'), findsOneWidget);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('📌'), findsOneWidget);
   });
 
   testWidgets('6인제 자리 칩은 한국어에서도 공식 약어', (tester) async {
@@ -344,10 +350,14 @@ void main() {
     await tester.tap(find.text(t('ag_tab_roster')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip(t('ag_more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(t('ag_rename_title')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '누룽이');
     await tester.tap(find.text(t('ag_day_save')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
     expect(find.text('누룽이'), findsOneWidget);
@@ -377,7 +387,11 @@ void main() {
 
     await tester.tap(find.text(t('ag_tab_roster')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(t('ag_g_none')).first);
+    await tester.tap(find.byTooltip(t('ag_more')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('–'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(find.text(t('ag_g_m')), findsOneWidget);
   });
@@ -396,7 +410,7 @@ void main() {
     }
 
     final before = names();
-    await tester.tap(find.text('✎ ${t('ag_edit_btn')}'));
+    await tester.tap(find.byTooltip(t('ag_edit_btn')));
     await tester.pumpAndSettle();
     expect(find.text(t('ag_edit_hint')), findsOneWidget);
     Finder seat(String n) =>
@@ -408,10 +422,10 @@ void main() {
     expect((names().first, names().last), (before.last, before.first));
     expect(find.text('✎ ${t('ag_edit_tag')}'), findsOneWidget);
 
-    await tester.tap(find.text('↩ ${t('ag_edit_undo')}'));
+    await tester.tap(find.byTooltip(t('ag_edit_undo')));
     await tester.pumpAndSettle();
     expect(names(), before);
-    await tester.tap(find.text('✓ ${t('ag_edit_done')}'));
+    await tester.tap(find.byTooltip(t('ag_edit_done')));
     await tester.pumpAndSettle();
     expect(find.text(t('ag_edit_hint')), findsNothing);
   });
@@ -502,12 +516,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2R 배치'), findsOneWidget);
     expect(find.text('3R 배치'), findsOneWidget);
-    expect(find.textContaining('1R~3R을 한꺼번에'), findsOneWidget);
+    expect(find.textContaining('1R~3R · 연속 휴식'), findsOneWidget);
 
     await tester.tap(find.text(t('ag_confirm_next')));
     await tester.pumpAndSettle();
     expect(find.textContaining('2R 배치 완료'), findsOneWidget);
-    expect(find.textContaining('2R~3R을 한꺼번에'), findsOneWidget);
+    expect(find.textContaining('2R~3R · 연속 휴식'), findsOneWidget);
   });
 
   testWidgets('이미지로 저장 · 사람 바꾸기는 좁은 폰이나 큰 글자에서도 한 줄이고, 코트 칸도 안 잘린다', (
@@ -521,15 +535,23 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     await drawAndWait(tester);
-    final save = find.text('🖼 ${t('ag_img_btn')}');
-    final edit = find.text('✎ ${t('ag_edit_btn')}');
+    final save = find.byTooltip(t('ag_img_btn'));
+    final edit = find.byTooltip(t('ag_edit_btn'));
     for (final (width, scale) in [(412.0, 1.0), (360.0, 1.0), (360.0, 1.3)]) {
       tester.view.physicalSize = Size(width, 3000);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await tester.pumpAndSettle();
       final a = tester.getCenter(save), b = tester.getCenter(edit);
       expect(a.dy, moreOrLessEquals(b.dy, epsilon: 1), reason: '$width');
-      expect(a.dx, lessThan(b.dx));
+      expect(a.dx, greaterThan(b.dx));
+    }
+    // 명단 줄과 기록 누적표도 같은 조건(360 · 큰 글자)에서 넘치지 않는다.
+    await tester.tap(find.text(t('ag_confirm_next')));
+    await tester.pumpAndSettle();
+    for (final tab in ['ag_tab_roster', 'ag_tab_record']) {
+      await tester.tap(find.text(t(tab)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
     }
   });
 
@@ -542,24 +564,60 @@ void main() {
     await tester.tap(find.text(t('ag_tab_roster')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(t('ag_come_none')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK').hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.text('15:00 도착'), findsOneWidget);
+    final clock = find.byTooltip(t('ag_time_title'));
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byTooltip(t('ag_come_clear')));
-    await tester.pumpAndSettle();
-    expect(find.text(t('ag_come_none')), findsOneWidget);
+    // 시계 하나에서 도착과 퇴장을 정하고, 명단에는 '15:00~17:00' 처럼 물결표로 구분한다.
+    await tap(clock);
+    await tap(find.text(t('ag_come_clear')));
+    await tap(find.text('OK').hitTestable());
+    await tap(find.text(t('ag_time_done')));
+    expect(find.text('15:00~'), findsOneWidget);
 
-    // 먼저 가는 시각도 짝이 맞는 말로.
-    await tester.tap(find.text('일찍 감'));
+    await tap(clock);
+    await tap(find.text(t('ag_leave_clear')));
+    await tap(find.text('OK').hitTestable());
+    await tap(find.text(t('ag_time_done')));
+    expect(find.text('15:00~17:00'), findsOneWidget);
+
+    await tap(clock);
+    await tap(find.byTooltip(t('ag_come_clear')));
+    await tap(find.text(t('ag_time_done')));
+    expect(find.text('~17:00'), findsOneWidget);
+
+    await tap(clock);
+    await tap(find.byTooltip(t('ag_leave_clear')));
+    await tap(find.text(t('ag_time_done')));
+    expect(find.textContaining('~'), findsNothing);
+  });
+
+  testWidgets('기록 탭 누적표는 경기마다 자리와 휴식을 보여준다', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    seedRoster(13);
+    await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OK').hitTestable());
+    await drawAndWait(tester);
+    await tester.tap(find.text(t('ag_confirm_next')));
     await tester.pumpAndSettle();
-    expect(find.text('17:00 퇴장'), findsOneWidget);
-    await tester.tap(find.byTooltip(t('ag_leave_clear')));
+    await tester.tap(find.text(t('ag_tab_record')));
     await tester.pumpAndSettle();
-    expect(find.text('일찍 감'), findsOneWidget);
+    final table = find.byType(AnchigiRecordTable);
+    for (final g in ['1-1', '1-2', '1-3']) {
+      expect(
+        find.descendant(of: table, matching: find.text(g)),
+        findsOneWidget,
+      );
+    }
+    // 13명이 12자리에 서니 경기마다 한 명씩, 모두 세 번 쉰다.
+    expect(
+      find.descendant(of: table, matching: find.text(t('ag_img_rest'))),
+      findsNWidgets(3),
+    );
+    expect(find.byTooltip(t('ag_img_btn')), findsOneWidget);
   });
 }

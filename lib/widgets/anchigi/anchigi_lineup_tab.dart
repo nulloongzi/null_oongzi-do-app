@@ -451,8 +451,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
             selected: s.tactic,
             onChanged: s.setTactic,
           ),
-          const SizedBox(height: 6),
-          _hint(t('ag_tactic_hint')),
         ] else ...[
           _label(t('ag_form_title')),
           for (final tpl in templatesOfSport('v9')) ...[
@@ -522,8 +520,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           selected: s.prio,
           onChanged: s.setPrio,
         ),
-        const SizedBox(height: 6),
-        _hint(t('ag_prio_hint')),
         const SizedBox(height: 14),
         _toggleChip(
           t('ag_tryall_btn'),
@@ -531,8 +527,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           on: s.tryAll,
           onChanged: s.setTryAll,
         ),
-        const SizedBox(height: 6),
-        _hint(t('ag_tryall_hint')),
         const SizedBox(height: 14),
         // 자주 만지지 않는 것들은 한 겹 내린다 — 설정 카드가 길어지지 않게.
         AgFoldCard(
@@ -548,8 +542,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               selected: s.flexSlotsEffective,
               onTap: s.setFlexSlots,
             ),
-            const SizedBox(height: 6),
-            _hint(t('ag_flex_hint')),
             const SizedBox(height: 14),
             _label(t('ag_games_count')),
             _pickRow(
@@ -597,13 +589,14 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           ],
         ),
         const SizedBox(height: 4),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
           children: [
             AgStatChip(
               label: t('ag_attend'),
               value: '${s.present.length}${t('ag_people')}',
             ),
-            const SizedBox(width: 8),
             AgStatChip(
               label: t('ag_bench_per'),
               value: lo == hi
@@ -889,17 +882,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          t('ag_draw_hint'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.5,
-            fontWeight: FontWeight.w600,
-            color: NurungjiColors.brown,
-          ),
-        ),
         if (s.roundsLeft > 1) ...[
           const SizedBox(height: 12),
           SizedBox(
@@ -921,17 +903,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            t('ag_day_draw_hint'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 11,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-              color: NurungjiColors.brown,
-            ),
-          ),
         ],
       ],
     ),
@@ -946,8 +917,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
 
     return [
       AgMessage(
-        '✓ ${tf('ag_ok_done', {'r': '${cur.round}'})} — '
-        '${cur.mode == 'abc' ? t('ag_ok_abc') : t('ag_ok_free')}'
+        '✓ ${tf('ag_ok_done', {'r': '${cur.round}'})}'
         '${cur.hasNeed ? '\n${t('ag_ok_done_need')}' : ''}',
         kind: AgMsgKind.ok,
       ),
@@ -1017,18 +987,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           live: true,
         ),
       ],
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-        child: Text(
-          t('ag_confirm_hint'),
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.5,
-            fontWeight: FontWeight.w600,
-            color: NurungjiColors.brown,
-          ),
-        ),
-      ),
     ];
   }
 
@@ -1132,84 +1090,45 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     );
   }
 
-  /// 코트로 볼지 목록으로 볼지, 그 아래 이미지로 저장 · 사람 바꾸기 — 현장에서 자주
-  /// 누르니 결과 바로 위에 둔다. 웹과 같은 순서. 두 버튼은 줄을 반씩 나눠 좁은 폰에서도
-  /// 나란히 있다.
-  Widget _viewToggle() {
-    final edit = _editButton(
-      s.editing ? '✓ ${t('ag_edit_done')}' : '✎ ${t('ag_edit_btn')}',
-      on: s.editing,
-      onTap: () => s.setEditing(!s.editing),
-    );
-    final undo = s.canUndoEdit
-        ? _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit)
-        : null;
-    final buttons = [if (!s.editing) _imageButton(), ?undo, edit];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          SizedBox(
-            width: 150,
-            child: AgSegmented(
-              options: [
-                (value: 'court', label: t('ag_compact_court'), sub: null),
-                (value: 'list', label: t('ag_compact_list'), sub: null),
-              ],
-              selected: s.compact ? 'list' : 'court',
-              onChanged: (v) => s.setCompact(v == 'list'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (i, b) in buttons.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: b),
-              ],
-            ],
-          ),
+  /// 사람 바꾸기(호루라기) · 이미지로 저장 · 코트로 볼지 목록으로 볼지 — 현장에서 자주
+  /// 누르니 결과 바로 위 한 줄에 둔다. 이름은 길게 누르면 나온다.
+  Widget _viewToggle() => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        AgIconButton(
+          s.editing ? Icons.check : Icons.sports,
+          t(s.editing ? 'ag_edit_done' : 'ag_edit_btn'),
+          on: s.editing,
+          onTap: () => s.setEditing(!s.editing),
+        ),
+        const SizedBox(width: 6),
+        if (!s.editing) _imageButton(),
+        if (s.canUndoEdit) ...[
+          if (!s.editing) const SizedBox(width: 6),
+          AgIconButton(Icons.undo, t('ag_edit_undo'), onTap: s.undoEdit),
         ],
-      ),
-    );
-  }
-
-  /// 누적표 · 라운드 배치를 그림으로. 웹 '이미지로 저장'과 같다.
-  Widget _imageButton() => _editButton(
-    '🖼 ${t('ag_img_btn')}',
-    onTap: () => showAnchigiImages(context, s),
+        const Spacer(),
+        SizedBox(
+          width: 150,
+          child: AgSegmented(
+            options: [
+              (value: 'court', label: t('ag_compact_court'), sub: null),
+              (value: 'list', label: t('ag_compact_list'), sub: null),
+            ],
+            selected: s.compact ? 'list' : 'court',
+            onChanged: (v) => s.setCompact(v == 'list'),
+          ),
+        ),
+      ],
+    ),
   );
 
-  Widget _editButton(
-    String label, {
-    bool on = false,
-    required VoidCallback onTap,
-  }) => Semantics(
-    button: true,
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
-        decoration: BoxDecoration(
-          color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        // 글자를 크게 쓰는 폰에서도 한 줄에 들어가게 줄인다.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
-            ),
-          ),
-        ),
-      ),
-    ),
+  /// 누적표 · 라운드 배치를 그림으로. 웹 '이미지로 저장'과 같다.
+  Widget _imageButton() => AgIconButton(
+    Icons.save_outlined,
+    t('ag_img_btn'),
+    onTap: () => showAnchigiImages(context, s),
   );
 
   /// 화면 아래 고정되는 다시 뽑기 · 확정.
@@ -1425,7 +1344,7 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                   g.edited
                       ? '✎ ${t('ag_edit_tag')}'
                       : g.fitGap < 0.35
-                      ? t('ag_fitgap_even')
+                      ? ''
                       : t('ag_fitgap_off'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(
@@ -1650,17 +1569,6 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: NurungjiColors.dark,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                t('ag_past_hint'),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
-                ),
               ),
             ),
           ],

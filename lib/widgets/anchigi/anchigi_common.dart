@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/anchigi/anchigi_round.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
+import 'anchigi_colors.dart';
 
 /// 그 경기에 없는 사람들을 '도착 전' · '퇴장'으로 나눈다. 화면과 그림이 같이 쓴다.
 List<(String, List<PlayerRef>)> absentGroups(GameResult g) => [
@@ -15,6 +16,96 @@ List<(String, List<PlayerRef>)> absentGroups(GameResult g) => [
         g.left.where((x) => x.late == late).toList(),
       ),
 ];
+
+/// 표 색 — '이미지로 저장' 누적표와 같은 값. 줄무늬 · 칸 줄 · 짚은 사람.
+const Color kAgStripe = Color(0xFFFBF1D6);
+const Color kAgLine = Color(0xFFE0D3C2);
+const Color kAgPicked = Color(0xFFFFE9A3);
+
+/// 그림과 같은 진갈 테두리 상자(명단 · 기록 · 코트).
+class AgFrame extends StatelessWidget {
+  final Widget child;
+
+  const AgFrame({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: NurungjiColors.dark, width: 1.5),
+    ),
+    child: child,
+  );
+}
+
+/// 자리 색 이름표(S · OH · Lib …).
+class AgPosTag extends StatelessWidget {
+  final String pos;
+  final double width;
+
+  const AgPosTag(this.pos, {super.key, this.width = 32});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = agPosColor(pos);
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.fill,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          t('ag_posx_$pos'),
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            color: c.onFill,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 이름 대신 그림만 있는 버튼. 이름은 길게 누르면 나온다.
+class AgIconButton extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final bool on;
+  final VoidCallback onTap;
+
+  const AgIconButton(
+    this.icon,
+    this.name, {
+    super.key,
+    this.on = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onTap,
+    tooltip: name,
+    icon: Icon(icon, size: 21),
+    style: IconButton.styleFrom(
+      minimumSize: const Size(46, 40),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
+      foregroundColor: on ? NurungjiColors.dark : NurungjiColors.chipFg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
 
 /// 안치기 카드 한 장. 웹의 .card와 같은 크림색 박스.
 class AgCard extends StatelessWidget {
