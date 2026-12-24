@@ -2,6 +2,8 @@
 // 두 팀이 네트를 사이에 두고 마주 보도록 아래 팀은 자리 배열을 뒤집는다.
 // 6인제는 로테이션이 있어 존(1~6)으로 서고, 9인제는 로테이션이 없어
 // 속공 수에 따른 포메이션의 줄 인원(2-4-3 · 3-4-2 · 4-3-2)대로 선다.
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../../models/anchigi/anchigi_constants.dart';
@@ -168,7 +170,7 @@ class AnchigiCourt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _side(0, true),
+      _side(context, 0, true),
       // 네트.
       Container(
         height: 3,
@@ -178,11 +180,16 @@ class AnchigiCourt extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
         ),
       ),
-      _side(1, false),
+      _side(context, 1, false),
     ],
   );
 
-  Widget _side(int teamIdx, bool top) {
+  /// 자리 칸 높이. 휴대폰 글자를 키우면 칸도 같이 커져 아래가 잘리지 않는다.
+  double _cellHeight(BuildContext context) =>
+      max(58, MediaQuery.textScalerOf(context).scale(58));
+
+  Widget _side(BuildContext context, int teamIdx, bool top) {
+    final height = _cellHeight(context);
     final lineup = game.teams[teamIdx];
     final l = anchigiCourtRows(game, teamIdx, top: top, sport: sport);
     final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
@@ -223,7 +230,9 @@ class AnchigiCourt extends StatelessWidget {
             child: Row(
               children: [
                 for (var i = 0; i < row.length; i++) ...[
-                  Expanded(child: _cell(teamIdx, row[i].label, row[i].pl)),
+                  Expanded(
+                    child: _cell(teamIdx, row[i].label, row[i].pl, height),
+                  ),
                   if (i != row.length - 1) const SizedBox(width: 6),
                 ],
               ],
@@ -235,7 +244,7 @@ class AnchigiCourt extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Row(
               children: [
-                Flexible(child: _cell(teamIdx, anchigiSeatLabel(o), o)),
+                Flexible(child: _cell(teamIdx, anchigiSeatLabel(o), o, height)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -254,10 +263,10 @@ class AnchigiCourt extends StatelessWidget {
     );
   }
 
-  Widget _cell(int teamIdx, String label, SlotAssign? pl) {
+  Widget _cell(int teamIdx, String label, SlotAssign? pl, double height) {
     if (pl == null) {
       return Container(
-        height: 58,
+        height: height,
         decoration: BoxDecoration(
           color: NurungjiColors.chipBg.withValues(alpha: .5),
           borderRadius: BorderRadius.circular(10),
@@ -273,7 +282,7 @@ class AnchigiCourt extends StatelessWidget {
       return GestureDetector(
         onTap: onSeat == null ? null : () => onSeat!(ref),
         child: Container(
-          height: 58,
+          height: height,
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: sel
@@ -327,7 +336,7 @@ class AnchigiCourt extends StatelessWidget {
           ? null
           : () => onPick!(pl.id),
       child: Container(
-        height: 58,
+        height: height,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         decoration: BoxDecoration(
           color: hl

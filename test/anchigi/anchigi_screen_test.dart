@@ -510,6 +510,29 @@ void main() {
     expect(find.textContaining('2R~3R을 한꺼번에'), findsOneWidget);
   });
 
+  testWidgets('이미지로 저장 · 사람 바꾸기는 좁은 폰이나 큰 글자에서도 한 줄이고, 코트 칸도 안 잘린다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    seedRoster(18);
+    tester.view.physicalSize = const Size(412, 3000);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await drawAndWait(tester);
+    final save = find.text('🖼 ${t('ag_img_btn')}');
+    final edit = find.text('✎ ${t('ag_edit_btn')}');
+    for (final (width, scale) in [(412.0, 1.0), (360.0, 1.0), (360.0, 1.3)]) {
+      tester.view.physicalSize = Size(width, 3000);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      final a = tester.getCenter(save), b = tester.getCenter(edit);
+      expect(a.dy, moreOrLessEquals(b.dy, epsilon: 1), reason: '$width');
+      expect(a.dx, lessThan(b.dx));
+    }
+  });
+
   testWidgets('늦게 오는 사람의 도착 시각을 정하고 지운다', (tester) async {
     tester.view.physicalSize = const Size(1080, 6000);
     addTearDown(tester.view.reset);
@@ -528,5 +551,15 @@ void main() {
     await tester.tap(find.byTooltip(t('ag_come_clear')));
     await tester.pumpAndSettle();
     expect(find.text(t('ag_come_none')), findsOneWidget);
+
+    // 먼저 가는 시각도 짝이 맞는 말로.
+    await tester.tap(find.text('일찍 감'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('17:00 퇴장'), findsOneWidget);
+    await tester.tap(find.byTooltip(t('ag_leave_clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('일찍 감'), findsOneWidget);
   });
 }

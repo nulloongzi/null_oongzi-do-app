@@ -1132,42 +1132,48 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
     );
   }
 
-  /// 사람 바꾸기 · 코트로 볼지 목록으로 볼지 — 현장에서 자주 누르니 결과 바로 위에 둔다.
-  Widget _viewToggle() => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+  /// 코트로 볼지 목록으로 볼지, 그 아래 이미지로 저장 · 사람 바꾸기 — 현장에서 자주
+  /// 누르니 결과 바로 위에 둔다. 웹과 같은 순서. 두 버튼은 줄을 반씩 나눠 좁은 폰에서도
+  /// 나란히 있다.
+  Widget _viewToggle() {
+    final edit = _editButton(
+      s.editing ? '✓ ${t('ag_edit_done')}' : '✎ ${t('ag_edit_btn')}',
+      on: s.editing,
+      onTap: () => s.setEditing(!s.editing),
+    );
+    final undo = s.canUndoEdit
+        ? _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit)
+        : null;
+    final buttons = [if (!s.editing) _imageButton(), ?undo, edit];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          SizedBox(
+            width: 150,
+            child: AgSegmented(
+              options: [
+                (value: 'court', label: t('ag_compact_court'), sub: null),
+                (value: 'list', label: t('ag_compact_list'), sub: null),
+              ],
+              selected: s.compact ? 'list' : 'court',
+              onChanged: (v) => s.setCompact(v == 'list'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
             children: [
-              _editButton(
-                s.editing ? '✓ ${t('ag_edit_done')}' : '✎ ${t('ag_edit_btn')}',
-                on: s.editing,
-                onTap: () => s.setEditing(!s.editing),
-              ),
-              if (!s.editing) _imageButton(),
-              if (s.canUndoEdit)
-                _editButton('↩ ${t('ag_edit_undo')}', onTap: s.undoEdit),
+              for (final (i, b) in buttons.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: b),
+              ],
             ],
           ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 150,
-          child: AgSegmented(
-            options: [
-              (value: 'court', label: t('ag_compact_court'), sub: null),
-              (value: 'list', label: t('ag_compact_list'), sub: null),
-            ],
-            selected: s.compact ? 'list' : 'court',
-            onChanged: (v) => s.setCompact(v == 'list'),
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   /// 누적표 · 라운드 배치를 그림으로. 웹 '이미지로 저장'과 같다.
   Widget _imageButton() => _editButton(
@@ -1189,12 +1195,17 @@ class _AnchigiLineupTabState extends State<AnchigiLineupTab> {
           color: on ? NurungjiColors.yellow : NurungjiColors.chipBg,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
+        // 글자를 크게 쓰는 폰에서도 한 줄에 들어가게 줄인다.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: on ? NurungjiColors.dark : NurungjiColors.chipFg,
+            ),
           ),
         ),
       ),

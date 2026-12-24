@@ -255,7 +255,9 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                       : NurungjiColors.urgent,
                 ),
                 child: Text(
-                  p.leave ?? t('ag_leave_none'),
+                  p.leave == null
+                      ? t('ag_leave_none')
+                      : tf('ag_leave_at', {'t': p.leave!}),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -268,7 +270,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   visualDensity: VisualDensity.compact,
                   iconSize: 16,
                   color: NurungjiColors.brown,
-                  tooltip: t('ag_leave_none'),
+                  tooltip: t('ag_leave_clear'),
                   icon: const Icon(Icons.close),
                 ),
               IconButton(
