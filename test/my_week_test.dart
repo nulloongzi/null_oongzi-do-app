@@ -1,5 +1,6 @@
 // 내 일정: 계산(my_week.dart) · 저장 · 일정 시트 · 요일별 지도 · 식단표 칸.
 // 계산 표의 값은 웹 tests/places.test.js 의 '내 일정'·'식단표'와 같아야 한다.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -322,11 +323,13 @@ void main() {
     late PlacesScene scene;
     late ValueChanged<String> pick;
     late List<(LatLng, LatLng)> asked;
+    Completer<void>? hold; // 길이 오는 때를 늦춘다
 
     Future<void> pump(WidgetTester tester, MyPlaces data, {String? day}) async {
       emptyDevice();
       screen(tester);
       asked = [];
+      hold = null;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
@@ -338,6 +341,7 @@ void main() {
             day: day,
             loadRoute: (from, to, mode, {via}) async {
               asked.add((from, to));
+              await hold?.future;
               return PlaceRoute(1800, [
                 RouteSeg('subway', [from, to]),
               ]);
@@ -397,7 +401,13 @@ void main() {
       expect(asked, isEmpty); // 고르기 전에는 길을 묻지 않는다
 
       // 고르면 가는 길과 오는 길을 따로 받아 도착 시각을 고친다: 17:00 + 30분
+      // 길이 오기 전에는 직선을 그리지 않고 찾는 중이라고만 한다
+      final road = hold = Completer<void>();
       pick('저녁팀');
+      await tester.pump();
+      expect(now(tester), t('pl_loading'));
+      expect(scene.route, isNull);
+      road.complete();
       await tester.pumpAndSettle();
       expect(now(tester), '17:30 도착, 1시간 30분 여유');
       expect(asked, [(gangnam, gangnam), (gangnam, suwon)]);
