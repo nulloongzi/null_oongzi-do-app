@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 앱을 완전히 닫았다 켜기를 되풀이해 꺼지는 횟수를 센다(에뮬레이터).
-# 여러 곳 알림을 누른 것과 같은 링크로 켜기 / 그냥 켜기를 번갈아 ROUNDS 번씩.
+# 여러 곳 알림을 누른 것과 같은 링크로 켜기(link) · 그냥 켜기(plain)를 번갈아 ROUNDS 번씩.
 set -euo pipefail
 
 APK="${APK_PATH:?APK_PATH env 필요}"
 OUT="${OUT_DIR:-near-alert-demo}"
 ROUNDS="${ROUNDS:-20}"
+KINDS="${KINDS:-link plain}"
 APP=com.nulloongzi.nulloongzido
 LINK="https://do.nulloongzi.com/?near=spot%3AUeNj1yBYKGswrCLYGczf%2Cclub%3A5ulvnuy7ex0i%2Cclub%3Aaac1aec9129f"
 mkdir -p "$OUT"
@@ -18,7 +19,7 @@ adb shell settings put global hide_error_dialogs 1
 
 declare -A crash=([link]=0 [plain]=0)
 for i in $(seq "$ROUNDS"); do
-  for kind in link plain; do
+  for kind in $KINDS; do
     adb logcat -c || true
     if [ "$kind" = link ]; then
       adb shell "am start -S -W -a android.intent.action.VIEW -d '$LINK' -n $APP/.MainActivity" >/dev/null

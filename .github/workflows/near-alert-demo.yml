@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        place: [stress]
+        place: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -91,7 +91,8 @@ jobs:
         env:
           APK_PATH: build/app/outputs/flutter-apk/app-debug.apk
           OUT_DIR: ${{ github.workspace }}/near-alert-demo
-          PLACE: ${{ matrix.place }}
+          ROUNDS: 30
+          KINDS: link
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -104,7 +105,7 @@ jobs:
       - name: Push results branch
         if: always()
         env:
-          BRANCH: near-alert-out-${{ endsWith(github.ref, '-b') && 'b' || 'a' }}
+          BRANCH: near-alert-out-b${{ matrix.place }}
         run: |
           cd near-alert-demo || exit 0
           # 공개 저장소라 전체 로그는 올리지 않는다(아티팩트에만)
