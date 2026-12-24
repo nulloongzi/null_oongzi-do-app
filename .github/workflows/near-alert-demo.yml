@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        place: [one, many] # 한 곳만 알리는 동네(심사 영상) / 여러 곳을 알리는 동네
+        place: [stress]
     steps:
       - uses: actions/checkout@v4
 
@@ -87,7 +87,7 @@ jobs:
           emulator-options: >-
             -no-window -no-snapshot -noaudio -no-boot-anim
             -gpu swiftshader_indirect -camera-back none -camera-front none
-          script: bash scripts/near_alert/demo.sh
+          script: bash scripts/near_alert/stress.sh
         env:
           APK_PATH: build/app/outputs/flutter-apk/app-debug.apk
           OUT_DIR: ${{ github.workspace }}/near-alert-demo
@@ -104,11 +104,11 @@ jobs:
       - name: Push results branch
         if: always()
         env:
-          BRANCH: ${{ matrix.place == 'one' && 'near-alert-demo' || 'near-alert-demo-many' }}
+          BRANCH: near-alert-out-${{ endsWith(github.ref, '-b') && 'b' || 'a' }}
         run: |
           cd near-alert-demo || exit 0
           # 공개 저장소라 전체 로그는 올리지 않는다(아티팩트에만)
-          grep -E "Geofenc|NearAlert|FATAL|AndroidRuntime" logcat.txt | tail -200 > geofence.txt || true
+          grep -E "Geofenc|NearAlert|FATAL|AndroidRuntime" logcat.txt | tail -200 > geofence.txt 2>/dev/null || true
           rm -f .geo logcat.txt
           git init -q -b "$BRANCH"
           git add -A
