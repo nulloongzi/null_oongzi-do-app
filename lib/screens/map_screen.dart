@@ -355,7 +355,7 @@ class _MapScreenState extends State<MapScreen> {
     _nearTarget = lat == null || lng == null ? null : (lat: lat, lng: lng);
     _setTopPanel(null);
     _onTab(club != null ? 'clubs' : 'pickup');
-    _showNearTarget();
+    unawaited(_refreshMarkers().then((_) => _showNearTarget()));
 
     _nearSheetOpen = true;
     final picked = await showNearListSheet(context, places);
@@ -374,14 +374,19 @@ class _MapScreenState extends State<MapScreen> {
   ({double lat, double lng})? _nearTarget;
   static const _nearZoom = 11.5; // 알림 반경(5km)이 화면에 들어오는 축척
 
-  void _showNearTarget() {
+  // 움직이며 확대하지 않고 바로 옮긴다: 확대하는 도중에 핀을 올리면 네이버 지도의 묶음 기능이
+  // 앱을 끌 때가 있다(clustering AssertionError, 12-24 에뮬레이터).
+  Future<void> _showNearTarget() async {
     final at = _nearTarget;
     if (at == null || _controller == null) return;
     _nearTarget = null;
-    _controller!.updateCamera(
+    await _controller!.updateCamera(
       NCameraUpdate.scrollAndZoomTo(
         target: NLatLng(at.lat, at.lng),
         zoom: _nearZoom,
+      )..setAnimation(
+        animation: NCameraAnimation.none,
+        duration: Duration.zero,
       ),
     );
   }
@@ -2161,10 +2166,10 @@ class _MapScreenState extends State<MapScreen> {
                   _controller = controller;
                   await _ensureClusterIcon();
                   await _enableMyLocation();
+                  await _showNearTarget(); // 핀을 올리기 전에
                   // 묶음 아이콘이 준비된 뒤에 붙인다. 붙기 전에 온 마지막 장면을 그때 그린다
                   _layers.attach(NaverMarkerSink(controller));
                   _refreshMarkers();
-                  _showNearTarget();
                 },
                 // 줌이 임계를 넘나들면 이름 알약 표시/숨김 전환(스테이지 2↔3)
                 onCameraIdle: _onCameraIdle,
