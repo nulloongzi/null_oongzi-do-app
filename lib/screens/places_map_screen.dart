@@ -88,7 +88,6 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   PlaceRoute? _route;
   PlaceRoute? _direct; // 들르지 않는 경로
   bool _loading = false;
-  bool _guess = false; // 실제 길을 받기 전에 먼저 보인 직선
   int _turn = 0; // 늦게 온 옛 경로가 새 경로를 덮지 않게
   PlacesScene _scene = const PlacesScene(ends: [], pins: [], fit: []);
   final _chosenKey = GlobalKey();
@@ -269,13 +268,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   }
 
   // 일정으로 고른 곳: 가는 길과 돌아가는 길을 따로 받아야 도착 시각을 안다.
-  // 어림한 시각과 직선을 먼저 보이고, 실제 길이 오면 바꾼다
+  // 실제 길이 올 때까지 선은 그리지 않는다. 직선이 먼저 뜨면 잘못 찾은 길로 보인다(2026-12-24)
   Future<void> _showTrip(int mine) async {
     final (a, b, h, mode) = (_start.at, _end?.at, _chosen, _data.mode);
     setState(() {
-      _loading = false;
-      _route = h == null ? null : PlaceRoute.estimate([a, h.at, ?b], mode);
-      _guess = true;
+      _loading = h != null;
+      _route = null;
       _draw();
     });
     if (h == null) return; // 고르기 전까지는 길이 없다
@@ -300,7 +298,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       _route = PlaceRoute(legs.fold(0, (s, l) => s + l.seconds), [
         for (final l in legs) ...l.segs,
       ], straight: legs.any((l) => l.straight));
-      _guess = false;
+      _loading = false;
       _draw();
     });
   }
@@ -866,7 +864,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         now =
             '${i18nDay(_day!)} · ${_found.within ? tf('pl_found', {'n': '${_found.fits}'}) : t(none)}';
       }
-      if (route != null && route.straight && !_guess) sub = t('pl_straight');
+      if (route != null && route.straight) sub = t('pl_straight');
     } else if (route != null) {
       if (chosen == null) {
         now =
