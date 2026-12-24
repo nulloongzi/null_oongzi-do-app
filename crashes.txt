@@ -1,0 +1,16 @@
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: FATAL EXCEPTION: main
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: Process: com.nulloongzi.nulloongzido, PID: 8601
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: java.lang.AssertionError
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: 	at com.naver.maps.map.clustering.c.d(SourceFile:307)
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: 	at com.naver.maps.map.clustering.c.a(SourceFile:169)
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: 	at com.naver.maps.map.clustering.e$3.run(SourceFile:188)
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-24 14:43:38.019  8601  8601 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: FATAL EXCEPTION: main
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: Process: com.nulloongzi.nulloongzido, PID: 9314
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: java.lang.AssertionError
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: 	at com.naver.maps.map.clustering.c.d(SourceFile:307)
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: 	at com.naver.maps.map.clustering.c.a(SourceFile:169)
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: 	at com.naver.maps.map.clustering.e$3.run(SourceFile:188)
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-24 14:44:53.570  9314  9314 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
