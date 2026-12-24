@@ -488,7 +488,9 @@ void main() {
   });
 
   testWidgets('하루치를 뽑으면 다음 라운드가 접혀 있고, 확정하면 바로 이어진다', (tester) async {
-    tester.view.physicalSize = const Size(1080, 6000);
+    // 대기 · 주의 줄 수가 뽑을 때마다 달라 카드 높이가 바뀐다. 마지막 라운드 카드가
+    // 화면 밖으로 밀리면 못 찾으니 넉넉히 길게.
+    tester.view.physicalSize = const Size(1080, 9000);
     addTearDown(tester.view.reset);
     seedRoster(18);
     await tester.pumpWidget(app());
