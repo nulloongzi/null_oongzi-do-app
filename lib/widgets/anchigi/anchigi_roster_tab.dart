@@ -102,6 +102,129 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     s.renamePlayer(p.id, v);
   }
 
+  /// 늦게 오거나 먼저 가는 사람의 시각. 시계 하나로 둘 다 정하고, 정하면 '15:00~' ·
+  /// '~17:00' 처럼 있는 시간만 보인다.
+  Widget _timeButton(AnchigiPlayer p) {
+    final set = p.come != null || p.leave != null;
+    return Tooltip(
+      message: t('ag_time_title'),
+      child: TextButton(
+        onPressed: () => _editTimes(p),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(40, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          foregroundColor: set ? NurungjiColors.urgent : NurungjiColors.brown,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.schedule, size: 18),
+            if (set) ...[
+              const SizedBox(width: 4),
+              Text(
+                '${p.come ?? ''}~${p.leave ?? ''}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editTimes(AnchigiPlayer p) => showDialog<void>(
+    context: context,
+    builder: (dialog) => ListenableBuilder(
+      listenable: s,
+      builder: (_, _) => AlertDialog(
+        title: Text(p.name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _timeRow(
+              t('ag_come_title'),
+              p.come,
+              t('ag_come_clear'),
+              15,
+              (v) => s.setCome(p.id, v),
+            ),
+            const SizedBox(height: 8),
+            _timeRow(
+              t('ag_leave_title'),
+              p.leave,
+              t('ag_leave_clear'),
+              17,
+              (v) => s.setLeave(p.id, v),
+            ),
+          ],
+        ),
+        actions: dialogButtons([
+          DialogBtn.primary(
+            t('ag_time_done'),
+            onPressed: () => Navigator.pop(dialog),
+          ),
+        ]),
+      ),
+    ),
+  );
+
+  /// 도착 · 퇴장 한 줄. 안 정했으면 [none](처음부터 · 끝까지)이 보인다.
+  Widget _timeRow(
+    String title,
+    String? value,
+    String none,
+    int fallbackHour,
+    ValueChanged<String?> onSet,
+  ) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: NurungjiColors.dark,
+          ),
+        ),
+      ),
+      TextButton(
+        onPressed: () => _pickTime(value, fallbackHour, title, onSet),
+        style: TextButton.styleFrom(
+          backgroundColor: value == null
+              ? NurungjiColors.chipBg
+              : NurungjiColors.yellow,
+          foregroundColor: value == null
+              ? NurungjiColors.chipFg
+              : NurungjiColors.dark,
+          minimumSize: const Size(84, 40),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Text(
+          value ?? none,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+      ),
+      // 지우는 자리는 늘 비워 둔다 — 시각을 정해도 칸이 옆으로 밀리지 않게.
+      SizedBox(
+        width: 40,
+        child: value == null
+            ? null
+            : IconButton(
+                onPressed: () => onSet(null),
+                iconSize: 18,
+                color: NurungjiColors.brown,
+                tooltip: none,
+                icon: const Icon(Icons.close),
+              ),
+      ),
+    ],
+  );
+
   Future<void> _pickTime(
     String? cur,
     int fallbackHour,
@@ -160,8 +283,12 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                   ),
                 )
               else
-                for (final p in s.players) _playerRow(p),
-              const SizedBox(height: 4),
+                Column(
+                  children: [
+                    for (final (i, p) in s.players.indexed) _playerRow(i, p),
+                  ],
+                ),
+              const SizedBox(height: 8),
               Text(
                 t('ag_tier_hint'),
                 style: const TextStyle(
@@ -181,17 +308,14 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     );
   }
 
-  Widget _playerRow(AnchigiPlayer p) {
-    final hl = s.picked == p.id;
+  /// 한 사람 한 줄 반: 참석 · 이름 · 정해 둔 것 · 시계 · 더보기, 그 아래 자리 칩.
+  Widget _playerRow(int i, AnchigiPlayer p) {
+    final team = _pinTeamOf(p);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 9),
       decoration: BoxDecoration(
-        color: hl ? NurungjiColors.yellow.withValues(alpha: .28) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: hl ? NurungjiColors.yellow : const Color(0x18000000),
-        ),
+        color: s.picked == p.id ? kAgPicked : null,
+        border: i == 0 ? null : const Border(top: BorderSide(color: kAgHair)),
       ),
       child: Column(
         children: [
@@ -227,197 +351,153 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
                         ),
                       ),
                     ),
-                    // ✎ 이름 바꾸기 — 기록은 id 로 묶여 있어 그대로 이어진다.
-                    IconButton(
-                      onPressed: () => _rename(p),
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 15,
-                      color: NurungjiColors.brown,
-                      tooltip: t('ag_rename_title'),
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
+                    // 더보기에서 정해 둔 것만 작게 보인다.
+                    if (p.pinned != null) _flag('📌', t('ag_pin_off_title')),
+                    if (team != null)
+                      _flag(kTeamName[team], t('ag_team_pick'), tag: true),
+                    if (p.restFirst) _flag('☕', t('ag_rest_first')),
+                    if (s.useTags && p.gender != null)
+                      _flag(t('ag_g_${p.gender}'), t('ag_g_none')),
+                    if (p.isFlex) _flag(t('ag_flex_badge'), ''),
                   ],
                 ),
               ),
-              // 퇴장 시간.
-              TextButton(
-                onPressed: () => _pickTime(
-                  p.leave,
-                  17,
-                  t('ag_leave_title'),
-                  (v) => s.setLeave(p.id, v),
-                ),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  foregroundColor: p.leave == null
-                      ? NurungjiColors.brown
-                      : NurungjiColors.urgent,
-                ),
-                child: Text(
-                  p.leave == null
-                      ? t('ag_leave_none')
-                      : tf('ag_leave_at', {'t': p.leave!}),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (p.leave != null)
-                IconButton(
-                  onPressed: () => s.setLeave(p.id, null),
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 16,
-                  color: NurungjiColors.brown,
-                  tooltip: t('ag_leave_clear'),
-                  icon: const Icon(Icons.close),
-                ),
+              _timeButton(p),
               IconButton(
-                onPressed: () async {
-                  if (await _confirm(tf('ag_del_confirm', {'name': p.name}))) {
-                    s.removePlayer(p.id);
-                  }
-                },
+                onPressed: () => _more(p),
                 visualDensity: VisualDensity.compact,
-                iconSize: 18,
+                iconSize: 20,
                 color: NurungjiColors.brown,
-                tooltip: t('delete'),
-                icon: const Icon(Icons.delete_outline),
+                tooltip: t('ag_more'),
+                icon: const Icon(Icons.more_vert),
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          // 9인제는 자리가 아홉 개라 한 줄에 다 안 들어간다 — 접어서 보여준다.
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              for (final pos in s.seats)
-                SizedBox(width: _chipWidth(context), child: _tierChip(p, pos)),
-              if (p.isFlex)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NurungjiColors.chipBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: const Color(0x22000000)),
-                  ),
-                  child: Text(
-                    t('ag_flex_badge'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: NurungjiColors.brown,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // 📌 — 진행하는 사람이 자리를 직접 지정한다(실력 등급이 아니다).
-              GestureDetector(
-                onTap: p.isFlex ? null : () => s.togglePin(p.id),
-                child: Opacity(
-                  opacity: p.isFlex ? .35 : 1,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.pinned != null
-                          ? NurungjiColors.yellow
-                          : NurungjiColors.chipBg,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: const Color(0x18000000)),
-                    ),
-                    child: Text(
-                      p.pinned != null
-                          ? '📌 ${t('ag_posx_${p.pinned}')}'
-                          : '📌',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: NurungjiColors.dark,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              _pinTeamPicker(p),
-              // ☕ 라운드마다 첫 경기는 쉬기(담타 등) — 되도록 첫 경기 대기로 둔다.
-              Tooltip(
-                message: t('ag_rest_first_hint'),
-                child: GestureDetector(
-                  onTap: () => s.toggleRestFirst(p.id),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.restFirst
-                          ? NurungjiColors.yellow
-                          : NurungjiColors.chipBg,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: const Color(0x18000000)),
-                    ),
-                    child: Text(
-                      p.restFirst ? '☕ ${t('ag_rest_first')}' : '☕',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: NurungjiColors.dark,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // 늦게 오는 사람의 도착 시각 — 그 뒤에 시작하는 경기부터 들어간다.
-              _tagButton(
-                p.come == null
-                    ? t('ag_come_none')
-                    : tf('ag_come_at', {'t': p.come!}),
-                on: p.come != null,
-                onTap: () => _pickTime(
-                  p.come,
-                  15,
-                  t('ag_come_title'),
-                  (v) => s.setCome(p.id, v),
-                ),
-              ),
-              if (p.come != null)
-                IconButton(
-                  onPressed: () => s.setCome(p.id, null),
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 16,
-                  color: NurungjiColors.brown,
-                  tooltip: t('ag_come_clear'),
-                  icon: const Icon(Icons.close),
-                ),
-              // 성별(남자겜 · 여자겜)
-              if (s.useTags) ...[
-                _tagButton(
-                  p.gender == null ? t('ag_g_none') : t('ag_g_${p.gender}'),
-                  on: p.gender != null,
-                  onTap: () => s.cycleGender(p.id),
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            child: Row(
+              children: [
+                for (final (k, pos) in s.seats.indexed) ...[
+                  if (k > 0) const SizedBox(width: 5),
+                  Expanded(child: _tierChip(p, pos)),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  /// 이름 옆 작은 표시.
+  /// 켜 둔 것 하나. [tag]는 그림이 아닌 글자(팀 A)를 이름과 구분하려고 이름표로.
+  Widget _flag(String text, String meaning, {bool tag = false}) => Container(
+    margin: const EdgeInsets.only(left: 5),
+    padding: tag
+        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 1)
+        : null,
+    decoration: tag
+        ? BoxDecoration(
+            color: NurungjiColors.dark,
+            borderRadius: BorderRadius.circular(6),
+          )
+        : null,
+    child: Text(
+      text,
+      semanticsLabel: meaning.isEmpty ? null : '$meaning $text',
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        color: tag ? Colors.white : NurungjiColors.brown,
+      ),
+    ),
+  );
+
+  /// 자주 안 만지는 것 — 자리 고정 · 팀 · 첫 경기 쉬기 · 성별 · 이름 · 지우기.
+  Future<void> _more(AnchigiPlayer p) => showDialog<void>(
+    context: context,
+    builder: (dialog) => ListenableBuilder(
+      listenable: s,
+      builder: (_, _) => AlertDialog(
+        titlePadding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 4, 12, 14),
+        title: Row(
+          children: [
+            Expanded(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+            IconButton(
+              onPressed: () => _rename(p),
+              color: NurungjiColors.brown,
+              tooltip: t('ag_rename_title'),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+            ),
+            IconButton(
+              onPressed: () async {
+                if (!await _confirm(tf('ag_del_confirm', {'name': p.name}))) {
+                  return;
+                }
+                s.removePlayer(p.id);
+                if (dialog.mounted) Navigator.pop(dialog);
+              },
+              color: NurungjiColors.brown,
+              tooltip: t('delete'),
+              icon: const Icon(Icons.delete_outline, size: 20),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 진행하는 사람이 자리를 직접 지정한다(실력 등급이 아니다).
+            _moreRow(
+              '📌 ${t('ag_pin_off_title')}',
+              Switch(
+                value: p.pinned != null,
+                onChanged: p.isFlex ? null : (_) => s.togglePin(p.id),
+              ),
+            ),
+            // 라운드마다 첫 경기는 쉬기(담타 등) — 되도록 첫 경기 대기로 둔다.
+            _moreRow(
+              '☕ ${t('ag_rest_first')}',
+              Switch(
+                value: p.restFirst,
+                onChanged: (_) => s.toggleRestFirst(p.id),
+              ),
+            ),
+            _moreRow(t('ag_team_pick'), _pinTeamPicker(p)),
+            // 성별(남자겜 · 여자겜)
+            if (s.useTags)
+              _moreRow(
+                t('ag_g_none'),
+                _tagButton(
+                  p.gender == null ? '–' : t('ag_g_${p.gender}'),
+                  on: p.gender != null,
+                  onTap: () => s.cycleGender(p.id),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _moreRow(String label, Widget control) => SizedBox(
+    height: 48,
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: NurungjiColors.dark,
+            ),
+          ),
+        ),
+        control,
+      ],
+    ),
+  );
 
   Widget _tagButton(
     String label, {
@@ -457,9 +537,12 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
 
   /// 팀 고정 — A · B · C 고정이면 코어, 자유 편성이면 A · B 팀. 자유 편성에는 C 가
   /// 없으니 C 로 지정해 둔 사람은 자동으로 보인다(모드를 되돌리면 살아난다).
+  int? _pinTeamOf(AnchigiPlayer p) =>
+      (p.pinTeam ?? 9) < (s.mode == 'abc' ? 3 : 2) ? p.pinTeam : null;
+
   Widget _pinTeamPicker(AnchigiPlayer p) {
     final teams = s.mode == 'abc' ? 3 : 2;
-    final pin = (p.pinTeam ?? teams) < teams ? p.pinTeam : null;
+    final pin = _pinTeamOf(p);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
@@ -492,7 +575,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
     // '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다.
     final tier = p.rawTier(pos);
     final st = agTierStyle(pos, tier);
-    // 가능 · 도전 칩의 ☆ 를 누르면 주 자리로(웹과 같다). 길게 눌러도 된다.
+    // 채움 = 주, 테두리 = 가능, 흐린 테두리 = 도전, 회색 = 안 섬. 길게 누르면 주 자리로.
     final canPromote = tier == 'sub' || tier == 'want';
     final promote = canPromote ? () => s.promoteTier(p.id, pos) : null;
     return GestureDetector(
@@ -508,66 +591,16 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
             border: st.border,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (tier == 'main')
-                    Text('★ ', style: TextStyle(fontSize: 10, color: st.fg)),
-                  Flexible(
-                    child: Text(
-                      t('ag_posx_$pos'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: st.fg,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      tier == null ? '·' : t('ag_tier_$tier'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: st.fg.withValues(alpha: .8),
-                      ),
-                    ),
-                  ),
-                  if (canPromote)
-                    Semantics(
-                      button: true,
-                      label: t('ag_make_main'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: promote,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 3, right: 2),
-                          child: Text(
-                            '☆',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1,
-                              fontWeight: FontWeight.w900,
-                              color: st.fg,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
+          child: Text(
+            t('ag_posx_$pos'),
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: st.fg,
+            ),
           ),
         ),
       ),
@@ -652,28 +685,16 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
           border: st.border,
           borderRadius: BorderRadius.circular(9),
         ),
-        child: Column(
-          children: [
-            Text(
-              t('ag_posx_$pos'),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                color: st.fg,
-              ),
-            ),
-            Text(
-              tier == null ? '·' : t('ag_tier_$tier'),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: st.fg.withValues(alpha: .8),
-              ),
-            ),
-          ],
+        child: Text(
+          t('ag_posx_$pos'),
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: st.fg,
+          ),
         ),
       ),
     );
@@ -737,7 +758,7 @@ class _AnchigiRosterTabState extends State<AnchigiRosterTab> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${t(s.useTags ? 'ag_bulk_hint' : 'ag_bulk_hint_pos')}\n${t('ag_flex_player_hint')}\n${t('ag_pin_hint')}\n${t('ag_come_hint')}',
+          t(s.useTags ? 'ag_bulk_hint' : 'ag_bulk_hint_pos'),
           style: const TextStyle(
             fontSize: 11,
             height: 1.5,

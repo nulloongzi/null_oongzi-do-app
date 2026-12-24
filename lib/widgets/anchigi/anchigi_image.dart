@@ -92,8 +92,7 @@ Future<List<AnchigiShot>> renderAnchigiImages(AnchigiImageData d) async {
 }
 
 const double _w = 1080, _m = 40, _headH = 176;
-const Color _stripe = Color(0xFFFBF1D6);
-const Color _line = Color(0xFFE0D3C2);
+const Color _stripe = kAgStripe, _line = kAgLine;
 const Color _faint = Color(0xFFB5A297);
 const Color _ok = Color(0xFF00796B);
 const Color _needBg = Color(0xFFFFF3E0);
@@ -286,13 +285,25 @@ String _people(int n) => tf('ag_img_people', {'n': '$n'});
 
 // ── 누적표 ────────────────────────────────────────────────────────
 
-_Page _table(AnchigiImageData d, ui.Image? logo) {
-  final sum = summarizeRounds(d.rounds, [
-    for (final p in d.players) PlayerRef(id: p.id, name: p.name),
+/// 누적표 한 줄. 그림과 기록 탭이 같이 쓴다. [late] 는 늦게 온 사람의 첫 경기('2-1~').
+typedef TableRowData = ({
+  SummaryRow r,
+  String main,
+  int rank,
+  String late,
+  String detail,
+});
+
+(AnchigiSummary, List<TableRowData>) anchigiTableRows(
+  List<ImageRound> rounds,
+  List<AnchigiPlayer> players,
+) {
+  final sum = summarizeRounds(rounds, [
+    for (final p in players) PlayerRef(id: p.id, name: p.name),
   ]);
-  final last = d.rounds.last, sport = last.sport;
-  final byId = {for (final p in d.players) p.id: p};
+  final byId = {for (final p in players) p.id: p};
   // 같은 자리끼리 모이게 — 주 자리 순(어디든은 맨 뒤), 같은 자리 안에서는 명단 순
+  final sport = rounds.last.sport;
   final order = sport == 'v6'
       ? const ['S', 'OH', 'OP', 'MB', 'Li']
       : posOfSport(sport);
@@ -314,24 +325,30 @@ _Page _table(AnchigiImageData d, ui.Image? logo) {
           r: r,
           main: main,
           rank: (at < 0 ? 99 : at) * 1000 + i,
-          // 늦게 온 사람은 이름 옆에 첫 경기
-          label: r.from > 0
-              ? '${r.name} (${sum.cols[r.from].round}-${sum.cols[r.from].game}~)'
-              : r.name,
+          late: r.from > 0
+              ? '${sum.cols[r.from].round}-${sum.cols[r.from].game}~'
+              : '',
           detail: pos.map((e) => '${_chipName(e.key)} ${e.value}').join(' · '),
         );
       }(),
   ]..sort((a, b) => a.rank - b.rank);
+  return (sum, rows);
+}
+
+/// 늦게 온 사람은 이름 옆에 첫 경기.
+String _rowLabel(TableRowData r) =>
+    r.late.isEmpty ? r.r.name : '${r.r.name} (${r.late})';
+
+_Page _table(AnchigiImageData d, ui.Image? logo) {
+  final last = d.rounds.last, sport = last.sport;
+  final (sum, rows) = anchigiTableRows(d.rounds, d.players);
 
   double widest(Iterable<String> v, String title, double px, FontWeight wt) =>
       v.map((s) => _width(s, px, wt)).fold(_width(title, 26, _w700), math.max);
 
   final n = sum.cols.length;
   var nameW =
-      math.min(
-        360.0,
-        widest(rows.map((r) => r.label), t('ag_th_name'), 30, _w700),
-      ) +
+      math.min(360.0, widest(rows.map(_rowLabel), t('ag_th_name'), 30, _w700)) +
       56;
   final detW =
       widest(rows.map((r) => r.detail), t('ag_img_detail'), 26, _w500) + 48;
@@ -445,7 +462,7 @@ _Page _table(AnchigiImageData d, ui.Image? logo) {
         }
         _text(
           c,
-          row.label,
+          _rowLabel(row),
           _m + 28,
           cy,
           30,

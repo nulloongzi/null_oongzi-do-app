@@ -11,6 +11,7 @@ import '../../models/anchigi/anchigi_round.dart';
 import '../../services/i18n.dart';
 import '../../theme.dart';
 import 'anchigi_colors.dart';
+import 'anchigi_common.dart';
 
 /// 위 팀: 후위 1·6·5 / 전위 2·3·4. 아래 팀은 마주 보도록 좌우·앞뒤가 뒤집힌다.
 const List<List<int>> _topRows = [
@@ -168,21 +169,75 @@ class AnchigiCourt extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      _side(context, 0, true),
-      // 네트.
-      Container(
-        height: 3,
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: NurungjiColors.brown.withValues(alpha: .45),
-          borderRadius: BorderRadius.circular(2),
+  Widget build(BuildContext context) => AgFrame(
+    child: ColoredBox(
+      color: NurungjiColors.light,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            _teamLine(0),
+            const SizedBox(height: 7),
+            _side(context, 0, true),
+            // 네트.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 30; i++)
+                    Expanded(
+                      child: Container(
+                        height: 2,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        color: NurungjiColors.dark,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _side(context, 1, false),
+            const SizedBox(height: 1),
+            _teamLine(1),
+          ],
         ),
       ),
-      _side(context, 1, false),
-    ],
+    ),
   );
+
+  /// 팀 이름과 인원. 그림처럼 위 팀은 맨 위, 아래 팀은 맨 아래.
+  Widget _teamLine(int teamIdx) {
+    final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
+    // 비운 자리는 인원으로 세지 않는다.
+    final filled = game.teams[teamIdx].where((x) => !x.empty).length;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(
+            color: NurungjiColors.dark,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Text(
+            '${t('ag_team_word')} $name',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        Text(
+          '$filled${t('ag_people')}',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: NurungjiColors.brown,
+          ),
+        ),
+      ],
+    );
+  }
 
   /// 자리 칸 높이. 휴대폰 글자를 키우면 칸도 같이 커져 아래가 잘리지 않는다.
   double _cellHeight(BuildContext context) =>
@@ -190,40 +245,11 @@ class AnchigiCourt extends StatelessWidget {
 
   Widget _side(BuildContext context, int teamIdx, bool top) {
     final height = _cellHeight(context);
-    final lineup = game.teams[teamIdx];
     final l = anchigiCourtRows(game, teamIdx, top: top, sport: sport);
-    final name = teamIdx < game.names.length ? game.names[teamIdx] : '?';
-    // 비운 자리는 인원으로 세지 않는다.
-    final filled = lineup.where((x) => !x.empty).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${t('ag_team_word')} $name',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .5,
-                  color: NurungjiColors.dark,
-                ),
-              ),
-              Text(
-                '$filled${t('ag_people')}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: NurungjiColors.brown,
-                ),
-              ),
-            ],
-          ),
-        ),
         for (final row in l.rows)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
@@ -283,6 +309,7 @@ class AnchigiCourt extends StatelessWidget {
         onTap: onSeat == null ? null : () => onSeat!(ref),
         child: Container(
           height: height,
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: sel
@@ -297,7 +324,7 @@ class AnchigiCourt extends StatelessWidget {
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
@@ -337,6 +364,7 @@ class AnchigiCourt extends StatelessWidget {
           : () => onPick!(pl.id),
       child: Container(
         height: height,
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         decoration: BoxDecoration(
           color: hl
@@ -349,7 +377,7 @@ class AnchigiCourt extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
@@ -372,6 +400,7 @@ class AnchigiCourt extends StatelessWidget {
               ),
             ),
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _posBadge(pl.pos, color),
                 if (borrowed) ...[

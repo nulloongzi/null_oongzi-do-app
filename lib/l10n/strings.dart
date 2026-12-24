@@ -1028,52 +1028,23 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_this_round': {'ko': '이번 라운드', 'en': 'This round'},
   'ag_draw_btn': {'ko': '배치 뽑기', 'en': 'Draw lineup'},
   'ag_drawing': {'ko': '뽑는 중…', 'en': 'Drawing…'},
-  'ag_draw_hint': {
-    'ko': '명단 탭에서 온 사람만 체크하고 뽑으세요. 마음에 안 들면 다시 뽑으면 돼요.',
-    'en':
-        'On the Roster tab, check who came, then draw. Not happy? Just redraw.',
-  },
   'ag_day_draw': {'ko': '하루치 한꺼번에 뽑기', 'en': 'Draw the whole day'},
   'ag_day_drawing': {'ko': '하루치 뽑는 중…', 'en': 'Drawing the day…'},
-  'ag_day_draw_hint': {
-    'ko': '남은 라운드를 끝까지 뽑아 보고 출전 수 · 연속 휴식 · 같은 팀 횟수가 가장 고른 것을 골라요. 몇 초 걸려요.',
-    'en':
-        'Draws every remaining round and keeps the version with the most even games played, rest and teammates. Takes a few seconds.',
-  },
   'ag_day_done': {
-    'ko':
-        '{a}R~{b}R을 한꺼번에 뽑았어요. 두 경기 연속 쉬는 사람 {r}명 · 같은 팀이 된 횟수 최대 {m}번 · 출전 {lo}~{hi}경기',
+    'ko': '{a}R~{b}R · 연속 휴식 {r}명 · 같은 팀 최대 {m}번 · 출전 {lo}~{hi}경기',
     'en':
-        'Drew R{a}–R{b} together. Resting twice in a row: {r} · same team at most {m}× · {lo}–{hi} games each',
+        'R{a}–R{b} · back-to-back rests: {r} · same team max {m}× · {lo}–{hi} games',
   },
   'ag_day_next_title': {'ko': '다음 라운드', 'en': 'Next rounds'},
   'ag_day_next_hint': {
-    'ko':
-        '확정하면 바로 이어져요. 명단이나 설정을 바꾸면 하루치가 지워지니, 그때는 다시 뽑아 주세요. '
-        '확정한 라운드는 그대로 두고 남은 라운드만 새로 짜요.',
-    'en':
-        'Confirming moves straight on to the next one. Changing the roster or settings clears the day, so draw it again — '
-        'confirmed rounds stay and only the remaining ones are redrawn.',
+    'ko': '명단이나 설정을 바꾸면 지워져요',
+    'en': 'Cleared if you change the roster or settings',
   },
   'ag_again': {'ko': '다시 뽑기', 'en': 'Redraw'},
   'ag_confirm_next': {'ko': '확정 · 다음 라운드', 'en': 'Confirm · next round'},
-  'ag_confirm_hint': {
-    'ko': '확정하면 기록에 반영돼 다음 라운드에서 출전 · 대기 · 포지션이 더 고르게 분배돼요.',
-    'en':
-        'Confirming logs it, so play, bench, and positions spread more evenly next round.',
-  },
 
   // 결과 안내
   'ag_ok_done': {'ko': '{r}R 배치 완료', 'en': 'Round {r} set'},
-  'ag_ok_abc': {
-    'ko': 'A · B · C 코어를 정하고 안 뛰는 팀에서 차출해 채웠어요. 차출 표시가 붙은 사람은 원래 다른 팀이에요.',
-    'en':
-        'Set A · B · C cores and filled gaps by borrowing from the team sitting out. Players marked borrowed belong to another team.',
-  },
-  'ag_ok_free': {
-    'ko': '매 경기 두 팀을 새로 짰어요.',
-    'en': 'Drafted two fresh teams for each game.',
-  },
   'ag_relaxed': {
     'ko': '주 포지션만으로는 팀이 안 짜여서 실험 자리를 팀당 {n}개까지 열었어요.',
     'en':
@@ -1104,10 +1075,6 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_borrowed': {'ko': '차출', 'en': 'borrowed'},
   'ag_team_swap': {'ko': '후위 MB와 교대', 'en': 'swaps with back-row MB'},
   'ag_team_word': {'ko': 'TEAM', 'en': 'TEAM'},
-  'ag_fitgap_even': {
-    'ko': '두 팀 자리 적합도가 비슷해요.',
-    'en': 'Both teams sit at similar position fit.',
-  },
   'ag_fitgap_off': {
     'ko': '한쪽 팀이 낯선 자리를 더 맡았어요.',
     'en': 'One team took more unfamiliar slots.',
@@ -1116,10 +1083,6 @@ const Map<String, Map<String, String>> kStrings = {
   // 과거 라운드
   'ag_past_title': {'ko': '확정된 라운드', 'en': 'Confirmed rounds'},
   'ag_past_unit': {'ko': '개', 'en': ''},
-  'ag_past_hint': {
-    'ko': '지난 라운드 배치예요. 제목을 눌러 펼치거나 접어요.',
-    'en': 'Past round lineups. Tap a title to expand or collapse.',
-  },
   'ag_past_round_suf': {'ko': 'R 배치', 'en': ' lineup'},
 
   // 명단
@@ -1133,25 +1096,15 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_name_ph': {'ko': '이름', 'en': 'Name'},
   'ag_add_btn': {'ko': '추가', 'en': 'Add'},
   'ag_add_hint': {
-    'ko':
-        '자리를 고르고 추가하세요. 처음 고른 자리가 주가 돼요. 안 고르면 어디든 설 수 있는 사람으로 '
-        '들어가요 — 나중에 칩을 눌러 정하면 돼요.',
-    'en':
-        'Pick seats and add. Your first pick is the main. Pick none and they join as able to '
-        'play anywhere — set it later by tapping the chips.',
+    'ko': '처음 고른 자리가 주 · 안 고르면 어디든',
+    'en': 'First pick is the main · none means anywhere',
   },
   'ag_tier_main': {'ko': '주', 'en': 'Main'},
   'ag_tier_sub': {'ko': '가능', 'en': 'Can'},
   'ag_tier_want': {'ko': '도전', 'en': 'Want'},
-  'ag_set_main': {'ko': '주 포지션으로', 'en': 'Set as main'},
-  'ag_make_main': {'ko': '주 자리로 바꾸기', 'en': 'Make this the main seat'},
   'ag_tier_hint': {
-    'ko':
-        '처음 고른 자리가 주 자리예요. 더 누르면 가능 → 도전 → 해제로 바뀌고, ☆를 누르면 주 자리를 바꿔요. '
-        '자리를 다 지우면 어디든 설 수 있는 사람이 돼요.',
-    'en':
-        'Your first pick is your Main. Tap again for Can → Want → off; tap ☆ to change your '
-        'main. Clear every seat and they can play anywhere.',
+    'ko': '누르면 주 → 가능 → 도전 · 길게 누르면 주 자리',
+    'en': 'Tap: Main → Can → Want · hold for main',
   },
   'ag_bulk': {'ko': '일괄', 'en': 'Bulk'},
   'ag_all_on': {'ko': '전원 참석', 'en': 'All present'},
@@ -1169,20 +1122,14 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '같은 이름이 이미 있어요. 다른 사람으로 추가할까요?',
     'en': 'That name already exists. Add as a different person?',
   },
-  'ag_come_title': {'ko': '도착 시간', 'en': 'Arrival time'},
-  'ag_come_none': {'ko': '늦게 옴', 'en': 'Late'},
-  'ag_come_at': {'ko': '{t} 도착', 'en': 'Arrives {t}'},
-  'ag_come_clear': {'ko': '처음부터 있음', 'en': 'Here from the start'},
-  'ag_come_hint': {
-    'ko':
-        '늦게 오는 사람은 "늦게 옴"을, 먼저 가는 사람은 이름 옆 "일찍 감"을 눌러 시각을 정하세요. 그 시각에 맞는 경기에만 들어가요.',
-    'en':
-        'Tap "Late" to set an arrival time, or "Leaves early" next to the name to set a leave time. Players only join games inside those times.',
-  },
-  'ag_leave_title': {'ko': '퇴장 시간', 'en': 'Leave time'},
-  'ag_leave_none': {'ko': '일찍 감', 'en': 'Leaves early'},
-  'ag_leave_at': {'ko': '{t} 퇴장', 'en': 'Leaves {t}'},
-  'ag_leave_clear': {'ko': '끝까지 있음', 'en': 'Here until the end'},
+  'ag_more': {'ko': '더보기', 'en': 'More'},
+  'ag_team_pick': {'ko': '팀', 'en': 'Team'},
+  'ag_time_title': {'ko': '도착 · 퇴장 시각', 'en': 'Arrival · leave time'},
+  'ag_time_done': {'ko': '완료', 'en': 'Done'},
+  'ag_come_title': {'ko': '도착', 'en': 'Arrives'},
+  'ag_come_clear': {'ko': '처음부터', 'en': 'From start'},
+  'ag_leave_title': {'ko': '퇴장', 'en': 'Leaves'},
+  'ag_leave_clear': {'ko': '끝까지', 'en': 'To the end'},
 
   // 기록
   'ag_record_title': {'ko': '누적 기록', 'en': 'Cumulative record'},
@@ -1194,11 +1141,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '아직 확정한 라운드가 없어요. 배치를 뽑고 확정을 누르면 여기에 쌓여요.',
     'en':
         'No rounds confirmed yet. Draw a lineup and hit Confirm to log it here.',
-  },
-  'ag_stat_hint': {
-    'ko': '이 기록을 보고 다음 라운드에서 출전 · 대기 · 포지션을 고르게 나눠요.',
-    'en':
-        'This record spreads play, bench, and positions evenly across next rounds.',
   },
   'ag_reset_title': {'ko': '초기화', 'en': 'Reset'},
   'ag_reset_btn': {'ko': '기록 지우기', 'en': 'Clear record'},
@@ -1270,14 +1212,6 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': 'S 2명 · 전위는 OP 자리',
     'en': 'two setters · front one hits right',
   },
-  'ag_tactic_hint': {
-    'ko':
-        '5-1 은 S 한 명이 여섯 자리를 다 돌고, 6-2 는 S 둘이 후위에서 번갈아 토스해요. '
-        '6-2 의 전위 S는 OP 자리에서 공격해요.',
-    'en':
-        'In 5-1 one setter runs all six rotations; in 6-2 two setters take turns setting '
-        'from the back row, and the front-row setter attacks from the right.',
-  },
 
   // 9인제 포메이션
   'ag_form_title': {'ko': '포메이션', 'en': 'Formation'},
@@ -1324,28 +1258,8 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_prio_custom_sub': {'ko': '고정 · 주 자리부터', 'en': 'pins · main seats'},
   'ag_prio_variety': {'ko': '다양성 우선', 'en': 'Variety first'},
   'ag_prio_variety_sub': {'ko': '안 해본 자리부터', 'en': 'unplayed seats first'},
-  'ag_prio_hint': {
-    'ko':
-        '맞춘 자리 우선은 고정(📌)해 둔 자리와 각자 고른 주 자리를 먼저 지켜요. '
-        '사람에게 등급을 매기는 게 아니라, 진행하는 사람이 자리를 직접 지정하는 거예요. '
-        '다양성 우선은 안 해본 자리와 함께, 같이 덜 뛰어 본 사람끼리 한 팀이 되게 섞어요.',
-    'en':
-        '"Set seats first" keeps pinned (📌) seats and each player\'s main seat '
-        'as much as possible. It is not a skill grade — the organizer picks the seats. '
-        '"Variety first" also mixes teams so people who rarely played together end up on the same side.',
-  },
   'ag_tryall_btn': {'ko': '신청 포지션 다 해보기', 'en': 'Try every signed-up seat'},
   'ag_tryall_sub': {'ko': '하루에 한 번씩은 꼭', 'en': 'each at least once a day'},
-  'ag_tryall_hint': {
-    'ko':
-        '켜면 각자 명단에 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 해요. '
-        '아직 안 서 본 자리를 크게 먼저 주고, A · B · C 에서는 쉬는 팀 사람이 그 자리로 '
-        '한 경기 대신 들어가요. 그만큼 출전 수가 한두 경기 차이 날 수 있어요.',
-    'en':
-        'When on, everyone plays each Main and Can seat they picked at least once that day. '
-        'Unplayed seats go first, and in A · B · C a player from the resting team steps in '
-        'for one game to take that seat. Game counts can differ by one or two.',
-  },
   'ag_tryall_left': {
     'ko': '아직 안 서 본 신청 자리',
     'en': 'Signed-up seats not played yet',
@@ -1358,12 +1272,8 @@ const Map<String, Map<String, String>> kStrings = {
   // 9인제 자유 편성 팀 인원
   'ag_tsize_title': {'ko': '팀 인원', 'en': 'Players per team'},
   'ag_tsize_hint': {
-    'ko':
-        '팀마다 2~9명으로 고를 수 있고, 두 팀 인원이 달라도 돼요. 9명보다 적으면 '
-        '그 인원에 맞는 자리만 쓰고, 속공은 고른 포메이션의 속공 수를 넘지 않아요.',
-    'en':
-        'Each team can have 2 to 9 players, and the two teams can differ. Below 9, only '
-        'the needed roles are used, and the number of quicks stays within the formations you picked.',
+    'ko': '두 팀 인원이 달라도 돼요',
+    'en': 'The two teams can differ in size',
   },
   // 뽑은 배치에서 사람 바꾸기
   // 이미지로 저장 — 웹 anchigi.html img_* 와 같은 문구
@@ -1426,27 +1336,14 @@ const Map<String, Map<String, String>> kStrings = {
   'ag_tags_btn': {'ko': '성별', 'en': 'Gender'},
   'ag_tags_sub': {'ko': '남자겜 · 여자겜', 'en': 'men\'s · women\'s games'},
   'ag_tags_hint': {
-    'ko':
-        '켜면 명단에 성별 칸이 생기고, 경기마다 남자겜 · 여자겜을 고를 수 있어요. '
-        '끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요. '
-        '한 팀으로 묶고 싶은 사람은 명단의 팀 칸에서 같은 팀을 골라 주세요.',
-    'en':
-        'When on, the roster gets a gender field and you can make each game a men\'s or '
-        'women\'s game. When off, what you entered is kept but not used for lineups. '
-        'To keep people on one team, use the team box on the roster.',
+    'ko': '명단에 성별 칸이 생겨요',
+    'en': 'Adds a gender chip to the roster',
   },
   // 경기 종류(남자겜 · 여자겜)
   'ag_gk_title': {'ko': '경기 종류', 'en': 'Game type'},
   'ag_gk_hint': {
-    'ko':
-        '남자겜은 남자부터, 여자겜은 여자부터 코트에 세우고 남는 자리를 다른 성별로 채워요. '
-        '먼저 채우는 성별은 양 팀에 같은 수(홀수면 1명 차이)로 나눠요. '
-        '성별은 명단 탭에서 사람마다 성별 단추로 정해요. 자유 편성에서만 적용돼요.',
-    'en':
-        'A men\'s game puts men on court first and a women\'s game puts women first; '
-        'the other seats go to everyone else. The first-filled gender is split evenly '
-        'between the two teams (one apart if odd). Set gender with the gender button '
-        'on each player in the roster. Free draft only.',
+    'ko': '그 성별부터 세우고 남는 자리는 다른 성별로 채워요 · 자유 편성만',
+    'en': 'That gender goes on first, the other fills in · free draft only',
   },
   'ag_gk_mix': {'ko': '혼성', 'en': 'Mixed'},
   'ag_gk_m': {'ko': '남자겜', 'en': 'Men'},
@@ -1461,26 +1358,10 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'ag_adv_title': {'ko': '고급 설정', 'en': 'Advanced'},
   'ag_flex_title': {'ko': '실험 자리(팀당)', 'en': 'Open slots (per team)'},
-  'ag_flex_hint': {
-    'ko': '주 자리가 아닌 사람이 설 수 있는 자리 수예요. 0이면 전원 주 자리로만 짜요.',
-    'en':
-        'How many players may stand off their main seat. 0 means main seats only.',
-  },
 
   // 고정(핀)
-  'ag_pin_on_title': {'ko': '고정 해제', 'en': 'Unpin'},
   'ag_pin_off_title': {'ko': '주 자리로 고정', 'en': 'Pin to main seat'},
   'ag_pin_team_any': {'ko': '팀 자동', 'en': 'Auto'},
-  'ag_pin_hint': {
-    'ko':
-        '📌 를 누르면 그 사람은 주 자리에만 서요. 옆 칸에서는 팀을 고정해요. '
-        'A · B · C 고정이면 코어, 자유 편성이면 A · B 팀이에요. '
-        '☕ 를 누르면 라운드마다 첫 경기는 되도록 쉬어요.',
-    'en':
-        'Tap 📌 and that player only takes their main seat. The box next to it fixes '
-        'their team: an A · B · C core in A · B · C mode, or team A · B in a free draft. '
-        'Tap ☕ to sit out the first game of each round.',
-  },
   'ag_pin_relaxed': {
     'ko': '고정(📌)을 전부 지키면 배치가 안 나와서, 이번 라운드는 고정을 풀고 짰어요.',
     'en':
@@ -1510,12 +1391,6 @@ const Map<String, Map<String, String>> kStrings = {
 
   // 명단
   'ag_flex_badge': {'ko': '어디든', 'en': 'anywhere'},
-  'ag_flex_player_hint': {
-    'ko': '자리를 하나도 안 고르면 어디든 설 수 있는 사람으로 봐요. 급할 땐 이름만 넣고 시작하세요.',
-    'en':
-        'A player with no seat picked is treated as able to play anywhere. '
-        'In a hurry, just add names and go.',
-  },
   'ag_bulk_add': {'ko': '여러 명 한 번에', 'en': 'Add several'},
   'ag_bulk_ph': {
     'ko': '이름을 줄바꿈이나 쉼표로 구분해 붙여넣기',
@@ -1736,6 +1611,16 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '참석자 중 그 경기 때 아직 안 온 사람과 끝나기 전에 가는 사람을 빼요.',
     'en':
         'Among attendees, anyone who has not arrived yet or leaves before a game ends sits that game out.',
+  },
+  'ag_help_1time': {
+    'ko': '늦게 오거나 먼저 가는 사람은 명단에서 이름 옆 시계를 눌러 시각을 정해요. 그 시각에 맞는 경기에만 들어가요.',
+    'en':
+        'For someone who arrives late or leaves early, tap the clock next to their name on the roster. They only join games inside those times.',
+  },
+  'ag_help_1icons': {
+    'ko': '결과 위 호루라기는 사람 바꾸기, 디스켓은 이미지로 저장이에요.',
+    'en':
+        'Above the result, the whistle swaps players and the disk saves images.',
   },
   'ag_help_1b': {
     'ko':
