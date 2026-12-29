@@ -35,11 +35,15 @@ import '../services/urgent_service.dart';
 import '../services/lunchbox_service.dart';
 import '../services/map_scene.dart';
 import '../services/my_places.dart';
+import '../services/near_alert.dart';
 import '../theme.dart';
 import 'detail_sheet.dart';
+import 'near_alert_sheet.dart';
 import 'support_sheet.dart';
 import '../widgets/guide_panel.dart';
 import '../widgets/map_top_bar.dart';
+import '../widgets/near_alert_row.dart';
+import '../widgets/near_list_sheet.dart';
 import 'login_screen.dart';
 import 'pickup_form_screen.dart';
 import 'places_map_screen.dart';
@@ -277,6 +281,10 @@ class _MapScreenState extends State<MapScreen> {
       if (kCaptureMode) _runCapture(d.id, d.lang);
       return;
     }
+    // 켜는 시트나 목록, 내 장소를 띄운 채 홈에 나갔다가 알림을 누르면, 그 화면이 팀 상세를 가린다
+    if (_nearSheetOpen || _placesOpen) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
     // 밥친구 초대 링크 → 로그인 뒤 🍚 팝업 둘째 장의 추가 화면에서 코드를 바로 찾는다
     if (d.kind == 'invite') {
       Track.event('deep_link_open', {'invite': 1});
@@ -284,19 +292,17 @@ class _MapScreenState extends State<MapScreen> {
       showProfileSheet(context, initialPage: 1, inviteCode: d.id);
       return;
     }
+    if (d.kind == 'near') {
+      Track.event('deep_link_open', {'near': 1});
+      await _openNearList(parseNearKeys(d.id));
+      return;
+    }
     Track.event(
       'deep_link_open',
       d.kind == 'club' ? {'club_id': d.id} : {'spot_id': d.id},
     );
     if (d.kind == 'club') {
-      Club? c;
-      for (final x in _clubs) {
-        if (x.id == d.id) {
-          c = x;
-          break;
-        }
-      }
-      c ??= await _repo.getClub(d.id);
+      final c = await _findClub(d.id);
       if (c != null && mounted) {
         setState(() => _tab = 'clubs');
         _refreshMarkers();
@@ -309,20 +315,90 @@ class _MapScreenState extends State<MapScreen> {
         );
       }
     } else {
-      PickupSpot? s;
-      for (final x in _spots) {
-        if (x.id == d.id) {
-          s = x;
-          break;
-        }
-      }
-      s ??= await _repo.getSpot(d.id);
+      final s = await _findSpot(d.id);
       if (s != null && mounted) {
         setState(() => _tab = 'pickup');
         _refreshMarkers();
         _selectSpot(s);
       }
     }
+  }
+
+  Future<Club?> _findClub(String id) async =>
+      _clubs.where((c) => c.id == id).firstOrNull ?? await _repo.getClub(id);
+
+  Future<PickupSpot?> _findSpot(String id) async =>
+      _spots.where((s) => s.id == id).firstOrNull ?? await _repo.getSpot(id);
+
+  // 새 동네 알림(여러 곳): 알린 곳의 목록을 그 동네 지도 위에 띄우고, 고르면 상세로 간다.
+  Future<void> _openNearList(List<({bool pickup, String id})> keys) async {
+    final found = await Future.wait([
+      for (final k in keys)
+        (k.pickup ? _findSpot(k.id) : _findClub(k.id)).then<Object?>(
+          (p) => p,
+          onError: (Object e) {
+            debugPrint('새 동네 알림의 팀을 못 읽음: $e');
+            return null;
+          },
+        ),
+    ]);
+    final places = found.nonNulls.toList();
+    if (!mounted) return;
+    if (places.isEmpty) {
+      _snack(t('na_list_error'));
+      return;
+    }
+    // 뒤의 지도. 동호회와 픽업은 핀이 다른 탭에 있어, 동호회가 있으면 그쪽을 보여 준다
+    final club = places.whereType<Club>().firstOrNull;
+    final spot = places.whereType<PickupSpot>().firstOrNull;
+    final lat = club?.lat ?? spot?.lat, lng = club?.lng ?? spot?.lng;
+    _nearTarget = lat == null || lng == null ? null : (lat: lat, lng: lng);
+    _setTopPanel(null);
+    _onTab(club != null ? 'clubs' : 'pickup');
+    unawaited(_refreshMarkers().then((_) => _showNearTarget()));
+
+    _nearSheetOpen = true;
+    final picked = await showNearListSheet(context, places);
+    _nearSheetOpen = false;
+    if (!mounted) return;
+    if (picked is Club) {
+      _onTab('clubs');
+      await _focusAndShowClub(picked);
+    } else if (picked is PickupSpot) {
+      _onTab('pickup');
+      await _focusAndShowSpot(picked);
+    }
+  }
+
+  // 새 동네 알림으로 열었을 때 보여 줄 곳. 지도가 아직 없으면 onMapReady 에서 옮긴다.
+  ({double lat, double lng})? _nearTarget;
+  static const _nearZoom = 11.5; // 알림 반경(5km)이 화면에 들어오는 축척
+
+  // 움직이며 확대하지 않고 바로 옮긴다: 확대하는 도중에 핀을 올리면 네이버 지도의 묶음 기능이
+  // 앱을 끌 때가 있다(clustering AssertionError, 12-24 에뮬레이터).
+  Future<void> _showNearTarget() async {
+    final at = _nearTarget;
+    if (at == null || _controller == null) return;
+    _nearTarget = null;
+    await _controller!.updateCamera(
+      NCameraUpdate.scrollAndZoomTo(
+        target: NLatLng(at.lat, at.lng),
+        zoom: _nearZoom,
+      )..setAnimation(
+        animation: NCameraAnimation.none,
+        duration: Duration.zero,
+      ),
+    );
+  }
+
+  bool _nearSheetOpen = false; // 켜는 시트나 알린 곳의 목록
+  bool _placesOpen = false; // 내 장소 지도
+
+  Future<void> _openNearAlert() async {
+    _setTopPanel(null);
+    _nearSheetOpen = true;
+    await showNearAlertSheet(context, clubs: _clubs, spots: _spots);
+    _nearSheetOpen = false;
   }
 
   Future<void> _load() async {
@@ -350,6 +426,7 @@ class _MapScreenState extends State<MapScreen> {
         _loading = false;
       });
       _refreshMarkers();
+      unawaited(NearAlertService().sync(_clubs, _spots));
       // 관리자 여부(픽업 모더레이션 삭제 권한) — 비동기, 실패 무시.
       _repo.isAdmin().then((v) {
         if (mounted && v != _isAdmin) setState(() => _isAdmin = v);
@@ -2089,6 +2166,7 @@ class _MapScreenState extends State<MapScreen> {
                   _controller = controller;
                   await _ensureClusterIcon();
                   await _enableMyLocation();
+                  await _showNearTarget(); // 핀을 올리기 전에
                   // 묶음 아이콘이 준비된 뒤에 붙인다. 붙기 전에 온 마지막 장면을 그때 그린다
                   _layers.attach(NaverMarkerSink(controller));
                   _refreshMarkers();
@@ -2352,6 +2430,13 @@ class _MapScreenState extends State<MapScreen> {
           items: roomItems,
           onOpen: _openRoomItem,
           onContact: _contactRoomItem,
+          // 웹·아이폰은 앱을 닫은 동안 위치를 볼 수 없다
+          footer: NearAlertService.supported
+              ? NearAlertRow(
+                  onOpen: _openNearAlert,
+                  onSync: () => NearAlertService().sync(_clubs, _spots),
+                )
+              : null,
         ),
         TopPanel.search => _searchPanel(),
       },
@@ -2513,6 +2598,7 @@ class _MapScreenState extends State<MapScreen> {
     final data = await MyPlaces.load();
     final cam = (await _controller?.getCameraPosition())?.target;
     if (!mounted) return;
+    _placesOpen = true;
     final hit = await Navigator.push<PlaceHit>(
       context,
       MaterialPageRoute(
@@ -2527,6 +2613,7 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ),
     );
+    _placesOpen = false;
     if (hit != null && mounted) await _showHit(hit);
   }
 
