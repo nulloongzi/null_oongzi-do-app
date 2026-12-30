@@ -101,5 +101,7 @@ android {
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
     implementation("com.google.firebase:firebase-analytics")
+    // 새 동네 알림의 구역 감지(NearAlert.kt). flutter_naver_map 이 쓰는 버전과 맞춘다.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.7.0")
 }
