@@ -25,12 +25,27 @@ class WeekRow {
   List<String> days;
   String start; // 'HH:mm'
   String end;
+  // 그날만 빼거나, 모두 비는 날인데도 넣은 날짜들('2027-01-01')
+  List<String> off, on;
   WeekRow({
     this.place = -1,
     List<String>? days,
     this.start = '09:00',
     this.end = '17:00',
-  }) : days = days ?? [];
+    List<String>? off,
+    List<String>? on,
+  }) : days = days ?? [],
+       off = off ?? [],
+       on = on ?? [];
+
+  WeekRow copy({List<String>? days}) => WeekRow(
+    place: place,
+    days: days ?? [...this.days],
+    start: start,
+    end: end,
+    off: [...off],
+    on: [...on],
+  );
 
   static final _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
@@ -44,6 +59,8 @@ class WeekRow {
       days: _days(j['days']),
       start: start,
       end: end,
+      off: _datesLeft(j['off']),
+      on: _datesLeft(j['on']),
     );
   }
 
@@ -52,6 +69,8 @@ class WeekRow {
     'days': days,
     'start': start,
     'end': end,
+    'off': off,
+    'on': on,
   };
 }
 
@@ -60,17 +79,110 @@ List<String> _days(Object? list) => [
     if (list is List && list.contains(d)) d,
 ];
 
+final _date = RegExp(r'^\d{4}-\d\d-\d\d$');
+
+// 지난 날짜는 읽을 때 버린다
+bool _left(Object? d) =>
+    d is String &&
+    _date.hasMatch(d) &&
+    d.compareTo(placeDate(DateTime.now())) >= 0;
+List<String> _datesLeft(Object? list) => [
+  if (list is List)
+    for (final d in list)
+      if (_left(d)) d as String,
+];
+
+String placeDate(DateTime d) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
+typedef PlaceDay = ({String day, DateTime date});
+
+/// 오늘부터 7일.
+List<PlaceDay> placeWeek([DateTime? now]) {
+  final t = now ?? DateTime.now();
+  return [
+    for (var i = 0; i < 7; i++)
+      if (DateTime(t.year, t.month, t.day + i) case final d)
+        (day: scheduleDays[d.weekday - 1], date: d),
+  ];
+}
+
+/// 일정이 모두 비는 날들(휴가·명절·방학). 끝날도 들어간다.
+class DaysOff {
+  String from; // '2027-02-05'
+  String to;
+  DaysOff(this.from, this.to);
+
+  static DaysOff? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final (from, to) = (j['from'], j['to']);
+    if (from is! String || !_date.hasMatch(from) || !_left(to)) return null;
+    return from.compareTo(to as String) > 0 ? null : DaysOff(from, to);
+  }
+
+  Map<String, Object> toJson() => {'from': from, 'to': to};
+
+  bool has(String date) => from.compareTo(date) <= 0 && date.compareTo(to) <= 0;
+}
+
 class MyWeek {
   List<WeekRow> rows;
   List<String> play; // 운동할 요일
   String gender; // '' · 'f' · 'm'
-  MyWeek({List<WeekRow>? rows, List<String>? play, this.gender = ''})
-    : rows = rows ?? [],
-      play = play ?? [];
+  List<DaysOff> off; // 일정이 모두 비는 날들
+  MyWeek({
+    List<WeekRow>? rows,
+    List<String>? play,
+    this.gender = '',
+    List<DaysOff>? off,
+  }) : rows = rows ?? [],
+       play = play ?? [],
+       off = off ?? [];
+
+  // ── 그날만 다른 일정(휴가·휴강·명절) ──
+  bool rowOn(WeekRow r, DateTime date) {
+    final d = placeDate(date);
+    return !r.off.contains(d) &&
+        (!off.any((o) => o.has(d)) || r.on.contains(d));
+  }
+
+  /// 그날만 빼거나 다시 넣는다.
+  void flip(WeekRow r, DateTime date) {
+    final d = placeDate(date), on = !rowOn(r, date);
+    r.off.remove(d);
+    r.on.remove(d);
+    if (rowOn(r, date) != on) (on ? r.on : r.off).add(d);
+  }
+
+  /// 앞으로 7일의 내 일정: 비는 날을 요일에서 뺀 사본. 아래 계산은 요일만 보면 된다.
+  MyWeek next7([DateTime? now]) {
+    final week = placeWeek(now);
+    return MyWeek(
+      rows: [
+        for (final r in rows)
+          r.copy(
+            days: [
+              for (final w in week)
+                if (r.days.contains(w.day) && rowOn(r, w.date)) w.day,
+            ],
+          ),
+      ],
+      play: play,
+      gender: gender,
+      off: off,
+    );
+  }
+
+  /// 추천할 날: 운동할 요일이거나, 있던 일정이 비어 시간이 난 날.
+  bool playOn(PlaceDay w) =>
+      play.contains(w.day) ||
+      rows.any((r) => r.days.contains(w.day) && !rowOn(r, w.date));
 
   static MyWeek? fromJson(Object? j) {
     if (j is! Map) return null;
-    final (rows, gender) = (j['rows'], j['gender']);
+    final (rows, gender, off) = (j['rows'], j['gender'], j['off']);
     return MyWeek(
       rows: (rows is List ? rows : const [])
           .map(WeekRow.fromJson)
@@ -78,6 +190,10 @@ class MyWeek {
           .toList(),
       play: _days(j['play']),
       gender: gender == 'f' || gender == 'm' ? gender as String : '',
+      off: (off is List ? off : const [])
+          .map(DaysOff.fromJson)
+          .nonNulls
+          .toList(),
     );
   }
 
@@ -85,15 +201,14 @@ class MyWeek {
     'rows': rows,
     'play': play,
     'gender': gender,
+    'off': off,
   };
 
   MyWeek copy() => MyWeek(
-    rows: [
-      for (final r in rows)
-        WeekRow(place: r.place, days: [...r.days], start: r.start, end: r.end),
-    ],
+    rows: [for (final r in rows) r.copy()],
     play: [...play],
     gender: gender,
+    off: [for (final o in off) DaysOff(o.from, o.to)],
   );
 }
 

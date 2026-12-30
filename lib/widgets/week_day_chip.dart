@@ -10,35 +10,36 @@ class WeekDayChip extends StatelessWidget {
   final String? label; // 요일 대신 쓸 글('평일')
   final bool on;
   final int? count; // 그날 갈 수 있는 곳 수
-  final VoidCallback? onTap; // null 이면 고를 수 없는 날
+  final DateTime? date; // 있으면 날짜도, 수는 '3곳'으로
+  final bool rest; // 운동할 날이 아니라 흐리게(고를 수는 있다)
+  final VoidCallback onTap;
   const WeekDayChip({
     super.key,
     required this.day,
     this.label,
     required this.on,
     this.count,
-    this.onTap,
+    this.date,
+    this.rest = false,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = on
-        ? NurungjiColors.dark
-        : NurungjiColors.chipFg.withValues(alpha: onTap == null ? 0.55 : 1);
+    final color = on ? NurungjiColors.dark : NurungjiColors.chipFg;
     return Semantics(
       button: true,
-      enabled: onTap != null,
       selected: on,
       child: BounceTap(
         onTap: onTap,
         child: Container(
-          height: 44,
+          height: date == null ? 44 : 58,
           margin: const EdgeInsets.symmetric(horizontal: 2),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on
                 ? NurungjiColors.yellow
-                : onTap == null
+                : rest
                 ? null
                 : NurungjiColors.chipBg,
             borderRadius: BorderRadius.circular(14),
@@ -54,15 +55,20 @@ class WeekDayChip extends StatelessWidget {
                     height: 1.2,
                     fontWeight: on
                         ? FontWeight.w800
-                        : onTap == null
+                        : rest
                         ? FontWeight.w500
                         : FontWeight.w700,
                     color: color,
                   ),
                 ),
+                if (date case final d?)
+                  Text(
+                    '${d.month}/${d.day}',
+                    style: TextStyle(fontSize: 11, height: 1.3, color: color),
+                  ),
                 if (count != null)
                   Text(
-                    '$count',
+                    date == null ? '$count' : tf('wk_n', {'n': '$count'}),
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.2,

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../services/i18n.dart';
+import '../services/my_week.dart' show PlaceDay;
 import '../services/schedule_parse.dart';
 import '../theme.dart';
 import 'dashed_border.dart';
@@ -40,7 +41,17 @@ class DietBlock {
 class DietGrid extends StatelessWidget {
   final List<DietTeam> teams;
   final List<DietBlock> blocks;
-  const DietGrid({super.key, required this.teams, this.blocks = const []});
+  final List<PlaceDay>? week; // 열의 요일과 날짜. 없으면 월~일
+  const DietGrid({
+    super.key,
+    required this.teams,
+    this.blocks = const [],
+    this.week,
+  });
+
+  List<String> get _days => [
+    if (week case final w?) ...w.map((x) => x.day) else ...scheduleDays,
+  ];
 
   static const _slotBg = [
     Color(0xFFFFFDE7),
@@ -107,7 +118,7 @@ class DietGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _timeCol(displayStart, displayEnd, rowH),
-                for (final day in scheduleDays)
+                for (final day in _days)
                   Expanded(
                     child: _dayCol(day, all, displayStart, totalHours, rowH),
                   ),
@@ -121,7 +132,7 @@ class DietGrid extends StatelessWidget {
 
   Widget _headerRow() {
     return Container(
-      height: 30,
+      height: week == null ? 30 : 38,
       decoration: const BoxDecoration(
         color: Color(0xFFD7CCC8),
         border: Border(
@@ -131,16 +142,30 @@ class DietGrid extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 40),
-          for (final d in scheduleDays)
+          for (final (i, d) in _days.indexed)
             Expanded(
               child: Center(
-                child: Text(
-                  i18nDay(d),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                    color: NurungjiColors.dark,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      i18nDay(d),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        color: NurungjiColors.dark,
+                      ),
+                    ),
+                    if (week?[i].date case final at?)
+                      Text(
+                        '${at.month}/${at.day}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          height: 1.1,
+                          color: NurungjiColors.dark,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

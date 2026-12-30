@@ -233,7 +233,66 @@ void main() {
     });
   });
 
+  test('그날만 다른 일정: 오늘부터 7일 · 하루 빼기 · 여러 날 비우기 · 비는 날에 하루 넣기', () {
+    final now = DateTime(2026, 12, 30, 23, 50); // 수요일
+    final week = placeWeek(now);
+    expect(
+      [
+        for (final i in const [0, 2, 6]) (week[i].day, placeDate(week[i].date)),
+      ],
+      [('수', '2026-12-30'), ('금', '2027-01-01'), ('화', '2027-01-05')],
+    );
+    final me = MyWeek(
+      rows: [...work(), row(2, '금', '18:00', '22:00')],
+      play: ['월'],
+    );
+    List<String> days() => [for (final r in me.next7(now).rows) r.days.join()];
+    final (fri, mon) = (DateTime(2027, 1, 1), DateTime(2027, 1, 4));
+    expect(days(), ['수목금월화', '금']);
+    me.flip(me.rows[0], fri); // 회사만 쉬고 알바는 간다
+    expect(days(), ['수목월화', '금']);
+    expect(week.where(me.playOn).map((w) => w.day), ['금', '월']);
+    me.flip(me.rows[0], fri);
+    expect(days(), ['수목금월화', '금']);
+    me.off = [DaysOff('2026-12-31', '2027-01-04')];
+    expect(days(), ['수화', '']);
+    me.flip(me.rows[0], mon);
+    expect(days(), ['수월화', '']);
+    me.flip(me.rows[0], mon);
+    expect(days(), ['수화', '']);
+    expect([...me.rows[0].off, ...me.rows[0].on], isEmpty);
+    expect(me.rows[0].days, hasLength(5)); // 매주 일정은 그대로
+  });
+
   group('기기 저장', () {
+    test('지난 날짜와 거꾸로 된 기간은 버린다', () async {
+      const old = '2020-01-01', far = '2999-01-01';
+      emptyDevice({
+        'nulloong_places': jsonEncode({
+          'me': {
+            'rows': [
+              {
+                'days': ['월'],
+                'start': '09:00',
+                'end': '17:00',
+                'off': [old, far, 3],
+                'on': 'x',
+              },
+            ],
+            'off': [
+              {'from': old, 'to': old},
+              {'from': old, 'to': far},
+              {'from': far, 'to': old},
+              null,
+            ],
+          },
+        }),
+      });
+      final me = (await MyPlaces.load()).me!;
+      expect((me.rows.single.off.join(), me.rows.single.on.length), (far, 0));
+      expect(me.off.map((o) => (o.from, o.to)), [(old, far)]);
+    });
+
     test('이상한 줄은 버리고 요일은 순서대로', () async {
       emptyDevice({
         'nulloong_places': jsonEncode({
@@ -260,10 +319,13 @@ void main() {
             'days': ['월', '수'],
             'start': '09:00',
             'end': '17:00',
+            'off': [],
+            'on': [],
           },
         ],
         'play': ['월', '일'],
         'gender': '',
+        'off': [],
       });
     });
 
@@ -389,7 +451,7 @@ void main() {
       final me = (await MyPlaces.load()).me!;
       expect((me.play.join(), me.gender, me.rows.length), ('월수', 'm', 1));
       expect(key('pl_time'), findsNothing);
-      expect(chip(tester, 'pl_day_화').onTap, isNull); // 운동할 요일만
+      expect(chip(tester, 'pl_day_화').rest, isTrue); // 운동할 요일이 아니면 흐리게
       await tester.tap(key('pl_day_월'));
       await tester.pumpAndSettle();
       expect(now(tester), '월 · 갈 수 있는 곳 2곳');
@@ -446,6 +508,45 @@ void main() {
       await tester.tap(key('wk_save'));
       await tester.pumpAndSettle();
       expect(data.list[data.me!.rows.single.place].name, '회사');
+    });
+
+    testWidgets('고른 날의 일정을 누르면 그날만 빠지고 다시 누르면 돌아온다. 여러 날은 내 일정에서', (
+      tester,
+    ) async {
+      final data = MyPlaces(
+        list: [...places],
+        me: MyWeek(rows: work(), play: ['수']),
+      );
+      await pump(tester, data, day: '월');
+      final before = now(tester);
+      expect(chip(tester, 'pl_day_월').rest, isTrue);
+      await tester.tap(key('pl_busy_0'));
+      await tester.pumpAndSettle();
+      expect(chip(tester, 'pl_day_월').rest, isFalse);
+      expect(scene.ends.map((p) => p.name), ['집']); // 회사가 아니라 집에서 나선다
+      final saved = (await MyPlaces.load()).me!.rows.single;
+      expect((saved.off.length, saved.days.length), (1, 5));
+      await tester.tap(key('pl_busy_0'));
+      await tester.pumpAndSettle();
+      expect(now(tester), before);
+
+      await tester.tap(key('pl_week'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('wk_off_add'));
+      await tester.tap(key('wk_off_add'));
+      await tester.pumpAndSettle();
+      // 달력에서 끝나는 날 고르기: 그대로 확인하면 오늘 하루
+      await tester.tap(key('wk_off_to_0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('wk_save'));
+      await tester.tap(key('wk_save'));
+      await tester.pumpAndSettle();
+      final off = (await MyPlaces.load()).me!.off.single;
+      final today = placeDate(DateTime.now());
+      expect((off.from, off.to), (today, today));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('작은 화면 · 큰 글자에서도 넘치지 않는다', (tester) async {
