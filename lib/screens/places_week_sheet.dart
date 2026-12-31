@@ -1,4 +1,4 @@
-// places_week_sheet.dart — 내 일정(웹 #weekOverlay): 일정 줄(장소 + 요일들 + 시작~끝), 운동할 요일, 성별.
+// places_week_sheet.dart — 내 일정(웹 #weekOverlay): 일정 줄(장소 + 요일들 + 시작~끝), 운동할 요일, 일정이 비는 날(휴가·명절·방학), 성별.
 // 회사·수업·알바처럼 종류를 묻지 않고 같은 줄로 받는다. 줄이 여럿이면 하루에 여러 덩어리도 담긴다.
 // 내 장소 지도(places_map_screen.dart)와 도시락(lunchbox_screen.dart)에서 연다.
 // 정한 것은 장소와 같이 이 기기에만 둔다. 계산은 services/my_week.dart.
@@ -12,6 +12,7 @@ import '../services/my_week.dart';
 import '../services/schedule_parse.dart' show scheduleDays;
 import '../theme.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/bounce_tap.dart';
 import '../widgets/chip_select.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/pick_menu.dart';
@@ -130,8 +131,27 @@ class _PlacesWeekSheetState extends State<PlacesWeekSheet> {
         ],
         play: sorted(_draft.play),
         gender: _draft.gender,
+        off: _draft.off,
       ),
     );
+  }
+
+  Future<void> _pickDate(DaysOff o, {required bool end}) async {
+    final today = placeWeek().first.date;
+    final now = DateTime.parse(end ? o.to : o.from);
+    final got = await showDatePicker(
+      context: context,
+      initialDate: now.isBefore(today) ? today : now,
+      firstDate: today,
+      lastDate: DateTime(today.year + 1, today.month, today.day),
+    );
+    if (got == null || !mounted) return;
+    final d = placeDate(got);
+    setState(() {
+      end ? o.to = d : o.from = d;
+      // 거꾸로 되면 하루로
+      if (o.from.compareTo(o.to) > 0) end ? o.from = d : o.to = d;
+    });
   }
 
   // ── 그리기 ──
@@ -171,7 +191,25 @@ class _PlacesWeekSheetState extends State<PlacesWeekSheet> {
             ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          Expanded(child: Text(t('wk_off'), style: _headStyle)),
+          IconButton(
+            key: const ValueKey('wk_off_add'),
+            tooltip: t('wk_off_add'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add, size: 22),
+            color: NurungjiColors.dark,
+            onPressed: () => setState(() {
+              final today = placeDate(DateTime.now());
+              _draft.off.add(DaysOff(today, today));
+            }),
+          ),
+        ],
+      ),
+      for (final (i, o) in _draft.off.indexed) _off(i, o),
+      const SizedBox(height: 6),
       Row(
         children: [
           Expanded(child: Text(t('wk_gender'), style: _headStyle)),
@@ -203,6 +241,59 @@ class _PlacesWeekSheetState extends State<PlacesWeekSheet> {
       ),
     ],
   );
+
+  Widget _off(int i, DaysOff o) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      children: [
+        _date('wk_start', i, o, end: false),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Text('~', style: _timeStyle),
+        ),
+        _date('wk_end', i, o, end: true),
+        IconButton(
+          key: ValueKey('wk_off_del_$i'),
+          tooltip: t('wk_off_del'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close, size: 20),
+          color: NurungjiColors.brown,
+          onPressed: () => setState(() => _draft.off.removeAt(i)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _date(String label, int i, DaysOff o, {required bool end}) {
+    final d = DateTime.parse(end ? o.to : o.from);
+    final text =
+        '${d.month}/${d.day} (${i18nDay(scheduleDays[d.weekday - 1])})';
+    return Expanded(
+      child: Semantics(
+        button: true,
+        excludeSemantics: true,
+        label: '${t(label)} $text',
+        onTap: () => _pickDate(o, end: end),
+        child: BounceTap(
+          key: ValueKey('wk_off_${end ? 'to' : 'from'}_$i'),
+          onTap: () => _pickDate(o, end: end),
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: NurungjiColors.chipBg,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text, style: _timeStyle),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _row(int i, WeekRow r) {
     final list = widget.data.list;

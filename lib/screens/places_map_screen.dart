@@ -4,6 +4,7 @@
 //   · 아래 시트: 이동수단, 시간·요일, 갈 수 있는 곳 카드. 팀 상세 시트처럼 손잡이를 쓸어내려 닫는다
 // 핀과 경로선은 갈색, 강조는 노랑(웹 docs/design-system.md).
 //   · 내 일정(places_week_sheet.dart)을 정했으면 시간·요일 칩 대신 운동할 요일 줄이 나오고, 출발지와 시각은 일정이 정한다.
+//     요일은 오늘부터 7일이고, 고른 날의 일정을 누르면 그날만 빠진다(휴가·휴강·명절).
 //     카드에는 나서는 시각 → 도착 → 운동 → 돌아온 시각을 한 줄로 그린다
 //   · 장소 더하기·고치기·지우기는 places_sheet.dart
 // 검색 창의 '내 장소에서 찾기'와 도시락 식단표의 추천 칸으로 연다. '팀 보기'를 누르면 그 PlaceHit 을 돌려주며 닫힌다.
@@ -83,12 +84,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   late String? _day = widget.day;
   // fits = 갈 수 있는 곳 수. 일정으로 찾으면 시각을 모르는 곳은 세지 않는다
   DayFound _found = (items: [], fits: 0, within: false);
-  Map<String, int> _fits = {}; // 운동할 요일마다 갈 수 있는 곳 수
+  Map<String, int> _fits = {}; // 추천할 날마다 갈 수 있는 곳 수
+  MyWeek _now = MyWeek(); // 앞으로 7일의 내 일정(그날만 뺀 것은 빠져 있다)
   PlaceHit? _chosen; // 들를 곳
   PlaceRoute? _route;
   PlaceRoute? _direct; // 들르지 않는 경로
   bool _loading = false;
-  bool _guess = false; // 실제 길을 받기 전에 먼저 보인 직선
   int _turn = 0; // 늦게 온 옛 경로가 새 경로를 덮지 않게
   PlacesScene _scene = const PlacesScene(ends: [], pins: [], fit: []);
   final _chosenKey = GlobalKey();
@@ -145,9 +146,14 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   void _refresh() {
     final before = _chosen?.id;
     if (_planned) {
-      final play = _data.me!.play;
-      if (!play.contains(_day)) _day = _nextPlayDay(play);
-      final all = {for (final d in play) d: _findOn(d)};
+      final me = _data.me!, week = placeWeek();
+      // 오늘부터 세어 가장 가까운 운동할 날
+      _day ??= week.firstWhere(me.playOn).day;
+      _now = me.next7();
+      final all = {
+        for (final w in week)
+          if (w.day == _day || me.playOn(w)) w.day: _findOn(w.day),
+      };
       _found = all[_day]!;
       _fits = all.map((d, f) => MapEntry(d, f.fits));
     } else {
@@ -172,18 +178,14 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     widget.clubs,
     widget.spots,
     list: _data.list,
-    me: _data.me!,
+    me: _now,
     day: day,
     mode: _data.mode,
   );
 
-  // 오늘부터 세어 가장 가까운 운동할 요일
-  static String _nextPlayDay(List<String> play) {
-    final today = DateTime.now().weekday - 1;
-    return [
-      for (var i = 0; i < 7; i++) scheduleDays[(today + i) % 7],
-    ].firstWhere(play.contains);
-  }
+  // 그날을 추천하는지(운동할 요일이거나 일정이 빈 날)
+  bool _open(String? day) =>
+      placeWeek().any((w) => w.day == day && _data.me!.playOn(w));
 
   // 일정으로 찾은 곳은 빈 시간마다 출발·도착이 다르다. 도착이 null 이면 출발지로 돌아온다
   (int, int?) _endsOf(PlaceHit h) => switch (h.gap) {
@@ -196,7 +198,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     if (!_planned) return;
     final gap =
         (_chosen ?? _found.items.firstOrNull)?.gap ??
-        placeGaps(_data.list, _data.me!.rows, _day!).lastOrNull;
+        placeGaps(_data.list, _now.rows, _day!).lastOrNull;
     if (gap == null) return;
     _from = gap.from;
     _to = gap.from == gap.to ? null : gap.to;
@@ -269,13 +271,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   }
 
   // 일정으로 고른 곳: 가는 길과 돌아가는 길을 따로 받아야 도착 시각을 안다.
-  // 어림한 시각과 직선을 먼저 보이고, 실제 길이 오면 바꾼다
+  // 실제 길이 올 때까지 선은 그리지 않는다. 직선이 먼저 뜨면 잘못 찾은 길로 보인다(2026-12-24)
   Future<void> _showTrip(int mine) async {
     final (a, b, h, mode) = (_start.at, _end?.at, _chosen, _data.mode);
     setState(() {
-      _loading = false;
-      _route = h == null ? null : PlaceRoute.estimate([a, h.at, ?b], mode);
-      _guess = true;
+      _loading = h != null;
+      _route = null;
       _draw();
     });
     if (h == null) return; // 고르기 전까지는 길이 없다
@@ -300,7 +301,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       _route = PlaceRoute(legs.fold(0, (s, l) => s + l.seconds), [
         for (final l in legs) ...l.segs,
       ], straight: legs.any((l) => l.straight));
-      _guess = false;
+      _loading = false;
       _draw();
     });
   }
@@ -359,7 +360,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     }
     if (saved) {
       _chosen = null;
-      if (!_planned) _day = null;
+      if (!_planned || !_open(_day)) _day = null;
     }
     // 저장하지 않았어도 장소는 바뀌었을 수 있다
     if (_from >= _data.list.length) _from = 0;
@@ -656,6 +657,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
             ],
           ),
         ),
+        if (_planned) _busyChips(),
         const SizedBox(height: 10),
         Container(
           margin: side,
@@ -712,23 +714,97 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     ],
   );
 
-  // 운동할 요일만 고를 수 있고, 그날 갈 수 있는 곳 수를 함께 보인다
+  // 오늘부터 7일. 운동할 날에는 갈 수 있는 곳 수를 함께 보인다
   Widget _playDays() => Row(
     children: [
-      for (final d in scheduleDays)
+      for (final w in placeWeek())
         Expanded(
           child: WeekDayChip(
-            key: ValueKey('pl_day_$d'),
-            day: d,
-            on: d == _day,
-            count: _fits[d],
-            onTap: _data.me!.play.contains(d)
-                ? () => _change(() => _day = d)
-                : null,
+            key: ValueKey('pl_day_${w.day}'),
+            day: w.day,
+            date: w.date,
+            on: w.day == _day,
+            rest: !_data.me!.playOn(w),
+            count: _fits[w.day],
+            onTap: () => _change(() => _day = w.day),
           ),
         ),
     ],
   );
+
+  // 고른 날의 내 일정. 누르면 그날만 빠지고, 다시 누르면 돌아온다
+  Widget _busyChips() {
+    final me = _data.me!, w = placeWeek().firstWhere((w) => w.day == _day);
+    final rows = [
+      for (final r in me.rows)
+        if (r.days.contains(_day)) r,
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [for (final (i, r) in rows.indexed) _busyChip(i, me, r, w)],
+      ),
+    );
+  }
+
+  Widget _busyChip(int i, MyWeek me, WeekRow r, PlaceDay w) {
+    final on = me.rowOn(r, w.date), time = '${r.start}~${r.end}';
+    final name = r.place >= 0 && r.place < _data.list.length
+        ? _data.list[r.place].name
+        : '';
+    final color = on ? NurungjiColors.dark : NurungjiColors.brown;
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: [
+        if (name.isNotEmpty) name,
+        time,
+        t(on ? 'wk_skip' : 'wk_back'),
+      ].join(' '),
+      onTap: () => _change(() => me.flip(r, w.date)),
+      child: BounceTap(
+        key: ValueKey('pl_busy_$i'),
+        onTap: () => _change(() => me.flip(r, w.date)),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: on ? NurungjiColors.chipBg : null,
+            border: Border.all(color: NurungjiColors.chipBg, width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(placeIcon(name), size: 19, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: color,
+                    decoration: on ? null : TextDecoration.lineThrough,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                on ? Icons.close : Icons.replay,
+                size: 17,
+                color: NurungjiColors.brown,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _weekButton() => IconButton(
     key: const ValueKey('pl_week'),
@@ -866,7 +942,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         now =
             '${i18nDay(_day!)} · ${_found.within ? tf('pl_found', {'n': '${_found.fits}'}) : t(none)}';
       }
-      if (route != null && route.straight && !_guess) sub = t('pl_straight');
+      if (route != null && route.straight) sub = t('pl_straight');
     } else if (route != null) {
       if (chosen == null) {
         now =

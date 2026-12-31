@@ -490,20 +490,28 @@ class _LunchboxScreenState extends State<LunchboxScreen> {
 
   Widget _dietGrid() {
     final teams = _dietTeams();
-    return DietGrid(teams: teams, blocks: _dietBlocks(teams));
+    // 내 일정이 있으면 오늘부터 7일(그날만 뺀 일정은 빠진다), 없으면 늘 월~일
+    final mine = _places.me?.rows.any((r) => r.days.isNotEmpty) ?? false;
+    return DietGrid(
+      teams: teams,
+      blocks: _dietBlocks(teams),
+      week: mine ? placeWeek() : null,
+    );
   }
 
   // 내 일정(회색)과, 운동할 요일에 갈 수 있는 곳의 수(점선 칸)
   List<DietBlock> _dietBlocks(List<DietTeam> teams) {
-    final me = _places.me;
-    if (me == null) return const [];
+    final all = _places.me;
+    if (all == null) return const [];
+    final me = all.next7();
     String when(String day, int start, int end) =>
         '${i18nDay(day)} ${placeClock(start)}~${placeClock(end)}';
     SchedEvent at(String day, int start, int end) =>
         SchedEvent(day, start / 60, end / 60);
     final out = <DietBlock>[];
-    for (final day in scheduleDays) {
-      if (_places.planned && me.play.contains(day)) {
+    for (final w in placeWeek()) {
+      final day = w.day;
+      if (_places.planned && all.playOn(w)) {
         final found = findForDay(
           _clubs.values.toList(),
           _spots,
