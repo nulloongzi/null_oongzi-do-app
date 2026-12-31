@@ -249,10 +249,12 @@ class _MapScreenState extends State<MapScreen> {
 
   // 게스트 모드(A1): 로그인 필요한 액션 앞 공통 가드 — 로그인 화면 push 후 상태 갱신.
   Future<bool> _ensureLogin() async {
-    if (_repo.currentUid != null) return true;
+    // 주소 찾기·픽업 때문에 익명으로 들어와 있는 것은 로그인이 아니다
+    bool out() => _repo.currentUid == null || _repo.isAnonymous;
+    if (!out()) return true;
     _snack(t('login_required'));
     await openLogin(context);
-    if (!mounted || _repo.currentUid == null) return false;
+    if (!mounted || out()) return false;
     // 세션 중 로그인 → 관리자 상태 갱신
     _repo
         .isAdmin()
@@ -2003,7 +2005,7 @@ class _MapScreenState extends State<MapScreen> {
     // 팀 등록은 웹과 같이 폼부터 연다. 로그인은 제출할 때 폼이 요구하고,
     // 로그인하면 쓴 내용 그대로 이어서 등록한다(club_form_screen _submit).
     // 픽업은 무로그인(익명) 허용.
-    final wasLoggedIn = _repo.currentUid != null;
+    final wasLoggedIn = _repo.currentUid != null && !_repo.isAnonymous;
     // 현재 지도 중심을 피커 초기 위치로 (없으면 폼 기본값 사용)
     final cam = await _controller?.getCameraPosition();
     if (!mounted) return;
