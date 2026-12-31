@@ -92,6 +92,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   // 지도로 '여기가 맞나요?' 를 확인받는다(웹 needsConfirm). 같은 이름의 학교가 여럿이거나
   // 장소 검색이 다른 동네를 집어도, 조용히 저장하면 아무도 모른다.
   GeoResult? _unconfirmedGeo;
+  bool _typedPin = false; // 핀 주소를 못 읽어 사람이 대신 적는 중 — 고쳐도 핀을 지킨다
   bool _saving = false;
   bool _geocoding = false;
 
@@ -203,7 +204,8 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     final e = widget.editing;
     if (e != null) {
       _name.text = e.name;
-      _address.text = e.address ?? '';
+      final noAddr = isPinPlaceholder(e.address);
+      _address.text = noAddr ? '' : e.address ?? '';
       _price.text = e.price ?? '';
       _insta.text = e.insta ?? '';
       for (final r in e.instaReels) {
@@ -212,6 +214,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       _link.text = e.link ?? '';
       _lat = e.lat;
       _lng = e.lng;
+      if (noAddr) unawaited(_fillPinAddress()); // 예전 문구로 저장된 팀은 핀으로 다시 읽는다
       _areaOnly = isAreaOnly(e);
       // target 문자열 → 칩 + 기타 메모. 메모까지 되돌려야 한다 — 안 그러면
       // 수정하고 저장하는 것만으로 괄호 안 내용이 소리 없이 지워진다.
@@ -431,19 +434,32 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         _lng = result.$2;
         _unconfirmedGeo = null; // 지도에서 직접 찍었다 = 이미 확인함
       });
-      // 웹 coord2Address 대응: 찍은 좌표의 주소를 자동으로 채운다(이후 수정 가능).
-      // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
-      final before = _address.text;
-      final addr = await GeocodingService.reverseGeocode(result.$1, result.$2);
-      if (mounted && _address.text == before) {
-        if (addr != null) {
-          _address.text = addr;
-        } else if (before.trim().isEmpty) {
-          // 실패 + 주소칸 비어있음 → 기본 문구(웹 registration.js:305-309)
-          _address.text = t('f_map_loc');
-        }
-      }
+      await _fillPinAddress();
     }
+  }
+
+  /// 핀 위치의 주소를 읽어 주소칸을 채운다(웹 fillPinAddress). 못 읽으면 안내 문구를 주소인 척
+  /// 넣지 않고 칸 아래에 알린다. 이때 적는 주소는 핀을 지우지 않는다(_typedPin).
+  Future<void> _fillPinAddress() async {
+    final (lat, lng) = (_lat, _lng);
+    if (lat == null || lng == null) return;
+    final before = _address.text;
+    _typedPin = false;
+    final addr = await GeocodingService.reverseGeocode(lat, lng);
+    // 묻는 사이 핀을 옮겼거나 주소를 적었으면 늦은 답은 버린다
+    if (!mounted || _lat != lat || _lng != lng || _address.text != before) {
+      return;
+    }
+    setState(() {
+      if (addr != null) {
+        // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
+        _address.text = addr;
+        _fieldErr.remove('address');
+      } else {
+        _typedPin = true;
+        _fieldErr['address'] = t('f_pin_no_addr');
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -515,10 +531,14 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     // 폼 시트는 로그인 화면 아래에 그대로 남아 있으니 쓴 내용은 사라지지 않고,
     // 로그인하면 이 제출을 그대로 이어 간다. 검사를 먼저 하는 건 로그인까지 하고
     // 나서야 빈칸 오류를 보는 일을 막기 위해서다.
-    if (_repo.currentUid == null) {
+    // 주소를 찾느라 익명으로 들어와 있을 수 있다. 익명은 로그인이 아니다
+    // (수정은 원래 주인이 익명일 수 있어 그대로 둔다).
+    bool needLogin() =>
+        _repo.currentUid == null || (!_isEdit && _repo.isAnonymous);
+    if (needLogin()) {
       Track.event('registration_login_gate'); // 웹과 같은 이벤트 이름
       await openLogin(context, hint: t('cf_login_hint'));
-      if (!mounted || _repo.currentUid == null) return; // 로그인 안 함 → 폼 유지
+      if (!mounted || needLogin()) return; // 로그인 안 함 → 폼 유지
     }
 
     setState(() => _saving = true);
@@ -896,9 +916,11 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                   onChanged: (_) {
                     if (_lat != null || _fieldErr.containsKey('address')) {
                       setState(() {
-                        _lat = null;
-                        _lng = null;
-                        _unconfirmedGeo = null;
+                        if (!_typedPin) {
+                          _lat = null;
+                          _lng = null;
+                          _unconfirmedGeo = null;
+                        }
                         _fieldErr.remove('address');
                       });
                     }

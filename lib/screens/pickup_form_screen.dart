@@ -1,5 +1,6 @@
 // pickup_form_screen.dart — 픽업 스팟 등록/수정 폼. 웹 pickup-host.js 포팅.
 // 누구나 등록(무로그인=익명 인증). 좌표는 선택 — 없으면 지도 마커 없이 목록에만 뜬다.
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import '../models/pickup_spot.dart';
@@ -80,6 +81,7 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
   final List<ScheduleBlock> _blocks = [];
 
   // 지도 피커로 선택한 좌표
+  bool _typedPin = false; // 핀 주소를 못 읽어 사람이 대신 적는 중 — 고쳐도 핀을 지킨다
   double? _lat;
   double? _lng;
 
@@ -101,10 +103,6 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
       return false;
     }
     setState(() => _geocoding = true);
-    // 지오코딩 함수는 인증 필수 — 무로그인 사용자는 익명 인증부터.
-    try {
-      await _repo.ensureUid();
-    } catch (_) {}
     final r = await GeocodingService.geocode(addr);
     if (!mounted) return false;
     setState(() {
@@ -197,7 +195,8 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
     if (e != null) {
       _title.text = e.title;
       _venue.text = e.venueName ?? '';
-      _address.text = e.address ?? '';
+      final noAddr = isPinPlaceholder(e.address);
+      _address.text = noAddr ? '' : e.address ?? '';
       _scheduleMemo.text = e.scheduleText ?? '';
       _thisWeek.text = e.thisWeek ?? '';
       _fee.text = e.feeInfo ?? '';
@@ -216,6 +215,7 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
       _englishOk = e.englishOk;
       _lat = e.lat;
       _lng = e.lng;
+      if (noAddr) unawaited(_fillPinAddress()); // 예전 문구로 저장된 스팟은 핀으로 다시 읽는다
       _blocks.addAll(ScheduleBlock.groupFromRaw(e.scheduleRaw));
     }
     if (_blocks.isEmpty) _blocks.add(ScheduleBlock());
@@ -265,21 +265,28 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
         _lat = result.$1;
         _lng = result.$2;
       });
-      // 웹 coord2Address 대응: 찍은 좌표의 주소를 자동으로 채운다(이후 수정 가능).
+      await _fillPinAddress();
+    }
+  }
+
+  /// 핀 위치의 주소를 읽어 주소칸을 채운다(웹 fillPinAddress). 주소는 선택이라 못 읽으면
+  /// 알리기만 한다. 이때 적는 주소는 핀을 지우지 않는다(_typedPin).
+  Future<void> _fillPinAddress() async {
+    final (lat, lng) = (_lat, _lng);
+    if (lat == null || lng == null) return;
+    final before = _address.text;
+    _typedPin = false;
+    final addr = await GeocodingService.reverseGeocode(lat, lng);
+    // 묻는 사이 핀을 옮겼거나 주소를 적었으면 늦은 답은 버린다
+    if (!mounted || _lat != lat || _lng != lng || _address.text != before) {
+      return;
+    }
+    if (addr != null) {
       // 프로그램적 대입은 onChanged를 안 타므로 방금 확정한 좌표가 무효화되지 않는다.
-      final before = _address.text;
-      // 리버스 지오코딩 함수도 인증 필수 — 무로그인 사용자는 익명 인증부터.
-      try {
-        await _repo.ensureUid();
-      } catch (_) {}
-      final addr = await GeocodingService.reverseGeocode(result.$1, result.$2);
-      if (!mounted || _address.text != before) return;
-      if (addr != null) {
-        _address.text = addr;
-      } else if (before.trim().isEmpty) {
-        // 실패 시 기본 문구로 위치가 정해졌음을 표시(웹 registration.js:305-309).
-        _address.text = t('f_map_loc');
-      }
+      _address.text = addr;
+    } else {
+      _typedPin = true;
+      _snack(t('f_pin_no_addr'));
     }
   }
 
@@ -376,11 +383,6 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
     // 주소칸이 비었으면 장소 이름으로 찾는다(_locQuery).
     final locQuery = _locQuery;
     if ((_lat == null || _lng == null) && locQuery.isNotEmpty) {
-      // 지오코딩 함수는 인증 필수 — 무로그인 등록 흐름에선 먼저 익명 인증을
-      // 확보해야 조용히 실패하지 않는다(createPickup의 ensureUid와 동일 경로).
-      try {
-        await _repo.ensureUid();
-      } catch (_) {}
       final r = await GeocodingService.geocode(locQuery); // 오류 시 null
       if (r != null) {
         _lat = r.lat;
@@ -614,7 +616,7 @@ class _PickupFormScreenState extends State<PickupFormScreen> {
                   controller: _address,
                   // 주소를 직접 고치면 이전 좌표 무효화(웹 동일) → 재검색/피커 유도
                   onChanged: (_) {
-                    if (_lat != null) {
+                    if (_lat != null && !_typedPin) {
                       setState(() {
                         _lat = null;
                         _lng = null;

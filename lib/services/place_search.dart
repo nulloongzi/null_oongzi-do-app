@@ -57,12 +57,5 @@ Future<List<PlaceSpot>?> searchPlaces(String query) async {
 }
 
 /// 지도에서 옮긴 자리의 주소. 못 찾으면 null.
-Future<String?> addressAt(LatLng at) async {
-  try {
-    await DataRepository().ensureUid();
-  } catch (e) {
-    debugPrint('places anon: ${e.runtimeType}');
-    return null;
-  }
-  return GeocodingService.reverseGeocode(at.lat, at.lng);
-}
+Future<String?> addressAt(LatLng at) =>
+    GeocodingService.reverseGeocode(at.lat, at.lng);

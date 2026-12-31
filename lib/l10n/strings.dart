@@ -729,7 +729,12 @@ const Map<String, Map<String, String>> kStrings = {
     'ko': '지도에서 위치를 찍어 주세요',
     'en': 'Pick the location on the map.',
   },
-  // 웹 reg_map_loc 대응 — 역지오코딩 실패 시 주소칸 기본 문구
+  // 웹 reg_pin_no_addr — 핀 주소를 못 읽었을 때 주소칸 아래
+  'f_pin_no_addr': {
+    'ko': '핀 위치의 주소를 찾지 못했어요. 주소를 적어 주세요',
+    'en': "Couldn't find an address for this pin. Please type it in.",
+  },
+  // 웹 reg_map_loc 대응 — 내 장소에서 주소를 못 읽은 자리의 이름
   'f_map_loc': {'ko': '지도에서 선택된 위치', 'en': 'Location picked on map'},
   'f_link_invalid': {
     'ko': '링크는 http:// 나 https:// 로 시작해야 해요',
